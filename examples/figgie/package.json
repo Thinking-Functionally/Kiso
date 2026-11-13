@@ -1,0 +1,21 @@
+{
+  "name": "kiso-figgie-lab",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test tests/model.test.js tests/report.test.js",
+    "test:e2e": "playwright test",
+    "test:research": "node --test research/*.test.mjs"
+  },
+  "dependencies": {
+    "@clojurewasm/kiso": "file:../../packages/kiso",
+    "@clojurewasm/su": "file:../../packages/su"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.0",
+    "vite": "^6.0.0"
+  }
+}
