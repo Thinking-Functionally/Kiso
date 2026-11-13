@@ -5,8 +5,7 @@ import { resolve, dirname, relative, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deserialize } from 'node:v8';
 import { parseArgs } from 'node:util';
-import { closeMinutes, prepareFeatures, makeSamples, HORIZONS } from './data.mjs';
-import { forecastHorizon, LEDGER_HEADER, HOLDOUT_FRACTION, FLAT_QUANTILE, LAMBDAS } from './forecast.mjs';
+import { closeMinutes, prepareFeatures, makeSamples, HORIZONS, forecastHorizon, LEDGER_HEADER, HOLDOUT_FRACTION, FLAT_QUANTILE, LAMBDAS } from './io.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 function insideRoot(path) {
@@ -32,7 +31,7 @@ async function main() {
     const samples = makeSamples(data.points, minutes, prepared);
     const path = `${ledgerDir}/${label}.csv`, stream = createWriteStream(path);
     stream.write(`${LEDGER_HEADER}\n`);
-    const result = forecastHorizon(samples, label, minutes, start, end, { onLedger: line => stream.write(`${line}\n`) });
+    const result = forecastHorizon(samples, label, minutes, start, end, line => stream.write(`${line}\n`));
     stream.end(); await once(stream, 'finish');
     horizons.push(result);
     console.error(`${label}: ${result.status}${result.status === 'ok' ? ` holdout n=${result.holdout.testN} best-dev=${result.devBestByLogLoss}` : ''}`);

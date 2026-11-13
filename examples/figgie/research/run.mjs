@@ -3,7 +3,7 @@ import { resolve, dirname, relative, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { serialize, deserialize } from 'node:v8';
 import { parseArgs } from 'node:util';
-import { discoverFiles, scanFiles, closeMinutes } from './data.mjs';
+import { discoverFiles, scanFiles, closeMinutes } from './io.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 function insideRoot(path) {

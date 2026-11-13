@@ -8,7 +8,12 @@
     "preview": "vite preview",
     "test": "node --test tests/model.test.js tests/report.test.js",
     "test:e2e": "playwright test",
-    "test:research": "node --test research/*.test.mjs"
+    "test:research": "node --test research/*.test.mjs",
+    "build:research": "vite build --config vite.research.config.js",
+    "research:scan": "npm run build:research && node research/run.mjs",
+    "research:forecast": "npm run build:research && node research/run-forecast.mjs",
+    "research:analyze": "npm run build:research && node research/analyze.mjs",
+    "research:report": "npm run build:research && node research/make-report.mjs"
   },
   "dependencies": {
     "@clojurewasm/kiso": "file:../../packages/kiso",

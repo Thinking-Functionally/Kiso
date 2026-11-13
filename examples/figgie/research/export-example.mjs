@@ -3,7 +3,7 @@ import { writeFile } from 'node:fs/promises';
 import { createInterface } from 'node:readline';
 import { parseArgs } from 'node:util';
 import { basename } from 'node:path';
-import { bookPoint } from './data.mjs';
+import { bookPoint } from './io.mjs';
 
 const { values } = parseArgs({ options: { data: { type: 'string' } } });
 if (!values.data) throw new Error('Supply --data path/to/20260929.json');
