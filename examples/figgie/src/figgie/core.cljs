@@ -1,10 +1,10 @@
-(ns main
-  (:require [lob.main :as app]))
+(ns figgie.core
+  (:require [figgie.app :as app]))
 
 ;; This Kiso version ignores string :require specs; only asset imports need js*.
-(js* "import css from './style.css?inline';
-import report from '../research-results/forecast.json';
-import example from '../research-results/example-book.json';")
+(js* "import css from '../style.css?inline';
+import report from '../../research-results/forecast.json';
+import example from '../../research-results/example-book.json';")
 
 (app/start js/report js/example)
 

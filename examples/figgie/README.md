@@ -44,12 +44,12 @@ PLAYWRIGHT_BROWSERS_PATH=./.playwright-browsers npm run test:e2e
 
 ### ClojureScript 實現（03 分頁）
 
-- **純函數放 `src/lob/model.cljs`**，冇 DOM，可由 `tests/model.test.js` 直接編譯測試。
+- **純函數放 `src/figgie/model.cljs`**，冇 DOM，可由 `tests/model.test.js` 直接編譯測試。
   - `binom`、`configurations`、`config-weight`、`suit-posterior`：8 種牌組配置（`mapcat` 展開四個花色 × 兩種 10／8 排列），
     每個配置權重 ＝ `(reduce * (map ... suits counts))` 即 ∏ C(n,k)，歸一化後 `share` 按「12 張花色」或「目標花色」分組加總，得後驗。
   - `bayes`、`features`、`sweep`、`expected-markout`：盤口版本嘅似然更新、不平衡／microprice、吃盤成本、條件期望。
   - 輸入無效時返回 `{:error ...}` map，而唔係拋例外，UI 就顯示 `[:p.error ...]`。
-- **介面放 `src/lob/main.cljs`**：全部狀態喺一個 `(defonce state (atom {...}))`；`cards-step`、`book-reading-step`、`bayes-step` 等係
+- **介面放 `src/figgie/app.cljs`**：全部狀態喺一個 `(defonce state (atom {...}))`；`cards-step`、`book-reading-step`、`bayes-step` 等係
   `state → hiccup` 純函數，`figgie-view` 將它們拼成頁面；`su` 嘅 `defc lob-app` 每次 atom 變化重畫。
   `control` 以 `change!` 更新 atom，所以改手牌張數即時重算後驗。
 - Kiso 將 `.cljs` 編譯成 JS 模組，`vite` 打包；`tests/model.test.js` 用 `compile` 即時編譯 model，所以 ClojureScript 邏輯同瀏覽器行為一致。
@@ -108,10 +108,10 @@ Cache 只是本地 Node/V8 重跑中間產物，不是可攜式格式。
 
 ## 結構
 
-- `src/lob/model.cljs`：純 L2／Bayes／sweep／條件期望數學。
-- `src/main.cljs`：載入 forecast.json、啟動介面及注入 scoped CSS。
-- `src/lob/main.cljs`：su 互動介面及實測報告呈現。
-- `src/lob/report.cljs`：本地 JSON 檔案讀取、格式驗證及錯誤處理。
+- `src/figgie/model.cljs`：純 L2／Bayes／sweep／條件期望數學。
+- `src/figgie/core.cljs`：載入 forecast.json、啟動介面及注入 scoped CSS。
+- `src/figgie/app.cljs`：su 互動介面及實測報告呈現。
+- `src/figgie/report.cljs`：本地 JSON 檔案讀取、格式驗證及錯誤處理。
 - `src/style.css`：scoped CSS。
 - `research/`：零第三方依賴的 Node 串流處理、特徵、模型、評估及測試。
 - `research-results/`：持久研究結果與一個真實盤口例子。

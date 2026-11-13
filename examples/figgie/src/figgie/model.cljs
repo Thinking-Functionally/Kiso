@@ -1,4 +1,4 @@
-(ns lob.model)
+(ns figgie.model)
 
 (def horizons ["5m" "10m" "15m" "30m" "1h" "4h" "24h" "7d"])
 

@@ -210,4 +210,4 @@ Figgie 係部分資訊遊戲：40 張牌，一個花色 12 張，同色另一花
 
 **同實測結果嘅關係。** 教學頁上嘅似然強度係假設；真實訊號強度見第 4–5 節：只有 5 分鐘（及邊緣嘅 15 分鐘）有統計上可辨認嘅額外方向資訊，扣成本後平均接近零。Figgie 教訓一致：有資訊唔等於有利潤。
 
-**ClojureScript 實現。** 純數學放喺 `src/lob/model.cljs`（`bayes`、`features`、`sweep`、`expected-markout`、`suit-posterior`），介面放喺 `src/lob/main.cljs`，兩者都由 Kiso 編譯。詳見 README「ClojureScript 實現」。
+**ClojureScript 實現。** 純數學放喺 `src/figgie/model.cljs`（`bayes`、`features`、`sweep`、`expected-markout`、`suit-posterior`），介面放喺 `src/figgie/app.cljs`，兩者都由 Kiso 編譯。詳見 README「ClojureScript 實現」。

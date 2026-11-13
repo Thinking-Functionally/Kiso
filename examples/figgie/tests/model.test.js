@@ -7,8 +7,8 @@ import { get, keyword, toArray, jsToClj } from '@clojurewasm/kiso/runtime';
 const directory = new URL('../.compiled-tests/model/', import.meta.url);
 await mkdir(directory, { recursive: true });
 const filename = new URL('model.mjs', directory);
-const source = await readFile(new URL('../src/lob/model.cljs', import.meta.url), 'utf8');
-await writeFile(filename, compile(source, { filename: 'lob/model.cljs' }).code);
+const source = await readFile(new URL('../src/figgie/model.cljs', import.meta.url), 'utf8');
+await writeFile(filename, compile(source, { filename: 'figgie/model.cljs' }).code);
 const model = await import(filename.href);
 await rm(directory, { recursive: true });
 

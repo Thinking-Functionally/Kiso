@@ -6,17 +6,17 @@ import { compile } from '@clojurewasm/kiso/compiler';
 const directory = new URL('../.compiled-tests/report/', import.meta.url);
 await mkdir(directory, { recursive: true });
 const filename = new URL('report.mjs', directory);
-const source = await readFile(new URL('../src/lob/report.cljs', import.meta.url), 'utf8');
-await writeFile(filename, compile(source, { filename: 'lob/report.cljs' }).code);
+const source = await readFile(new URL('../src/figgie/report.cljs', import.meta.url), 'utf8');
+await writeFile(filename, compile(source, { filename: 'figgie/report.cljs' }).code);
 const { parse_report: parseReport, upload_report: uploadReport } = await import(filename.href);
 await rm(directory, { recursive: true });
 
 test('browser entry compilation retains static CSS and research JSON imports', async () => {
-  const entry = await readFile(new URL('../src/main.cljs', import.meta.url), 'utf8');
-  const { code } = compile(entry, { filename: 'main.cljs' });
-  assert.match(code, /import css from '\.\/style\.css\?inline'/);
-  assert.match(code, /import report from '\.\.\/research-results\/forecast\.json'/);
-  assert.match(code, /import example from '\.\.\/research-results\/example-book\.json'/);
+  const entry = await readFile(new URL('../src/figgie/core.cljs', import.meta.url), 'utf8');
+  const { code } = compile(entry, { filename: 'figgie/core.cljs' });
+  assert.match(code, /import css from '\.\.\/style\.css\?inline'/);
+  assert.match(code, /import report from '\.\.\/\.\.\/research-results\/forecast\.json'/);
+  assert.match(code, /import example from '\.\.\/\.\.\/research-results\/example-book\.json'/);
   assert.match(code, /app\.start\(report, example\)/);
 });
 

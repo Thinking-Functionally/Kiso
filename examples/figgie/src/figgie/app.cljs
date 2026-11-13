@@ -1,7 +1,7 @@
-(ns lob.main
+(ns figgie.app
   (:require [su.core :as su :refer [defc]]
-            [lob.model :as model]
-            [lob.report :as report-io]))
+            [figgie.model :as model]
+            [figgie.report :as report-io]))
 
 (defonce state (atom {:tab :research :book nil :report nil :report-error nil
                       :prior 0.5 :like-up 0.6 :like-down 0.4 :quantity 0.25 :move 10

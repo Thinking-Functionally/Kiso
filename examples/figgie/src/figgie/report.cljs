@@ -1,4 +1,4 @@
-(ns lob.report)
+(ns figgie.report)
 
 (defn- object? [value]
   (and (some? value) (= "object" (js/typeof value)) (not (js/Array.isArray value))))
