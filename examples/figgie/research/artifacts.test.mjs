@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
-import { HORIZONS } from './data.mjs';
+import { HORIZONS } from './io.mjs';
 
 const read = async name => JSON.parse(await readFile(new URL(`../research-results/${name}`, import.meta.url), 'utf8'));
 const forecast = await read('forecast.json'), analysis = await read('analysis.json'), dataset = await read('dataset.json');

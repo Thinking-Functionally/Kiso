@@ -2,7 +2,8 @@
   "Numeric helpers for the research pipeline.
 
   Hot paths use JS arrays and Float64Array with loop/recur: Kiso's nested
-  dotimes is miscompiled, and a three-argument (/ a b c) silently drops c.")
+  dotimes is miscompiled, and a three-argument (/ a b c) silently drops c."
+  (:require [figgie.research.fast :refer [f+ f<]]))
 
 (def MINUTE 60000)
 
@@ -10,9 +11,9 @@
   "Calls (f i) for every i in [0, n)."
   [n f]
   (loop [i 0]
-    (when (< i n)
+    (when (f< i n)
       (f i)
-      (recur (inc i)))))
+      (recur (f+ i 1)))))
 
 (defn mean [xs]
   (let [n (.-length xs)]

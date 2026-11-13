@@ -3,8 +3,9 @@
 > 先講清楚：**Jane Street 內部點做我哋唔知**，呢份文件只用佢哋公開講過嘅思維（Figgie、做市、貝葉斯、期望值、逆向選擇）。
 > 實驗結果以 [REPORT.md](./REPORT.md) 為準；呢份文件解釋「方法」同「喺 REPORT.md 邊度搵結果」。
 >
-> 程式分工：**ClojureScript**（`src/figgie/model.cljs`、`src/figgie/app.cljs`）係數學同互動示範；
-> **Node.js**（`research/*.mjs`）負責掃 7,250 萬筆快照、訓練同產生 `REPORT.md`。
+> 程式分工：**ClojureScript** 負責全部數學：互動示範（`src/figgie/model.cljs`、`src/figgie/app.cljs`）同研究管線
+> （`src/figgie/research/*.cljs`：解析盤口、特徵、訓練、評估、報告文字）。
+> **Node.js**（`research/*.mjs`）只做 I/O：串流 7,250 萬筆快照、算 SHA-256、寫檔；數學由 Vite 編譯後嘅 `dist-research/` 提供。
 > 下面嘅 ClojureScript 片段，除「已在項目內」標明者外，係用 Kiso 編譯後試跑過嘅教學版本，用嚟解釋同一條數學，唔係項目入面逐字存在嘅檔案。
 
 ---
@@ -19,7 +20,7 @@ Figgie 要你由「自己 10 張牌」推斷隱藏牌組；L2 研究係由「盤
 | Figgie | 數學 | L2 盤口 | 項目入面邊度 |
 |---|---|---|---|
 | 自己手牌 | 似然 P(證據 \| 假設) | 不平衡 I、microprice | `figgie.model/features` |
-| 邊個花色係 12 張 | 後驗 P(假設 \| 證據) | P(未來上升 \| 盤口) | `figgie.model/bayes`、`research/forecast.mjs` |
+| 邊個花色係 12 張 | 後驗 P(假設 \| 證據) | P(未來上升 \| 盤口) | `figgie.model/bayes`、`figgie.research.forecast/fit-softmax` |
 | 一張牌值幾多 | 條件期望 | 公平價 mid／microprice | `figgie.model/expected-markout` |
 | 報價即刻俾人接 | 逆向選擇 | 掛單成交後方向對你不利 | 03 分頁步驟 C |
 | 持牌集中、買賣差價 | 邊際成本 | spread、sweep VWAP | `figgie.model/sweep`、`half-spread-bps` |
@@ -31,13 +32,16 @@ Figgie 要你由「自己 10 張牌」推斷隱藏牌組；L2 研究係由「盤
 來源：`BTC_FULL` 目錄，Hyperliquid `l2Book`，每邊 20 檔，每檔 `{px, sz, n}`（價、量、單數），約每 5.4 秒一張；
 **冇成交記錄、冇訂單身份**（所以唔係 L3）。REPORT.md 第 2 節有範圍同規模。
 
-ClojureScript 入面，一個盤口就係一個 map（已在項目內：`research-results/example-book.json` 經 `js->clj` 轉入）：
+ClojureScript 入面，一個盤口就係一個 map。真實例子（只列頭兩檔）嚟自 `research-results/example-book.json` 嘅 20260929 第 1 行：
 
 ```clojure
 (def book
-  {:bids [{:price 83467.0 :size 0.8 :orders 3} ,,, ] ; 由高到低，20 檔
-   :asks [{:price 83468.0 :size 0.4 :orders 2} ,,, ]}) ; 由低到高，20 檔
+  {:bids [{:price 83467.0 :size 0.38208 :orders 3}
+          {:price 83463.0 :size 0.47925 :orders 1}] ; 由高到低，實際 20 檔
+   :asks [,,,]})                                    ; 由低到高，實際 20 檔
 ```
+
+研究管線入面，每個快照經 `figgie.research.book/book-point` 即時算成一個分鐘點，唔會保留成個 map；7,250 萬筆快照只留每分鐘最後一張嘅特徵（796,802 筆分鐘資料）。
 
 `valid-book?` 會先檢查：價量為正、單數為整數、排序正確、買一低於賣一，否則返回 `{:error ...}` 而唔係亂計。
 
@@ -68,7 +72,7 @@ ClojureScript 入面，一個盤口就係一個 map（已在項目內：`researc
 
 ### 3.2 研究管線實際用嘅特徵
 
-Node 管線（`research/data.mjs`）每個決策點計 **10 個 L2 特徵**（日線／週線加 rolling 版本共 12 個）：
+研究管線（`figgie.research.book` 同 `figgie.research.samples`）每個決策點計 **10 個 L2 特徵**（日線／週線加 rolling 版本共 12 個）：
 imbalance 1／5／20 檔、microprice（bps）、spread（bps）、log 深度、20 檔單數不平衡、可見寬度（bps）、1h 同 4h rolling 平均不平衡。
 另有 4 個純價格特徵作對照（日／週 6 個）。
 
@@ -133,7 +137,7 @@ Figgie 同盤口用同一條式：
 
 每個類別嘅分數係特徵嘅線性組合，所以 **log-odds ＝ 先驗 log-odds ＋ Σ 權重×特徵**。
 咁同貝葉斯更新係同一種結構：每個特徵加減一點證據。權重用過去數據擬合（標準化、L2 懲罰；懲罰強度只由開發期折數揀）。
-實作在 `research/forecast.mjs` 嘅 `fitSoftmax`，對應測試 `research/forecast.test.mjs`。
+實作在 `src/figgie/research/forecast.cljs` 嘅 `fit-softmax`，對應測試 `research/forecast.test.mjs`。
 
 ---
 
@@ -220,8 +224,8 @@ cd examples/figgie
 npm run dev                 # 開 http://127.0.0.1:5173/ ，撳「03 Figgie 數學」
 npm test                    # model.cljs 嘅單元測試（用 Kiso 即時編譯）
 npm run test:research       # 研究管線測試
-node research/run-forecast.mjs --from-cache research-results/minutes.v8   # 重跑預測（約 4 分鐘，需本地快取）
-node research/make-report.mjs                                              # 重新生成 REPORT.md
+npm run research:forecast -- --from-cache research-results/minutes.v8   # 重跑預測（約 8 分鐘，需本地快取）
+npm run research:analyze && npm run research:report                      # 分析並重新生成 REPORT.md
 ```
 
 建議次序：先玩 03 分頁步驟 1（改手牌）→ 步驟 2（讀盤口）→ A／B／C → 再讀 REPORT.md 第 1、3、4 節。

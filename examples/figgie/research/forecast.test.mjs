@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MINUTE } from './data.mjs';
-import { fitSoftmax, labelSamples, blockBootstrap, forecastHorizon, LEDGER_HEADER } from './forecast.mjs';
+import { MINUTE, fitSoftmax, labelSamples, blockBootstrap, forecastHorizon, LEDGER_HEADER } from './io.mjs';
 
 function synthetic(n, signal) {
   let state = 7;
@@ -32,7 +31,7 @@ test('block bootstrap is deterministic and brackets the mean', () => {
 test('holdout is untouched by training and ledger covers every holdout decision', () => {
   const samples = synthetic(4000, true), lines = [];
   const start = samples[0].t, end = samples.at(-1).t + 1;
-  const result = forecastHorizon(samples, '5m', 5, start, end, { onLedger: l => lines.push(l) });
+  const result = forecastHorizon(samples, '5m', 5, start, end, l => lines.push(l));
   assert.equal(result.status, 'ok');
   assert.equal(lines.length, result.holdout.testN);
   assert.ok(Date.parse(result.holdout.start) > samples[0].t);

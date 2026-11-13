@@ -86,7 +86,7 @@
                   "**；持出期訓練 " (.toLocaleString (.-trainN (.-holdout h))) "、測試 "
                   (.toLocaleString (.-testN (.-holdout h))) "。\n\n"
                   "| 模型 | 三分類準確率 | Balanced acc. | 下/平/上 recall | Log loss | 對先驗 log-loss 增益(×1000) | MAE (bps) | ECE |\n"
-                  "|---|---:|---|---|---:|---|---:|---:|\n" rows "\n"))))
+                  "|---|---:|---:|---|---:|---|---:|---:|\n" rows "\n"))))
    "\n"))
 
 (defn report-markdown
@@ -150,11 +150,13 @@
 
 ```sh
 cd examples/figgie
-node research/run.mjs --data <BTC_FULL 目錄> --cache research-results/minutes.v8
-node research/run-forecast.mjs --from-cache research-results/minutes.v8
-node research/analyze.mjs
-node research/make-report.mjs
+npm run research:scan -- --data <BTC_FULL 目錄> --cache research-results/minutes.v8
+npm run research:forecast -- --from-cache research-results/minutes.v8
+npm run research:analyze
+npm run research:report
 ```
+
+數學（解析、特徵、訓練、評估、報告文字）全部係 ClojureScript（`src/figgie/research/*.cljs`），先由 Vite 編成 `dist-research/`；`research/*.mjs` 只負責讀檔、SHA-256 同寫檔。
 
 ## 8. Figgie 數學對應
 
@@ -174,5 +176,5 @@ Figgie 係部分資訊遊戲：40 張牌，一個花色 12 張，同色另一花
 
 **同實測結果嘅關係。** 教學頁上嘅似然強度係假設；真實訊號強度見第 4–5 節：只有 5 分鐘（及邊緣嘅 15 分鐘）有統計上可辨認嘅額外方向資訊，扣成本後平均接近零。Figgie 教訓一致：有資訊唔等於有利潤。
 
-**ClojureScript 實現。** 純數學放喺 `src/figgie/model.cljs`（`bayes`、`features`、`sweep`、`expected-markout`、`suit-posterior`），介面放喺 `src/figgie/app.cljs`，兩者都由 Kiso 編譯。詳見 README「ClojureScript 實現」。
+**ClojureScript 實現。** 純數學放喺 `src/figgie/model.cljs`（`bayes`、`features`、`sweep`、`expected-markout`、`suit-posterior`），介面放喺 `src/figgie/app.cljs`；研究管線（`figgie.research.{book,samples,stats,forecast,analyze,text}`）同樣係 ClojureScript，熱迴圈嘅內聯運算放喺 `figgie.research.fast`。全部由 Kiso 編譯。詳見 README「ClojureScript 實現」。
 ")))

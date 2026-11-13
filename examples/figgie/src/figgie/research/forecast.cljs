@@ -1,5 +1,6 @@
 (ns figgie.research.forecast
-  (:require [figgie.research.stats :as stats :refer [MINUTE each mean quantile classify design transform-into]]))
+  (:require [figgie.research.fast :refer [f+ f- f* f-div f< f> f= f64-get f64-set arr-get dot axpy-mean]]
+            [figgie.research.stats :as stats :refer [MINUTE each mean quantile classify design transform-into]]))
 
 (def VARIANTS (js/Array. "prior" "price" "lob" "combined"))
 (def MODEL_VARIANTS (js/Array. "price" "lob" "combined"))
@@ -10,51 +11,44 @@
 (defn- softmax-into
   "Softmax of the three class logits W·X[offset..offset+w) written into out."
   [W X offset w out]
-  (let [mx (loop [c 0 best (- js/Infinity)]
-             (if (< c 3)
-               (let [z (loop [j 0 acc 0]
-                         (if (< j w)
-                           (recur (inc j) (+ acc (* (aget W (+ (* c w) j)) (aget X (+ offset j)))))
-                           acc))]
-                 (aset out c z)
-                 (recur (inc c) (if (> z best) z best)))
-               best))
-        sum (loop [c 0 acc 0]
-              (if (< c 3)
-                (let [e (js/Math.exp (- (aget out c) mx))]
-                  (aset out c e)
-                  (recur (inc c) (+ acc e)))
-                acc))]
-    (each 3 (fn [c] (aset out c (/ (aget out c) sum))))))
+  (f64-set out 0 (dot W 0 X offset w))
+  (f64-set out 1 (dot W w X offset w))
+  (f64-set out 2 (dot W (f* 2 w) X offset w))
+  (let [z0 (f64-get out 0) z1 (f64-get out 1) z2 (f64-get out 2)
+        mx (if (f> z1 z0) (if (f> z2 z1) z2 z1) (if (f> z2 z0) z2 z0))
+        e0 (js/Math.exp (f- z0 mx))
+        e1 (js/Math.exp (f- z1 mx))
+        e2 (js/Math.exp (f- z2 mx))
+        sum (f+ (f+ (f+ 0 e0) e1) e2)]
+    (f64-set out 0 (f-div e0 sum))
+    (f64-set out 1 (f-div e1 sum))
+    (f64-set out 2 (f-div e2 sum))))
 
 (defn- add-gradient
   "Accumulates the mean softmax cross-entropy gradient of all rows into G."
   [W X labels n w G logits]
   (loop [i 0]
-    (when (< i n)
-      (softmax-into W X (* i w) w logits)
-      (loop [c 0]
-        (when (< c 3)
-          (let [e (- (aget logits c) (if (= (aget labels i) c) 1 0))
-                o (* i w)
-                go (* c w)]
-            (loop [j 0]
-              (when (< j w)
-                (aset G (+ go j) (+ (aget G (+ go j)) (/ (* e (aget X (+ o j))) n)))
-                (recur (inc j)))))
-          (recur (inc c))))
-      (recur (inc i)))))
+    (when (f< i n)
+      (let [o (f* i w)
+            label (arr-get labels i)]
+        (softmax-into W X o w logits)
+        (loop [c 0]
+          (when (f< c 3)
+            (axpy-mean G (f* c w) X o w (f- (f64-get logits c) (if (f= label c) 1 0)) n)
+            (recur (f+ c 1)))))
+      (recur (f+ i 1)))))
 
 (defn- step-weights
   "Heavy-ball momentum update with an L2 penalty on non-intercept weights."
   [W V G w lambda momentum lr]
-  (loop [k 0]
-    (when (< k (* 3 w))
-      (let [j (mod k w)
-            g (+ (aget G k) (if (> j 0) (* lambda (aget W k)) 0))]
-        (aset V k (- (* momentum (aget V k)) (* lr 0.2 g)))
-        (aset W k (+ (aget W k) (aget V k))))
-      (recur (inc k)))))
+  (let [total (f* 3 w)]
+    (loop [k 0 j 0]
+      (when (f< k total)
+        (let [g (f+ (f64-get G k) (if (f> j 0) (f* lambda (f64-get W k)) 0))
+              v (f- (f* momentum (f64-get V k)) (f* (f* lr 0.2) g))]
+          (f64-set V k v)
+          (f64-set W k (f+ (f64-get W k) v)))
+        (recur (f+ k 1) (if (f= (f+ j 1) w) 0 (f+ j 1)))))))
 
 (defn fit-softmax
   "Multinomial logistic regression, train-standardised, L2 penalty on non-intercept weights."

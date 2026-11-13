@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseLedger, trades, backtest, directionDifference, reliability } from './analyze.mjs';
-import { LEDGER_HEADER } from './forecast.mjs';
+import { parseLedger, trades, backtest, directionDifference, reliability, LEDGER_HEADER } from './io.mjs';
 
 const mk = (t, y, up) => ({ t, end: t + 5 * 60_000, y, actual: y > 1 ? 2 : y < -1 ? 0 : 1,
   ...Object.fromEntries(['prior', 'price', 'lob', 'combined'].map(v => [v, { p: [1 - up - 0.1, 0.1, up], mu: 0 }])) });

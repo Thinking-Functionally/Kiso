@@ -12,7 +12,7 @@ export default defineConfig({
     target: 'node20',
     minify: false,
     rollupOptions: {
-      input: Object.fromEntries(['stats', 'book', 'samples', 'forecast', 'analyze', 'text']
+      input: Object.fromEntries(['fast', 'stats', 'book', 'samples', 'forecast', 'analyze', 'text']
         .map(name => [name, `src/figgie/research/${name}.cljs`])),
       output: { entryFileNames: '[name].mjs', chunkFileNames: 'chunks/[name]-[hash].mjs' },
     },

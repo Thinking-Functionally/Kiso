@@ -25,11 +25,11 @@ npm run test:e2e
 ```
 
 瀏覽器測試使用 Playwright Chromium，會自行啟停本地 preview server。
-如需安裝瀏覽器，亦將輸出留在本目錄：
+如需安裝瀏覽器：
 
 ```sh
-PLAYWRIGHT_BROWSERS_PATH=./.playwright-browsers npx playwright install chromium
-PLAYWRIGHT_BROWSERS_PATH=./.playwright-browsers npm run test:e2e
+npx playwright install chromium
+npm run test:e2e
 ```
 
 ## 互動實驗
@@ -72,20 +72,23 @@ PLAYWRIGHT_BROWSERS_PATH=./.playwright-browsers npm run test:e2e
 `DATA_DIRECTORY` 指向既有 BTC_FULL 目錄，僅唯讀；直接串流 `.json.gz`，
 不在原始數據目錄解壓。輸出必須位於本例目錄內。
 
+研究數學全部係 ClojureScript（`src/figgie/research/*.cljs`）；每個 `research:*` script 會先用
+`vite.research.config.js` 編成 `dist-research/`，再由 Node 薄殼（`research/*.mjs`）做讀寫檔。
+
 ```sh
 # 1. 掃描全部原始檔：minute cache（本地、已忽略）+ dataset.json（檔案 SHA-256、缺口、遲到記錄）
-node --max-old-space-size=3072 research/run.mjs \
+NODE_OPTIONS=--max-old-space-size=3072 npm run research:scan -- \
   --data "$DATA_DIRECTORY" --cache research-results/minutes.v8
 
-# 2. 預測核心：受保護持出期 + 逐筆 ledger
-node research/run-forecast.mjs --from-cache research-results/minutes.v8
+# 2. 預測核心：受保護持出期 + 逐筆 ledger（約 8 分鐘）
+npm run research:forecast -- --from-cache research-results/minutes.v8
 
 # 3. ledger 分析（L2 增量、按月穩定性、可靠度、成本情景回測）
-node research/analyze.mjs
+npm run research:analyze
 
 # 4. 由結果生成 REPORT.md；真實盤口例子（UI 用）
-node research/make-report.mjs
-node research/export-example.mjs --data "$DATA_DIRECTORY/20260929.json"
+npm run research:report
+npm run build:research && node research/export-example.mjs --data "$DATA_DIRECTORY/20260929.json"
 ```
 
 結果檔：`forecast.json`（`formatVersion: 2`）、`analysis.json`、`dataset.json`；

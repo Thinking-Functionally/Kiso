@@ -3,8 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
-import { bookPoint, scanFiles, discoverFiles, MINUTE, prepareFeatures, makeSamples } from './data.mjs';
-import { classify, solve, fit } from './model.mjs';
+import { bookPoint, scanFiles, discoverFiles, MINUTE, prepareFeatures, makeSamples, classify, solve, fit } from './io.mjs';
 
 function row(t, shift = 0) {
   return { raw: { channel: 'l2Book', data: { coin: 'BTC', time: t, levels: [
