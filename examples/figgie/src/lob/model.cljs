@@ -44,6 +44,11 @@
        :microprice (/ (+ (* (:price ask) (:size bid)) (* (:price bid) (:size ask)))
                       (+ (:size bid) (:size ask)))})))
 
+(defn half-spread-bps
+  "半個 spread（bps of mid）。避免三參數 `/`：Kiso 編譯後會得出錯誤結果。"
+  [f]
+  (* 10000 (/ (/ (:spread f) 2) (:mid f))))
+
 (defn sweep [side quantity]
   (if (or (not (js/Number.isFinite quantity)) (<= quantity 0) (not (seq side))
           (not (every? valid-level? side)))
@@ -67,3 +72,42 @@
     {:error "條件期望需要有效機率、正數價格及介乎 0（包括）同 10000（不包括）bps 的假設波幅。"}
     (let [future-mid (* mid (+ 1 (/ (* (- (* 2 posterior) 1) move-bps) 10000)))]
       {:future-mid future-mid :bps (* 10000 (- (/ future-mid vwap) 1))})))
+
+(defn binom [n k]
+  (if (or (< k 0) (> k n))
+    0
+    (reduce (fn [acc i] (/ (* acc (- n i)) (inc i))) 1 (range k))))
+
+(def suits [:spade :club :heart :diamond])
+(def partner {:spade :club :club :spade :heart :diamond :diamond :heart})
+
+(defn configuration [twelve big-first?]
+  (let [goal (partner twelve)
+        others (filter (fn [s] (and (not= s twelve) (not= s goal))) suits)
+        a (first others) b (second others)]
+    {:twelve twelve :goal goal
+     :sizes {twelve 12 goal 10 a (if big-first? 10 8) b (if big-first? 8 10)}}))
+
+(def configurations
+  (vec (mapcat (fn [s] [(configuration s true) (configuration s false)]) suits)))
+
+(defn config-weight [counts config]
+  (reduce * (map (fn [suit k] (binom (get (:sizes config) suit) k)) suits counts)))
+
+(defn share [weights key total]
+  (into {} (map (fn [suit]
+                  [suit (/ (reduce + (map (fn [c w] (if (= (key c) suit) w 0)) configurations weights))
+                           total)])
+                suits)))
+
+(defn suit-posterior
+  "Figgie：由自己 10 張牌嘅花色分佈，對 8 種牌組配置（哪個花色 12 張，另兩花色係 10／8 定 8／10）作貝葉斯更新。先驗均勻；似然 ∝ ∏ C(花色張數, 手上張數)。"
+  [counts]
+  (if (not (and (= (count counts) 4) (every? js/Number.isInteger counts)
+                (every? (fn [k] (>= k 0)) counts) (= (reduce + counts) 10)))
+    {:error "4 個花色合共必須係 10 張非負整數。"}
+    (let [weights (mapv (fn [c] (config-weight counts c)) configurations)
+          total (reduce + weights)]
+      (if (= total 0)
+        {:error "呢手牌喺任何配置下機率都係零。"}
+        {:twelve (share weights :twelve total) :goal (share weights :goal total)}))))

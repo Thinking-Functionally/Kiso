@@ -39,9 +39,22 @@ PLAYWRIGHT_BROWSERS_PATH=./.playwright-browsers npm run test:e2e
 - 01：隨 app 建置 `forecast.json`（`formatVersion: 2`）；八視野總表列出持出期（最後 15% 時間，只計分一次）
   的樣本數、平市門檻、價格與組合的方向準確率（95% 區間，◆ 標示區間不含 50%）及 log-loss 增益；
   每視野可展開四個模型的詳細指標。準確率不等於獲利。
-- 03：用同一真實盤口示範貝葉斯更新、條件期望與逆向選擇（假設數字為教學用途）。
+- 03：步驟 1 用 Figgie 手牌（可改四個花色張數）示範貝葉斯推斷；步驟 2 將盤口類比為手牌並計出 B、A、I、mid、microprice；
+  之後用同一真實盤口示範貝葉斯更新、條件期望與逆向選擇（假設數字為教學用途）。
 
-以下為 02 的內容：
+### ClojureScript 實現（03 分頁）
+
+- **純函數放 `src/lob/model.cljs`**，冇 DOM，可由 `tests/model.test.js` 直接編譯測試。
+  - `binom`、`configurations`、`config-weight`、`suit-posterior`：8 種牌組配置（`mapcat` 展開四個花色 × 兩種 10／8 排列），
+    每個配置權重 ＝ `(reduce * (map ... suits counts))` 即 ∏ C(n,k)，歸一化後 `share` 按「12 張花色」或「目標花色」分組加總，得後驗。
+  - `bayes`、`features`、`sweep`、`expected-markout`：盤口版本嘅似然更新、不平衡／microprice、吃盤成本、條件期望。
+  - 輸入無效時返回 `{:error ...}` map，而唔係拋例外，UI 就顯示 `[:p.error ...]`。
+- **介面放 `src/lob/main.cljs`**：全部狀態喺一個 `(defonce state (atom {...}))`；`cards-step`、`book-reading-step`、`bayes-step` 等係
+  `state → hiccup` 純函數，`figgie-view` 將它們拼成頁面；`su` 嘅 `defc lob-app` 每次 atom 變化重畫。
+  `control` 以 `change!` 更新 atom，所以改手牌張數即時重算後驗。
+- Kiso 將 `.cljs` 編譯成 JS 模組，`vite` 打包；`tests/model.test.js` 用 `compile` 即時編譯 model，所以 ClojureScript 邏輯同瀏覽器行為一致。
+
+以下（回到 02 分頁）的內容：
 
 - 真實 `20260929.json` 第一行的 20 層雙邊盤口，保留來源及 exchange timestamp。
 - 調整最佳買／賣數量，核對 mid、spread、depth imbalance、microprice；

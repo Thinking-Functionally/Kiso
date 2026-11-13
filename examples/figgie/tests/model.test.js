@@ -104,3 +104,27 @@ test('conditional expected value includes current execution cost and exposes inv
   }
   assert.deepEqual(toArray(model.horizons), ['5m', '10m', '15m', '30m', '1h', '4h', '24h', '7d']);
 });
+
+test('half spread in bps is spread/2/mid (regression: three-argument division)', () => {
+  const book = cljs({
+    bids: [{ price: 99, size: 1, orders: 1 }],
+    asks: [{ price: 101, size: 1, orders: 1 }],
+  });
+  close(model.half_spread_bps(model.features(book)), 100);
+  const real = model.features(cljs(example));
+  close(model.half_spread_bps(real), 10000 * (example.asks[0].price - example.bids[0].price) / 2 / f(real, 'mid'));
+});
+
+test('Figgie hand posterior sums to one and favours the suit you hold most of', () => {
+  const result = model.suit_posterior(cljs([5, 2, 2, 1]));
+  const twelve = suit => f(f(result, 'twelve'), suit);
+  const goal = suit => f(f(result, 'goal'), suit);
+  close(['spade', 'club', 'heart', 'diamond'].reduce((sum, s) => sum + twelve(s), 0), 1);
+  close(['spade', 'club', 'heart', 'diamond'].reduce((sum, s) => sum + goal(s), 0), 1);
+  assert.ok(twelve('spade') > twelve('club') && twelve('spade') > twelve('heart'));
+  assert.ok(goal('club') > goal('spade'));
+  const symmetric = model.suit_posterior(cljs([3, 3, 2, 2]));
+  close(f(f(symmetric, 'twelve'), 'spade'), f(f(symmetric, 'twelve'), 'club'));
+  assert.ok(f(model.suit_posterior(cljs([5, 2, 2, 2])), 'error'));
+  assert.ok(f(model.suit_posterior(cljs([-1, 5, 3, 3])), 'error'));
+});

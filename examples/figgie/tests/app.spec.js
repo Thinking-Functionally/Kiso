@@ -60,6 +60,13 @@ test('Figgie tab teaches Bayes, conditional expectation and adverse selection on
   await page.goto('/');
   await page.getByRole('tab', { name: /Figgie 數學/ }).click();
   await expect(page.getByRole('heading', { name: /Figgie 數學/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /步驟 1/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /步驟 2/ })).toBeVisible();
+  await page.locator('#n-spade').fill('3');
+  await page.locator('#n-spade').blur();
+  await expect(page.getByRole('alert')).toContainText('合共必須係 10 張');
+  await page.locator('#n-spade').fill('5');
+  await page.locator('#n-spade').blur();
   await expect(page.getByRole('heading', { name: /A \/ 貝葉斯更新/ })).toBeVisible();
   await expect(page.getByRole('heading', { name: /B \/ 條件期望/ })).toBeVisible();
   await expect(page.getByRole('heading', { name: /C \/ 逆向選擇/ })).toBeVisible();

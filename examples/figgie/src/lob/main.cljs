@@ -5,7 +5,8 @@
 
 (defonce state (atom {:tab :research :book nil :report nil :report-error nil
                       :prior 0.5 :like-up 0.6 :like-down 0.4 :quantity 0.25 :move 10
-                      :signal 0.5 :fill-wrong 0.8}))
+                      :signal 0.5 :fill-wrong 0.8
+                      :n-spade 5 :n-club 2 :n-heart 2 :n-diamond 1}))
 
 (def tabs [:research :math :figgie])
 
@@ -33,6 +34,7 @@
 (defn reset-lab! []
   (swap! state assoc :prior 0.5 :like-up 0.6 :like-down 0.4 :quantity 0.25 :move 10
          :signal 0.5 :fill-wrong 0.8
+         :n-spade 5 :n-club 2 :n-heart 2 :n-diamond 1
          :bid-size (:size (first (:bids (:book @state))))
          :ask-size (:size (first (:asks (:book @state)))))
   (sync-inputs!))
@@ -226,7 +228,7 @@
             filled (when-not (:error post)
                      (model/bayes (:up post) (- 1 fill-wrong) fill-wrong))]
         {:f f :lu lu :post post :buy buy :bid bid :filled filled
-         :half-bps (* 10000 (/ (:spread f) 2 (:mid f)))
+         :half-bps (model/half-spread-bps f)
          :cond-buy (when-not (or (:error post) (:error buy))
                      (model/expected-markout (:up post) (:move s) (:mid f) (:vwap buy)))
          :rest-all (when-not (:error post)
@@ -284,15 +286,63 @@
                 " bps 嘅收益；假設幅度 " (fixed (:move s)) " bps）。")])
      [:p.muted "q 係示範假設，snapshots 冇足夠資訊辨認真實成交機率；唔係做市建議。"]]))
 
+(def suit-labels {:spade "♠ 黑桃" :club "♣ 梅花" :heart "♥ 紅心" :diamond "♦ 方塊"})
+
+(defn suit-row [suit twelve goal]
+  [:tr [:td (suit-labels suit)] [:td (percent (get twelve suit))] [:td (percent (get goal suit))]])
+
+(defn cards-step [s]
+  (let [counts [(:n-spade s) (:n-club s) (:n-heart s) (:n-diamond s)]
+        post (model/suit-posterior counts)]
+    [:section.panel
+     [:h3 "步驟 1 / Figgie 原版：由自己 10 張牌推斷隱藏嘅牌組"]
+     [:p "Figgie 有 40 張牌：一個花色 12 張，同色另一花色 10 張（目標花色），另外兩個花色係 10 張同 8 張。你只見到自己 10 張，要估邊個花色有 12 張。先驗：8 種配置機會均等；似然：每個花色 C(花色張數, 你手上張數) 相乘。"]
+     [:div.hand-inputs
+      (control :n-spade "♠ 黑桃" (:n-spade s) 0 10 1)
+      (control :n-club "♣ 梅花" (:n-club s) 0 10 1)
+      (control :n-heart "♥ 紅心" (:n-heart s) 0 10 1)
+      (control :n-diamond "♦ 方塊" (:n-diamond s) 0 10 1)]
+     (if (:error post)
+       [:p.error {:role "alert"} (:error post)]
+       [:div.table-wrap
+        [:table [:caption "後驗：隱藏資訊嘅概率"]
+         [:thead [:tr (map (fn [x] [:th x]) ["花色" "P(呢個係 12 張)" "P(呢個係目標花色)"])]]
+         [:tbody (map (fn [suit] (suit-row suit (:twelve post) (:goal post))) model/suits)]]])
+     [:p.muted "睇到 5 張黑桃，黑桃係 12 張嘅概率升高，目標花色就推向同色嘅梅花。冇一手牌可以令你百分百肯定，所以要報價而唔係梭哈。"]]))
+
+(defn book-reading-step [s n]
+  (let [book (scenario s) f (:f n)
+        bid-depth (reduce + (map :size (:bids book)))
+        ask-depth (reduce + (map :size (:asks book)))]
+    [:section.panel
+     [:h3 "步驟 2 / 類比：盤口就係你手上嘅牌"]
+     [:p "喺 Figgie 你由「自己手牌」推斷隱藏牌組；喺 L2 你由「20 層買賣盤」推斷隱藏嘅下一步方向。兩者都係部分資訊，所以都用貝葉斯。"]
+     [:div.stats (stat-box "買盤總量 B（BTC）" (fixed bid-depth))
+      (stat-box "賣盤總量 A（BTC）" (fixed ask-depth))
+      (stat-box "不平衡 I＝(B−A)/(B+A)" (fixed (:imbalance f)))
+      (stat-box "Mid＝(買一＋賣一)/2" (fixed (:mid f)))
+      (stat-box "Microprice" (fixed (:microprice f)))
+      (stat-box "Spread（USD）" (fixed (:spread f)))]
+     [:div.table-wrap
+      [:table [:caption "Figgie 同 L2 逐項對應"]
+       [:thead [:tr (map (fn [x] [:th x]) ["Figgie" "數學" "L2 盤口"])]]
+       [:tbody
+        [:tr [:td "自己手牌嘅花色分佈"] [:td "似然 P(證據 | 假設)"] [:td "不平衡 I、microprice"]]
+        [:tr [:td "邊個花色係 12 張"] [:td "後驗 P(假設 | 證據)"] [:td "P(下一步上升 | 盤口)"]]
+        [:tr [:td "一張目標牌值幾多"] [:td "條件期望"] [:td "公平價 mid／microprice"]]
+        [:tr [:td "報價即刻俾人接"] [:td "逆向選擇"] [:td "掛單成交後方向對你不利"]]
+        [:tr [:td "持牌集中、買賣差價"] [:td "邊際成本"] [:td "spread、sweep VWAP"]]]]]]))
+
 (defn figgie-view [s]
   (let [n (figgie-numbers s)]
     [:div {:role "tabpanel" :id "figgie-panel" :aria-labelledby "figgie-tab"}
      [:section.intro [:p.eyebrow "FIGGIE IDEAS ON A REAL ORDER BOOK"]
       [:h2 "Figgie 數學：由真實盤口學三個概念。"]
-      [:p "唔玩卡牌：用同一份真實 BTC L2 snapshot，睇貝葉斯更新、條件期望同逆向選擇點樣連成一條鏈。輸入同「02 L2 數學實驗」共用。"]
+      [:p "先用 Figgie 手牌學貝葉斯（步驟 1），再類比到真實 BTC L2 snapshot（步驟 2），最後睇更新、條件期望同逆向選擇點樣連成一條鏈（A／B／C）。盤口輸入同「02 L2 數學實驗」共用。"]
       [:button {:type "button" :on-click (fn [_] (reset-lab!))} "還原真實盤口與教學假設"]]
      (if n
-       [:div (bayes-step s n) (expectation-step s n) (adverse-step s n)]
+       [:div (cards-step s) (book-reading-step s n)
+        (bayes-step s n) (expectation-step s n) (adverse-step s n)]
        [:p.error {:role "alert"} "盤口無效，無法計算。"])]))
 
 (defn tab-index [tab] (count (take-while (fn [t] (not= t tab)) tabs)))
