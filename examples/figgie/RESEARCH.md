@@ -224,7 +224,7 @@ cd examples/figgie
 npm run dev                 # 開 http://127.0.0.1:5173/ ，撳「03 Figgie 數學」
 npm test                    # model.cljs 嘅單元測試（用 Kiso 即時編譯）
 npm run test:research       # 研究管線測試
-npm run research:forecast -- --from-cache research-results/minutes.v8   # 重跑預測（約 8 分鐘，需本地快取）
+npm run research:forecast -- --from-cache research-results/minutes.v8   # 重跑預測（8 個視野並行，約 1 分鐘，需本地快取）
 npm run research:analyze && npm run research:report                      # 分析並重新生成 REPORT.md
 ```
 

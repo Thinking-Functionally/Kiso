@@ -80,7 +80,7 @@ npm run test:e2e
 NODE_OPTIONS=--max-old-space-size=3072 npm run research:scan -- \
   --data "$DATA_DIRECTORY" --cache research-results/minutes.v8
 
-# 2. 預測核心：受保護持出期 + 逐筆 ledger（約 8 分鐘）
+# 2. 預測核心：受保護持出期 + 逐筆 ledger（每個視野一個 worker thread，約 1 分鐘；--jobs N 限制並行數）
 npm run research:forecast -- --from-cache research-results/minutes.v8
 
 # 3. ledger 分析（L2 增量、按月穩定性、可靠度、成本情景回測）
