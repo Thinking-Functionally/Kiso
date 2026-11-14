@@ -5,7 +5,7 @@ import { resolve, dirname, relative, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deserialize } from 'node:v8';
 import { parseArgs } from 'node:util';
-import { closeMinutes, HORIZONS, HOLDOUT_FRACTION, FLAT_QUANTILE, LAMBDAS } from './io.mjs';
+import { closeMinutes, runHorizons, HORIZONS, HOLDOUT_FRACTION, FLAT_QUANTILE, LAMBDAS } from './io.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 function insideRoot(path) {
@@ -29,25 +29,17 @@ async function main() {
   if (raw.schemaVersion !== 1 || !Array.isArray(raw.points)) throw new Error('Invalid minute cache');
   const { dataset } = closeMinutes(raw);
   await mkdir(ledgerDir, { recursive: true });
-  // Horizons are independent, so each runs in its own worker thread; results keep HORIZONS order.
-  const horizons = new Array(HORIZONS.length);
-  let next = 0;
-  const lane = async () => {
-    while (next < HORIZONS.length) {
-      const index = next++, [label, minutes] = HORIZONS[index];
-      const result = await new Promise((done, fail) => {
-        const worker = new Worker(new URL('./forecast-worker.mjs', import.meta.url), {
-          workerData: { cache, label, minutes, ledgerPath: `${ledgerDir}/${label}.csv` },
-          resourceLimits: { maxOldGenerationSizeMb: 8192 },
-        });
-        worker.once('message', done); worker.once('error', fail);
-        worker.once('exit', code => code && fail(new Error(`${label} worker exited with code ${code}`)));
-      });
-      horizons[index] = result;
-      console.error(`${label}: ${result.status}${result.status === 'ok' ? ` holdout n=${result.holdout.testN} best-dev=${result.devBestByLogLoss}` : ''}`);
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(jobs, HORIZONS.length) }, lane));
+  // Horizons are independent: ClojureScript (core.async) hands them to worker threads, which do the maths in parallel.
+  const spawn = (label, minutes) => new Promise((done, fail) => {
+    const worker = new Worker(new URL('./forecast-worker.mjs', import.meta.url), {
+      workerData: { cache, label, minutes, ledgerPath: `${ledgerDir}/${label}.csv` },
+      resourceLimits: { maxOldGenerationSizeMb: 8192 },
+    });
+    worker.once('message', done); worker.once('error', fail);
+    worker.once('exit', code => code && fail(new Error(`${label} worker exited with code ${code}`)));
+  });
+  const horizons = await runHorizons(HORIZONS, jobs, spawn, (_index, result) =>
+    console.error(`${result.label}: ${result.status}${result.status === 'ok' ? ` holdout n=${result.holdout.testN} best-dev=${result.devBestByLogLoss}` : ''}`));
   const report = {
     formatVersion: 2, generatedAt: new Date().toISOString(), runtime: process.version, dataset,
     protocol: {

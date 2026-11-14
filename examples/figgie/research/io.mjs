@@ -11,7 +11,7 @@ try {
   const load = name => import(`../dist-research/${name}.mjs`);
   core = {
     stats: await load('stats'), book: await load('book'), samples: await load('samples'),
-    forecast: await load('forecast'), analyze: await load('analyze'), text: await load('text'),
+    forecast: await load('forecast'), dispatch: await load('dispatch'), analyze: await load('analyze'), text: await load('text'),
   };
 } catch (error) {
   if (error.code !== 'ERR_MODULE_NOT_FOUND') throw error;
@@ -30,6 +30,7 @@ export const {
   parse_ledger: parseLedger, trades, backtest, direction_difference: directionDifference, reliability,
   analyze_horizon: analyzeHorizon, analysis_document: analysisDocument, COSTS_BPS, MARGINS,
 } = core.analyze;
+export const runHorizons = core.dispatch.run_horizons;
 export const reportMarkdown = core.text.report_markdown;
 
 export async function discoverFiles(directory, start, end) {
