@@ -1,0 +1,12 @@
+*.jks
+*.keystore
+keystore.properties
+node_modules/
+dist/
+.DS_Store
+.idea/
+public/assets/databases/
+android/local.properties
+android/.gradle/
+android/build/
+android/app/build/

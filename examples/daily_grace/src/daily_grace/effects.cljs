@@ -1,0 +1,165 @@
+(ns daily-grace.effects
+  (:require [daily-grace.cloud :as cloud]
+            [daily-grace.db :as db]
+            [daily-grace.model :as model]))
+
+;; Side effects run after each model update: SQLite I/O, localStorage, theme.
+
+(def settings-key "dg.settings")
+
+(defn today [] (.toLocaleDateString (js/Date.) "sv-SE"))
+
+(defn now-iso [] (.toISOString (js/Date.)))
+
+(defn load-saved []
+  (try
+    (let [raw (js/localStorage.getItem settings-key)]
+      (when raw
+        (let [o (js/JSON.parse raw)]
+          (into {} (filter (fn [[_ v]] (some? v))
+                           {:theme (aget o "theme")
+                            :font-size (aget o "fontSize")
+                            :translation (aget o "translation")
+                            :book (aget o "book")
+                            :chapter (aget o "chapter")})))))
+    (catch :default _ nil)))
+
+(defn save-settings! [s]
+  (let [st (:settings s)]
+    (js/localStorage.setItem
+     settings-key
+     (js/JSON.stringify #js {:theme (:theme st)
+                             :fontSize (:font-size st)
+                             :translation (:translation st)
+                             :book (:book st)
+                             :chapter (:chapter st)}))))
+
+(defn apply-theme! [s]
+  (let [dark? (= "dark" (get-in s [:settings :theme]))
+        color (if dark? "#14120f" "#faf6ef")]
+    (set! (.-background (.-style js/document.body)) color)
+    (db/set-system-bars! dark?)))
+
+(defn load-chapter! [s dispatch]
+  (let [r (:read s)
+        book (:book r)
+        ch (:chapter r)]
+    (.then (db/load-chapter (get-in s [:settings :translation]) book ch)
+           (fn [verses] (dispatch [:chapter-loaded book ch verses])))))
+
+(defn fail! [dispatch err]
+  (dispatch [:init-failed (str (or (.-message err) err))]))
+
+(defn init! [dispatch]
+  (-> (db/init!)
+      (.then (fn [_] (js/Promise.all #js [(db/load-books) (db/load-entries)])))
+      (.then (fn [res] (dispatch [:init-done (aget res 0) (aget res 1)])))
+      (.catch (fn [err] (fail! dispatch err)))))
+
+;; -- Journal --
+
+(def save-timer (atom nil))
+
+(defn save-now! [editor dispatch]
+  (when (and editor (:id editor))
+    (let [now (now-iso)
+          e (assoc editor :updated_at now)]
+      (.then (db/update-entry! e now)
+             (fn [_] (dispatch [:saved e]))))))
+
+(defn schedule-save! [next dispatch]
+  (when @save-timer (js/clearTimeout @save-timer))
+  (reset! save-timer
+          (js/setTimeout (fn [] (save-now! (:editor next) dispatch)) 600)))
+
+(defn flush-save! [editor dispatch]
+  (when @save-timer
+    (js/clearTimeout @save-timer)
+    (reset! save-timer nil))
+  (save-now! editor dispatch))
+
+(defn create-entry! [entry dispatch]
+  (let [now (now-iso)]
+    (-> (db/insert-entry! entry now)
+        (.then (fn [id]
+                 (let [e (assoc entry :id id :created_at now :updated_at now)]
+                   (.then (db/load-entries)
+                          (fn [entries]
+                            (dispatch [:entries-loaded entries])
+                            (dispatch [:editor-open e]))))))
+        (.catch (fn [err] (fail! dispatch err))))))
+
+(defn close-editor! [editor dispatch]
+  (when editor
+    (if (model/entry-empty? editor)
+      (.then (db/delete-entry! (:id editor))
+             (fn [_] (.then (db/load-entries) (fn [entries] (dispatch [:entries-loaded entries])))))
+      (flush-save! editor dispatch))))
+
+(defn delete-entry! [editor dispatch]
+  (when @save-timer (js/clearTimeout @save-timer))
+  (.then (db/delete-entry! (:id editor))
+         (fn [_]
+           (.then (db/load-entries)
+                  (fn [entries] (dispatch [:entries-loaded entries]))))))
+
+;; -- Search --
+
+(def search-timer (atom nil))
+
+(defn schedule-search! [next dispatch]
+  (when @search-timer (js/clearTimeout @search-timer))
+  (let [q (get-in next [:search :query])
+        tr (get-in next [:settings :translation])]
+    (if (= (.trim q) "")
+      (dispatch [:search-results q []])
+      (reset! search-timer
+              (js/setTimeout
+               (fn []
+                 (.then (db/search-bible tr (.trim q))
+                        (fn [rows] (dispatch [:search-results q rows]))))
+               300)))))
+
+;; -- Word cloud --
+
+(def cloud-cache (atom {}))
+
+(defn load-cloud! [next dispatch]
+  (let [k (model/cloud-key next)
+        tr (get-in next [:settings :translation])]
+    (if (and (= k (get-in next [:search :cloud :key])) (not (get-in next [:search :cloud :busy?]))
+             (seq (get-in next [:search :cloud :words])))
+      nil
+      (if-let [hit (get @cloud-cache k)]
+        (do (dispatch [:cloud-loading k]) (dispatch [:cloud-loaded k hit]))
+        (do
+          (dispatch [:cloud-loading k])
+          (.then (db/load-texts tr (model/cloud-book next))
+                 (fn [texts]
+                   (let [words (cloud/top-words tr texts 60)]
+                     (swap! cloud-cache assoc k words)
+                     (dispatch [:cloud-loaded k words])))))))))
+
+;; -- Dispatcher --
+
+(defn run-effects! [next prev ev dispatch]
+  (let [tag (first ev)]
+    (case tag
+      :init-done (do (apply-theme! next) (load-chapter! next dispatch))
+      :open-chapter (do (save-settings! next) (load-chapter! next dispatch))
+      :open-ref (do (save-settings! next) (load-chapter! next dispatch))
+      :search-set (schedule-search! next dispatch)
+      :nav (when (= :search (nth ev 1)) (load-cloud! next dispatch))
+      :cloud-scope (load-cloud! next dispatch)
+      :step-chapter (do (save-settings! next) (load-chapter! next dispatch))
+      :set-translation (do (save-settings! next) (load-chapter! next dispatch)
+                           (when (= :search (:tab next)) (load-cloud! next dispatch))
+                           (when (not= "" (get-in next [:search :query])) (schedule-search! next dispatch)))
+      :set-theme (do (save-settings! next) (apply-theme! next))
+      :font-size (save-settings! next)
+      :new-entry-from-selection (create-entry! (model/selection-entry next (today)) dispatch)
+      :new-entry (create-entry! (model/blank-entry (today) (nth ev 1)) dispatch)
+      :editor-set (schedule-save! next dispatch)
+      :close-editor (close-editor! (:editor prev) dispatch)
+      :delete-entry (delete-entry! (:editor prev) dispatch)
+      nil)))
