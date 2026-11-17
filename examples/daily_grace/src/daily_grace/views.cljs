@@ -2,6 +2,7 @@
   (:require [su.core :as su :refer [defc defstyle]]
             [daily-grace.i18n :refer [t]]
             [daily-grace.model :as model]
+            [daily-grace.plan :as plan]
             [daily-grace.store :as store]))
 
 (defn emit [event] (store/emit event))
@@ -75,6 +76,24 @@
                  :display "-webkit-box" :-webkit-line-clamp "2" :-webkit-box-orient "vertical"
                  :overflow "hidden"}]
   [:.empty {:padding "48px 28px" :text-align "center" :color "var(--muted)" :line-height "1.5"}]
+  [:.plan {:margin "12px 16px 0" :padding "10px 12px" :background "var(--surface)"
+           :border "1px solid var(--line)" :border-radius "12px"}]
+  [:.plan-head {:display "flex" :justify-content "space-between" :align-items "baseline"
+                :margin-bottom "4px"}]
+  [:.plan-title {:font-weight "700" :font-size "14px"}]
+  [:.plan-day {:font-size "12px" :color "var(--muted)"}]
+  [:.plan-row {:display "flex" :align-items "center" :gap "12px" :padding "6px 0"}]
+  [:.plan-chk {:width "28px" :height "28px" :border-radius "50%" :flex "none"
+               :border "2px solid var(--line)" :background "transparent" :color "var(--accent-ink)"
+               :font-size "16px" :line-height "1" :padding "0"}]
+  [:.plan-chk.on {:background "var(--accent)" :border-color "var(--accent)"}]
+  [:.plan-lbl {:flex "1" :display "flex" :flex-direction "column" :align-items "flex-start"
+               :background "transparent" :border "none" :padding "0" :color "var(--ink)"
+               :text-align "left" :font-size "16px"}]
+  [:.plan-slot {:font-size "11px" :color "var(--muted)" :text-transform "uppercase"
+                :letter-spacing "0.06em"}]
+  [:.plan-ref {:font-size "17px"}]
+  [:.strike {:opacity "0.55" :text-decoration "line-through"}]
   [:.pane {:display "flex" :flex-direction "column" :min-height "100%"}]
   [:.editor {:flex "1 0 auto" :padding "14px 16px 32px" :display "flex" :flex-direction "column" :gap "14px"}]
   [:.label {:font-size "12px" :letter-spacing "1px" :text-transform "uppercase" :font-weight "700"
@@ -241,6 +260,38 @@
          (group (t :old-testament) "OT")
          (group (t :new-testament) "NT")])]]))
 
+(defn plan-label [s chs]
+  (let [tr (get-in s [:settings :translation])
+        [b1 c1] (first chs)
+        [b2 c2] (last chs)
+        n1 (model/book-name s b1 tr)]
+    (cond
+      (= chs [[b1 c1]]) (str n1 " " c1)
+      (= b1 b2) (str n1 " " c1 "\u2013" c2)
+      :else (str n1 " " c1 " \u2013 " (model/book-name s b2 tr) " " c2))))
+
+(defn plan-row [s slot title chs]
+  (let [done? (contains? (:plan-done s) (plan/done-key (model/today-str) slot))
+        [b c] (first chs)]
+    [:div {:class "plan-row"}
+     [:button {:class (if done? "plan-chk on" "plan-chk")
+               :on-click (fn [_] (emit [:plan-toggle slot]))} (if done? "\u2713" "")]
+     [:button {:class "plan-lbl" :on-click (fn [_] (emit [:open-ref b c]))}
+      [:span {:class "plan-slot"} title]
+      [:span {:class (if done? "plan-ref serif strike" "plan-ref serif")} (plan-label s chs)]]]))
+
+(defn plan-card [s]
+  (let [day (plan/plan-day (get-in s [:settings :plan-start]) (model/today-str))
+        p (plan/today-plan (:books s) day)]
+    (if (nil? p)
+      [:div {:class "none"}]
+      [:div {:class "plan"}
+       [:div {:class "plan-head"}
+        [:span {:class "plan-title"} (t :plan-today)]
+        [:span {:class "plan-day"} (str (t :plan-day) " " day " / " plan/plan-days)]]
+       (plan-row s :am (t :plan-am) (:am p))
+       (plan-row s :pm (t :plan-pm) (:pm p))])))
+
 (defn read-view [s]
   (let [r (:read s)
         st (:settings s)
@@ -256,6 +307,7 @@
                 :on-click (fn [_] (emit [:set-translation "kjv"]))} "KJV"]
       [:button {:class (if (= tr "cuv") "chip-btn chip-on" "chip-btn")
                 :on-click (fn [_] (emit [:set-translation "cuv"]))} "\u548C\u5408\u672C"]]
+     (plan-card s)
      (if (:loading? r)
        [:div {:class "center"} ""]
        [:div {:class "verses serif" :style {:font-size (str (:font-size st) "px")}}
@@ -616,7 +668,7 @@
         selected (get-in s [:diary :selected])
         today (model/today-str)
         entries (:entries s)
-        dates (model/entry-dates entries)
+        dates (model/activity-dates s)
         in-month (count (filter (fn [d] (= (model/month-of d) m)) dates))
         pad (model/first-weekday m)
         cells (concat (repeat pad nil) (range 1 (inc (model/days-in-month m))))

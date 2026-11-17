@@ -1,4 +1,5 @@
-(ns daily-grace.model)
+(ns daily-grace.model
+  (:require [daily-grace.plan :as plan]))
 
 ;; Pure state + update function. Side effects (SQLite, localStorage) live in daily-grace.effects.
 
@@ -40,6 +41,9 @@
 
 (defn entry-dates [entries] (set (map :entry_date entries)))
 
+(defn activity-dates [s]
+  (into (entry-dates (:entries s)) (plan/done-dates (:plan-done s))))
+
 (defn streak [dates today]
   (loop [d (if (contains? dates today) today (add-days today -1)) n 0]
     (if (contains? dates d) (recur (add-days d -1) (inc n)) n)))
@@ -60,7 +64,8 @@
      :error nil
      :tab :read
      :books []
-     :settings s
+     :settings (assoc s :plan-start (or (:plan-start s) today))
+     :plan-done #{}
      :read {:book (:book s) :chapter (:chapter s) :verses [] :loading? true
             :selected #{} :picker nil}
      :entries []
@@ -165,7 +170,10 @@
 
 (defn update-model [s [tag a b c]]
   (case tag
-    :init-done (-> s (assoc :ready? true) (assoc :books a) (assoc :entries b))
+    :init-done (-> s (assoc :ready? true) (assoc :books a) (assoc :entries b) (assoc :plan-done (set c)))
+    :plan-toggle (let [k (plan/done-key (today-str) a)
+                       done (:plan-done s)]
+                   (assoc s :plan-done (if (contains? done k) (disj done k) (conj done k))))
     :init-failed (assoc s :error a)
     :nav (assoc s :tab a)
     :open-chapter (open-chapter s a b)

@@ -1,7 +1,8 @@
 (ns daily-grace.effects
   (:require [daily-grace.cloud :as cloud]
             [daily-grace.db :as db]
-            [daily-grace.model :as model]))
+            [daily-grace.model :as model]
+            [daily-grace.plan :as plan]))
 
 ;; Side effects run after each model update: SQLite I/O, localStorage, theme.
 
@@ -21,7 +22,8 @@
                             :font-size (aget o "fontSize")
                             :translation (aget o "translation")
                             :book (aget o "book")
-                            :chapter (aget o "chapter")})))))
+                            :chapter (aget o "chapter")
+                            :plan-start (aget o "planStart")})))))
     (catch :default _ nil)))
 
 (defn save-settings! [s]
@@ -32,7 +34,8 @@
                              :fontSize (:font-size st)
                              :translation (:translation st)
                              :book (:book st)
-                             :chapter (:chapter st)}))))
+                             :chapter (:chapter st)
+                             :planStart (:plan-start st)}))))
 
 (defn apply-theme! [s]
   (let [dark? (= "dark" (get-in s [:settings :theme]))
@@ -52,8 +55,8 @@
 
 (defn init! [dispatch]
   (-> (db/init!)
-      (.then (fn [_] (js/Promise.all #js [(db/load-books) (db/load-entries)])))
-      (.then (fn [res] (dispatch [:init-done (aget res 0) (aget res 1)])))
+      (.then (fn [_] (js/Promise.all #js [(db/load-books) (db/load-entries) (db/load-plan-done)])))
+      (.then (fn [res] (dispatch [:init-done (aget res 0) (aget res 1) (aget res 2)])))
       (.catch (fn [err] (fail! dispatch err)))))
 
 ;; -- Journal --
@@ -145,7 +148,7 @@
 (defn run-effects! [next prev ev dispatch]
   (let [tag (first ev)]
     (case tag
-      :init-done (do (apply-theme! next) (load-chapter! next dispatch))
+      :init-done (do (save-settings! next) (apply-theme! next) (load-chapter! next dispatch))
       :open-chapter (do (save-settings! next) (load-chapter! next dispatch))
       :open-ref (do (save-settings! next) (load-chapter! next dispatch))
       :search-set (schedule-search! next dispatch)
@@ -155,6 +158,9 @@
       :set-translation (do (save-settings! next) (load-chapter! next dispatch)
                            (when (= :search (:tab next)) (load-cloud! next dispatch))
                            (when (not= "" (get-in next [:search :query])) (schedule-search! next dispatch)))
+      :plan-toggle (let [slot (nth ev 1)
+                         k (plan/done-key (model/today-str) slot)]
+                     (db/set-plan-done! (model/today-str) (name slot) (contains? (:plan-done next) k)))
       :set-theme (do (save-settings! next) (apply-theme! next))
       :font-size (save-settings! next)
       :new-entry-from-selection (create-entry! (model/selection-entry next (today)) dispatch)

@@ -25,6 +25,11 @@ const USER_SCHEMA = `
     updated_at TEXT NOT NULL
   );
   CREATE INDEX IF NOT EXISTS idx_journal_date ON journal_entries (entry_date DESC, id DESC);
+  CREATE TABLE IF NOT EXISTS plan_done (
+    day TEXT NOT NULL,
+    slot TEXT NOT NULL,
+    PRIMARY KEY (day, slot)
+  );
 `;
 
 const sqlite = new SQLiteConnection(CapacitorSQLite);

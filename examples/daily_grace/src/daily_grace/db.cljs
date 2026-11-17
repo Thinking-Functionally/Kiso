@@ -73,5 +73,16 @@
 (defn delete-entry! [id]
   (.userRun (native) "DELETE FROM journal_entries WHERE id = ?" (param-array [id])))
 
+(defn load-plan-done []
+  (.then (.userQuery (native) "SELECT day, slot FROM plan_done" (param-array []))
+         (fn [rows] (vec (map (fn [r] (str (aget r "day") "|" (aget r "slot"))) rows)))))
+
+(defn set-plan-done! [day slot on?]
+  (.userRun (native)
+            (if on?
+              "INSERT OR IGNORE INTO plan_done (day, slot) VALUES (?, ?)"
+              "DELETE FROM plan_done WHERE day = ? AND slot = ?")
+            (param-array [day slot])))
+
 (defn set-system-bars! [dark?]
   (.setSystemBars (native) dark?))
