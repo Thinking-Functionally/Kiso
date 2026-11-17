@@ -1,6 +1,6 @@
 (ns daily-grace.views
   (:require [su.core :as su :refer [defc defstyle]]
-            [daily-grace.i18n :refer [t]]
+            [daily-grace.i18n :as i18n :refer [t]]
             [daily-grace.model :as model]
             [daily-grace.plan :as plan]
             [daily-grace.store :as store]))
@@ -97,6 +97,12 @@
   [:.time {:font-size "16px" :padding "6px 10px" :border "1px solid var(--line)"
            :border-radius "10px" :background "var(--surface)" :color "var(--ink)"}]
   [:.quick {:width "100%" :margin-top "6px"}]
+  [:.row.stack {:flex-direction "column" :align-items "stretch" :gap "8px"}]
+  [:.langs {:display "flex" :flex-wrap "wrap" :gap "8px"}]
+  [:.url {:flex "1" :min-width "0" :font-size "15px" :padding "8px 10px" :border "1px solid var(--line)"
+          :border-radius "10px" :background "var(--surface)" :color "var(--ink)"}]
+  [:.note {:font-size "13px" :color "var(--muted)"}]
+  [:.note.bad {:color "var(--danger)"}]
   [:.pane {:display "flex" :flex-direction "column" :min-height "100%"}]
   [:.editor {:flex "1 0 auto" :padding "14px 16px 32px" :display "flex" :flex-direction "column" :gap "14px"}]
   [:.label {:font-size "12px" :letter-spacing "1px" :text-transform "uppercase" :font-weight "700"
@@ -281,7 +287,7 @@
       [:div {:class "plan"}
        [:div {:class "plan-head"}
         [:span {:class "plan-title"} (t :plan-today)]
-        [:span {:class "plan-day"} (str (t :plan-day) " " day " / " plan/plan-days)]]
+        [:span {:class "plan-day"} (-> (t :plan-day-fmt) (.replace "{0}" day) (.replace "{1}" plan/plan-days))]]
        (plan-row s :am (t :plan-am) (:am p))
        (plan-row s :pm (t :plan-pm) (:pm p))
        [:button {:class "primary quick" :on-click (fn [_] (emit [:new-entry-quick]))}
@@ -526,6 +532,8 @@
 
 ;; -- Settings --
 
+(def url-field (atom ""))
+
 (defn settings-view [s]
   (let [st (:settings s)]
     [:div {:class "pane"}
@@ -550,6 +558,25 @@
                   :on-click (fn [_] (emit [:set-translation "kjv"]))} "KJV"]
         [:button {:class (if (= (:translation st) "cuv") "chip-btn chip-on" "chip-btn")
                   :on-click (fn [_] (emit [:set-translation "cuv"]))} "\u548C\u5408\u672C"]]]
+      [:div {:class "row stack"}
+       [:div {:class "row-label"} (t :language)]
+       (into [:div {:class "langs"}]
+             (map (fn [[code nm]]
+                    [:button {:class (if (= (:lang st) code) "chip-btn chip-on" "chip-btn")
+                              :on-click (fn [_] (emit [:lang-set code]))} nm])
+                  (i18n/languages)))]
+      [:div {:class "row stack"}
+       [:div {:class "row-label"} (t :lang-add)]
+       [:div {:class "langs"}
+        [:input {:class "url" :type "url" :placeholder (t :lang-url)
+                 :on-input (fn [ev] (reset! url-field (.-value (.-target ev))))}]
+        [:button {:class "chip-btn chip-on"
+                  :on-click (fn [_] (emit [:lang-download (or @url-field "")]))}
+         (if (= :busy (:lang-status s)) (t :lang-busy) (t :lang-download))]]
+       (case (:lang-status s)
+         :ok [:div {:class "note"} (t :lang-ok)]
+         :failed [:div {:class "note bad"} (t :lang-failed)]
+         [:div {:class "none"}])]
       [:div {:class "row"}
        [:div {:class "row-label"} (t :reminder)]
        [:div {:class "seg"}
@@ -652,12 +679,12 @@
 
 ;; -- Diary --
 
-(def weekdays ["Su" "Mo" "Tu" "We" "Th" "Fr" "Sa"])
 
 (defn month-title [m]
-  (let [names ["January" "February" "March" "April" "May" "June" "July" "August"
-               "September" "October" "November" "December"]]
-    (str (nth names (dec (js/parseInt (subs m 5 7) 10))) " " (subs m 0 4))))
+  (let [names (.split (t :months) ",")
+        year (subs m 0 4)
+        name (nth (vec names) (dec (js/parseInt (subs m 5 7) 10)))]
+    (if (= (t :weekdays) "Su,Mo,Tu,We,Th,Fr,Sa") (str name " " year) (str year " " name))))
 
 (defn day-cell [m dates today selected d]
   (if (nil? d)
@@ -697,7 +724,7 @@
        (stat-box (count entries) (t :stat-total))]
       [:div {:class "cal"}
        [:div {:class "cal-grid"}
-        (map (fn [w] [:div {:class "wd"} w]) weekdays)]
+        (map (fn [w] [:div {:class "wd"} w]) (vec (.split (t :weekdays) ",")))]
        [:div {:class "cal-grid"}
         (map (fn [d] (day-cell m dates today selected d)) cells)]]
       [:div {:class "day-title"} selected]
@@ -728,6 +755,7 @@
   []
   (fn []
     (let [s @store/state
+          _ (i18n/set-lang! (get-in s [:settings :lang]))
           dark? (= "dark" (get-in s [:settings :theme]))
           ready? (:ready? s)]
       [:div {:class (if dark? "app dark" "app")}

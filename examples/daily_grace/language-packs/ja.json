@@ -1,0 +1,17 @@
+{
+  "code": "ja",
+  "name": "日本語",
+  "strings": {
+    "tab-read": "読む",
+    "tab-journal": "ジャーナル",
+    "tab-search": "検索",
+    "tab-diary": "日記",
+    "tab-settings": "設定",
+    "plan-today": "今日の読書",
+    "plan-day-fmt": "{0}日目 / {1}",
+    "preview": "プレビュー",
+    "language": "言語",
+    "weekdays": "日,月,火,水,木,金,土",
+    "months": "1月,2月,3月,4月,5月,6月,7月,8月,9月,10月,11月,12月"
+  }
+}

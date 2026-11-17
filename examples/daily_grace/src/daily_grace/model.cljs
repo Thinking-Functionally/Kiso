@@ -1,5 +1,6 @@
 (ns daily-grace.model
-  (:require [daily-grace.plan :as plan]))
+  (:require [daily-grace.i18n :as i18n]
+            [daily-grace.plan :as plan]))
 
 ;; Pure state + update function. Side effects (SQLite, localStorage) live in daily-grace.effects.
 
@@ -65,7 +66,9 @@
      :error nil
      :tab :read
      :books []
-     :settings (assoc s :plan-start (or (:plan-start s) today))
+     :settings (assoc s :plan-start (or (:plan-start s) today)
+                     :lang (or (:lang s) (i18n/detect-lang)))
+     :lang-status nil
      :plan-done #{}
      :reminder-denied? false
      :read {:book (:book s) :chapter (:chapter s) :verses [] :loading? true
@@ -210,6 +213,10 @@
     :reminder-on (assoc-in s [:settings :reminder-on] a)
     :reminder-time (assoc-in s [:settings :reminder-time] a)
     :reminder-denied (-> s (assoc-in [:settings :reminder-on] false) (assoc :reminder-denied? true))
+    :lang-set (-> s (assoc-in [:settings :lang] a) (assoc :lang-status nil))
+    :lang-download (assoc s :lang-status :busy)
+    :lang-installed (-> s (assoc-in [:settings :lang] a) (assoc :lang-status :ok))
+    :lang-failed (assoc s :lang-status :failed)
     :set-theme (assoc-in s [:settings :theme] a)
     :font-size (assoc-in s [:settings :font-size]
                          (clamp min-font max-font (+ (get-in s [:settings :font-size]) a)))
