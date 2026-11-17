@@ -3,6 +3,7 @@
 import { Capacitor, SystemBars } from '@capacitor/core';
 import { CapacitorSQLite, SQLiteConnection } from '@capacitor-community/sqlite';
 import { LocalNotifications } from '@capacitor/local-notifications';
+import { Share } from '@capacitor/share';
 
 // Bump when public/assets/databases/bibles.db changes so installed copies are replaced.
 const BIBLE_DATA_VERSION = 1;
@@ -100,4 +101,9 @@ async function setReminder(enabled, hour, minute, title, body) {
   return 'granted';
 }
 
-window.dgNative = { init, bibleQuery, userQuery, userRun, setSystemBars, setReminder };
+async function shareText(title, text) {
+  if (!Capacitor.isNativePlatform()) return false;
+  try { await Share.share({ title, text, dialogTitle: title }); return true; } catch (e) { return false; }
+}
+
+window.dgNative = { shareText, init, bibleQuery, userQuery, userRun, setSystemBars, setReminder };

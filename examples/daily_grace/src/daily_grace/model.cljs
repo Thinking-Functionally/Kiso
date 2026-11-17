@@ -130,6 +130,23 @@
    "gratitude" [:scripture :grat-thanks :grat-reflect :prayer]
    "quick" [:scripture :quick-reflect :quick-act :quick-prayer]})
 
+(defn export-markdown [s]
+  (let [kinds [:scripture :observation :application :prayer]
+        entry (fn [e]
+                (let [tpl (get templates (or (:template e) "soap") (get templates "soap"))]
+                  (str "## " (:entry_date e) " \u00B7 " (:ref_label e) "\n\n"
+                       (apply str
+                              (map (fn [k lk]
+                                     (let [txt (get e k)]
+                                       (if (and txt (not= "" (.trim txt)))
+                                         (str "### " (i18n/t lk) "\n\n" txt "\n\n")
+                                         "")))
+                                   kinds tpl)))))]
+    (str "# Daily Grace\n\n"
+         (apply str (map entry (:entries s)))
+         "---\n\n"
+         (i18n/t :plan-done-count) ": " (count (:plan-done s)) "\n")))
+
 (def template-order ["soap" "lectio" "gratitude" "quick"])
 
 (defn blank-entry [today tpl]
@@ -213,6 +230,7 @@
     :reminder-on (assoc-in s [:settings :reminder-on] a)
     :reminder-time (assoc-in s [:settings :reminder-time] a)
     :reminder-denied (-> s (assoc-in [:settings :reminder-on] false) (assoc :reminder-denied? true))
+    :export-done s
     :lang-set (-> s (assoc-in [:settings :lang] a) (assoc :lang-status nil))
     :lang-download (assoc s :lang-status :busy)
     :lang-installed (-> s (assoc-in [:settings :lang] a) (assoc :lang-status :ok))

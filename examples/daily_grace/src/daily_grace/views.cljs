@@ -578,6 +578,9 @@
          :failed [:div {:class "note bad"} (t :lang-failed)]
          [:div {:class "none"}])]
       [:div {:class "row"}
+       [:div {:class "row-label"} (t :export)]
+       [:button {:class "chip-btn chip-on" :on-click (fn [_] (emit [:export]))} (t :export-btn)]]
+      [:div {:class "row"}
        [:div {:class "row-label"} (t :reminder)]
        [:div {:class "seg"}
         [:button {:class (if (:reminder-on st) "chip-btn" "chip-btn chip-on")

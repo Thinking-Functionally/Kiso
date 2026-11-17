@@ -191,6 +191,7 @@
                     (when (get-in next [:settings :reminder-on]) (apply-reminder! next dispatch)))
       :lang-installed (do (i18n/set-lang! (get-in next [:settings :lang])) (save-settings! next)
                           (when (get-in next [:settings :reminder-on]) (apply-reminder! next dispatch)))
+      :export (.shareText (aget js/window "dgNative") (t :export) (model/export-markdown next))
       :lang-download (download-lang! (nth ev 1) dispatch)
       :set-theme (do (save-settings! next) (apply-theme! next))
       :font-size (save-settings! next)
