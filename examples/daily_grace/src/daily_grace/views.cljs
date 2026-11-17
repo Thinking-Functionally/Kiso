@@ -103,6 +103,10 @@
           :border-radius "10px" :background "var(--surface)" :color "var(--ink)"}]
   [:.note {:font-size "13px" :color "var(--muted)"}]
   [:.note.bad {:color "var(--danger)"}]
+  [:.memo {:padding "24px 20px" :display "flex" :flex-direction "column" :gap "16px"}]
+  [:.memo-ref {:font-size "22px" :font-weight "700"}]
+  [:.memo-text {:font-size "20px" :line-height "1.7" :white-space "pre-wrap"}]
+  [:.memo-btns {:display "flex" :flex-wrap "wrap" :gap "8px"}]
   [:.pane {:display "flex" :flex-direction "column" :min-height "100%"}]
   [:.editor {:flex "1 0 auto" :padding "14px 16px 32px" :display "flex" :flex-direction "column" :gap "14px"}]
   [:.label {:font-size "12px" :letter-spacing "1px" :text-transform "uppercase" :font-weight "700"
@@ -293,6 +297,42 @@
        [:button {:class "primary quick" :on-click (fn [_] (emit [:new-entry-quick]))}
         (t :quick-start)]])))
 
+(defn memo-card [s]
+  (let [n (count (:cards s))
+        due (count (model/due-cards s))]
+    (if (= n 0)
+      [:div {:class "none"}]
+      [:div {:class "plan"}
+       [:div {:class "plan-head"}
+        [:span {:class "plan-title"} (t :memorize)]
+        [:span {:class "plan-day"} (-> (t :memo-due-fmt) (.replace "{0}" due) (.replace "{1}" n))]]
+       (if (> due 0)
+         [:button {:class "primary quick" :on-click (fn [_] (emit [:review-open]))} (t :memo-review)]
+         [:div {:class "note"} (t :memo-done)])])))
+
+(defn review-view [s]
+  (let [due (model/due-cards s)
+        c (first due)
+        shown? (get-in s [:review :shown?])]
+    [:div {:class "pane"}
+     [:div {:class "bar"}
+      [:button {:class "chip-btn" :on-click (fn [_] (emit [:review-close]))} (t :close)]
+      [:div {:class "bar-title"} (str (count due) " " (t :memo-left))]]
+     (if (nil? c)
+       [:div {:class "center"} (t :memo-done)]
+       [:div {:class "memo"}
+        [:div {:class "serif memo-ref"} (:ref_label c)]
+        (if shown?
+          [:div {:class "serif memo-text"} (:text c)]
+          [:div {:class "note"} (t :memo-hint)])
+        (if shown?
+          [:div {:class "memo-btns"}
+           [:button {:class "ghost" :on-click (fn [_] (emit [:review-grade (:id c) :again]))} (t :memo-again)]
+           [:button {:class "chip-btn chip-on" :on-click (fn [_] (emit [:review-grade (:id c) :good]))} (t :memo-good)]
+           [:button {:class "chip-btn" :on-click (fn [_] (emit [:review-grade (:id c) :easy]))} (t :memo-easy)]
+           [:button {:class "ghost" :on-click (fn [_] (emit [:card-delete (:id c)]))} (t :memo-delete)]]
+          [:button {:class "primary quick" :on-click (fn [_] (emit [:review-show]))} (t :memo-show)])])]))
+
 (defn read-view [s]
   (let [r (:read s)
         st (:settings s)
@@ -309,6 +349,7 @@
       [:button {:class (if (= tr "cuv") "chip-btn chip-on" "chip-btn")
                 :on-click (fn [_] (emit [:set-translation "cuv"]))} "\u548C\u5408\u672C"]]
      (plan-card s)
+     (memo-card s)
      (if (:loading? r)
        [:div {:class "center"} ""]
        [:div {:class "verses serif" :style {:font-size (str (:font-size st) "px")}}
@@ -322,6 +363,7 @@
        [:div {:class "sel-bar"}
         [:div {:class "grow"} (str n-sel " " (t :selected))]
         [:button {:class "ghost" :on-click (fn [_] (emit [:clear-selection]))} (t :clear)]
+        [:button {:class "ghost" :on-click (fn [_] (emit [:memo-add]))} (t :memorize)]
         [:button {:class "primary" :on-click (fn [_] (emit [:new-entry-from-selection]))}
          (t :write-soap)]]
        [:div {:class "none"}])]))
@@ -746,7 +788,8 @@
 (defn shell-view [s]
   (let [tab (:tab s)]
     [:div {:class "content"}
-     (case tab
+     (case (if (:review s) :review tab)
+       :review (review-view s)
        :read (read-view s)
        :journal (journal-view s)
        :search (search-view s)

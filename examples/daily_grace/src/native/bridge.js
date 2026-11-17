@@ -32,6 +32,14 @@ const USER_SCHEMA = `
     slot TEXT NOT NULL,
     PRIMARY KEY (day, slot)
   );
+  CREATE TABLE IF NOT EXISTS memo_cards (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ref_label TEXT NOT NULL,
+    text TEXT NOT NULL,
+    due TEXT NOT NULL,
+    interval INTEGER NOT NULL DEFAULT 0,
+    ease REAL NOT NULL DEFAULT 2.5
+  );
 `;
 
 const sqlite = new SQLiteConnection(CapacitorSQLite);

@@ -63,7 +63,7 @@
 (defn init! [dispatch]
   (-> (db/init!)
       (.then (fn [_] (js/Promise.all #js [(db/load-books) (db/load-entries) (db/load-plan-done)])))
-      (.then (fn [res] (dispatch [:init-done (aget res 0) (aget res 1) (aget res 2)])))
+      (.then (fn [res] (-> (db/load-cards) (.then (fn [cs] (dispatch [:cards-loaded cs])))) (dispatch [:init-done (aget res 0) (aget res 1) (aget res 2)])))
       (.catch (fn [err] (fail! dispatch err)))))
 
 ;; -- Reminder --
@@ -192,6 +192,12 @@
       :lang-installed (do (i18n/set-lang! (get-in next [:settings :lang])) (save-settings! next)
                           (when (get-in next [:settings :reminder-on]) (apply-reminder! next dispatch)))
       :export (.shareText (aget js/window "dgNative") (t :export) (model/export-markdown next))
+      :memo-add (-> (db/insert-card! (model/card-from-selection prev (today)))
+                    (.then (fn [_] (db/load-cards)))
+                    (.then (fn [cs] (dispatch [:cards-loaded cs]))))
+      :review-grade (let [c (first (filter (fn [c] (= (:id c) (nth ev 1))) (:cards next)))]
+                      (when c (db/update-card! c)))
+      :card-delete (db/delete-card! (nth ev 1))
       :lang-download (download-lang! (nth ev 1) dispatch)
       :set-theme (do (save-settings! next) (apply-theme! next))
       :font-size (save-settings! next)

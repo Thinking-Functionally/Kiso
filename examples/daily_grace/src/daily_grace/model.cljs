@@ -74,6 +74,7 @@
      :read {:book (:book s) :chapter (:chapter s) :verses [] :loading? true
             :selected #{} :picker nil}
      :entries []
+     :cards []
      :editor nil
      :confirm-delete? false
      :sheet? false
@@ -146,6 +147,29 @@
          (apply str (map entry (:entries s)))
          "---\n\n"
          (i18n/t :plan-done-count) ": " (count (:plan-done s)) "\n")))
+
+(defn add-days [date-str n]
+  (let [d (js/Date. (str date-str "T12:00:00"))]
+    (.setDate d (+ (.getDate d) n))
+    (fmt-date d)))
+
+(defn due-cards [s]
+  (let [t (today-str)]
+    (vec (filter (fn [c] (<= (:due c) t)) (:cards s)))))
+
+;; Simple spaced repetition: again resets, good grows by ease, easy grows faster.
+(defn grade-card [c grade today]
+  (let [iv (or (:interval c) 0)
+        ease (or (:ease c) 2.5)
+        [iv2 ease2] (case grade
+                      :again [1 (max 1.3 (- ease 0.2))]
+                      :good [(max 2 (js/Math.round (* (max iv 1) ease))) ease]
+                      [(max 4 (js/Math.round (* (max iv 1) ease 1.5))) (+ ease 0.15)])]
+    (assoc c :interval iv2 :ease ease2 :due (add-days today iv2))))
+
+(defn card-from-selection [s today]
+  (let [e (selection-entry s today)]
+    {:ref_label (:ref_label e) :text (:scripture e) :due today}))
 
 (def template-order ["soap" "lectio" "gratitude" "quick"])
 
@@ -230,7 +254,15 @@
     :reminder-on (assoc-in s [:settings :reminder-on] a)
     :reminder-time (assoc-in s [:settings :reminder-time] a)
     :reminder-denied (-> s (assoc-in [:settings :reminder-on] false) (assoc :reminder-denied? true))
-    :export-done s
+    :cards-loaded (assoc s :cards a)
+    :memo-add (assoc-in s [:read :selected] #{})
+    :review-open (assoc s :review {:shown? false})
+    :review-show (assoc-in s [:review :shown?] true)
+    :review-close (assoc s :review nil)
+    :review-grade (-> s
+                      (assoc :cards (vec (map (fn [c] (if (= (:id c) a) (grade-card c b (today-str)) c)) (:cards s))))
+                      (assoc :review {:shown? false}))
+    :card-delete (assoc s :cards (vec (remove (fn [c] (= (:id c) a)) (:cards s))))
     :lang-set (-> s (assoc-in [:settings :lang] a) (assoc :lang-status nil))
     :lang-download (assoc s :lang-status :busy)
     :lang-installed (-> s (assoc-in [:settings :lang] a) (assoc :lang-status :ok))

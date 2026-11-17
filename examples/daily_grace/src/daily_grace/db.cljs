@@ -89,3 +89,22 @@
 
 (defn set-reminder! [on? hour minute title body]
   (.setReminder (native) on? hour minute title body))
+
+(def card-keys [:id :ref_label :text :due :interval :ease])
+
+(defn load-cards []
+  (.then (.userQuery (native) "SELECT * FROM memo_cards ORDER BY due, id" (param-array []))
+         (fn [rows] (rows->maps rows card-keys))))
+
+(defn insert-card! [c]
+  (.userRun (native)
+            "INSERT INTO memo_cards (ref_label, text, due, interval, ease) VALUES (?, ?, ?, 0, 2.5)"
+            (param-array [(:ref_label c) (:text c) (:due c)])))
+
+(defn update-card! [c]
+  (.userRun (native)
+            "UPDATE memo_cards SET due = ?, interval = ?, ease = ? WHERE id = ?"
+            (param-array [(:due c) (:interval c) (:ease c) (:id c)])))
+
+(defn delete-card! [id]
+  (.userRun (native) "DELETE FROM memo_cards WHERE id = ?" (param-array [id])))
