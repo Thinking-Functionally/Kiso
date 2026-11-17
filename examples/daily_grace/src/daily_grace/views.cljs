@@ -96,6 +96,7 @@
   [:.strike {:opacity "0.55" :text-decoration "line-through"}]
   [:.time {:font-size "16px" :padding "6px 10px" :border "1px solid var(--line)"
            :border-radius "10px" :background "var(--surface)" :color "var(--ink)"}]
+  [:.quick {:width "100%" :margin-top "6px"}]
   [:.pane {:display "flex" :flex-direction "column" :min-height "100%"}]
   [:.editor {:flex "1 0 auto" :padding "14px 16px 32px" :display "flex" :flex-direction "column" :gap "14px"}]
   [:.label {:font-size "12px" :letter-spacing "1px" :text-transform "uppercase" :font-weight "700"
@@ -262,16 +263,6 @@
          (group (t :old-testament) "OT")
          (group (t :new-testament) "NT")])]]))
 
-(defn plan-label [s chs]
-  (let [tr (get-in s [:settings :translation])
-        [b1 c1] (first chs)
-        [b2 c2] (last chs)
-        n1 (model/book-name s b1 tr)]
-    (cond
-      (= chs [[b1 c1]]) (str n1 " " c1)
-      (= b1 b2) (str n1 " " c1 "\u2013" c2)
-      :else (str n1 " " c1 " \u2013 " (model/book-name s b2 tr) " " c2))))
-
 (defn plan-row [s slot title chs]
   (let [done? (contains? (:plan-done s) (plan/done-key (model/today-str) slot))
         [b c] (first chs)]
@@ -280,7 +271,7 @@
                :on-click (fn [_] (emit [:plan-toggle slot]))} (if done? "\u2713" "")]
      [:button {:class "plan-lbl" :on-click (fn [_] (emit [:open-ref b c]))}
       [:span {:class "plan-slot"} title]
-      [:span {:class (if done? "plan-ref serif strike" "plan-ref serif")} (plan-label s chs)]]]))
+      [:span {:class (if done? "plan-ref serif strike" "plan-ref serif")} (model/plan-label s chs)]]]))
 
 (defn plan-card [s]
   (let [day (plan/plan-day (get-in s [:settings :plan-start]) (model/today-str))
@@ -292,7 +283,9 @@
         [:span {:class "plan-title"} (t :plan-today)]
         [:span {:class "plan-day"} (str (t :plan-day) " " day " / " plan/plan-days)]]
        (plan-row s :am (t :plan-am) (:am p))
-       (plan-row s :pm (t :plan-pm) (:pm p))])))
+       (plan-row s :pm (t :plan-pm) (:pm p))
+       [:button {:class "primary quick" :on-click (fn [_] (emit [:new-entry-quick]))}
+        (t :quick-start)]])))
 
 (defn read-view [s]
   (let [r (:read s)

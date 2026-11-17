@@ -124,14 +124,34 @@
 (def templates
   {"soap" [:scripture :observation :application :prayer]
    "lectio" [:lec-lectio :lec-meditatio :lec-oratio :lec-contemplatio]
-   "gratitude" [:scripture :grat-thanks :grat-reflect :prayer]})
+   "gratitude" [:scripture :grat-thanks :grat-reflect :prayer]
+   "quick" [:scripture :quick-reflect :quick-act :quick-prayer]})
 
-(def template-order ["soap" "lectio" "gratitude"])
+(def template-order ["soap" "lectio" "gratitude" "quick"])
 
 (defn blank-entry [today tpl]
   {:entry_date today :template tpl :ref_label "" :translation "" :book_id nil :chapter nil
    :verse_start nil :verse_end nil
    :scripture "" :observation "" :application "" :prayer ""})
+
+(defn plan-label [s chs]
+  (let [tr (get-in s [:settings :translation])
+        [b1 c1] (first chs)
+        [b2 c2] (last chs)
+        n1 (book-name s b1 tr)]
+    (cond
+      (= chs [[b1 c1]]) (str n1 " " c1)
+      (= b1 b2) (str n1 " " c1 "\u2013" c2)
+      :else (str n1 " " c1 " \u2013 " (book-name s b2 tr) " " c2))))
+
+(defn quick-entry [s today]
+  (let [day (plan/plan-day (get-in s [:settings :plan-start]) today)
+        chs (:am (plan/today-plan (:books s) day))
+        [b c] (first chs)]
+    (assoc (blank-entry today "quick")
+           :ref_label (plan-label s chs)
+           :translation (get-in s [:settings :translation])
+           :book_id b :chapter c)))
 
 (defn entry-empty? [e]
   (and (= "" (str (:scripture e)))
@@ -196,6 +216,7 @@
     :entries-loaded (assoc s :entries a)
     :template-sheet (assoc s :sheet? a)
     :new-entry (assoc s :sheet? false)
+    :new-entry-quick s
     :toggle-preview (assoc s :preview? (not (:preview? s)))
     :slash-set (assoc s :slash a)
     :slash-close (assoc s :slash nil)

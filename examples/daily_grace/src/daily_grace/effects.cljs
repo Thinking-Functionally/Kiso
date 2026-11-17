@@ -180,6 +180,7 @@
       :set-theme (do (save-settings! next) (apply-theme! next))
       :font-size (save-settings! next)
       :new-entry-from-selection (create-entry! (model/selection-entry next (today)) dispatch)
+      :new-entry-quick (create-entry! (model/quick-entry next (today)) dispatch)
       :new-entry (create-entry! (model/blank-entry (today) (nth ev 1)) dispatch)
       :editor-set (schedule-save! next dispatch)
       :close-editor (close-editor! (:editor prev) dispatch)
