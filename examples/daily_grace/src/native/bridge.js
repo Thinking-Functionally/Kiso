@@ -2,6 +2,7 @@
 // lives here and is exposed to ClojureScript as `window.dgNative`.
 import { Capacitor, SystemBars } from '@capacitor/core';
 import { CapacitorSQLite, SQLiteConnection } from '@capacitor-community/sqlite';
+import { LocalNotifications } from '@capacitor/local-notifications';
 
 // Bump when public/assets/databases/bibles.db changes so installed copies are replaced.
 const BIBLE_DATA_VERSION = 1;
@@ -80,4 +81,23 @@ function setSystemBars(dark) {
   return SystemBars.setStyle({ style: dark ? 'DARK' : 'LIGHT' }).catch(() => {});
 }
 
-window.dgNative = { init, bibleQuery, userQuery, userRun, setSystemBars };
+const REMINDER_ID = 1;
+
+// Returns 'granted', 'denied' or 'off'. Schedules a repeating daily notification.
+async function setReminder(enabled, hour, minute, title, body) {
+  if (!Capacitor.isNativePlatform()) return 'denied';
+  await LocalNotifications.cancel({ notifications: [{ id: REMINDER_ID }] });
+  if (!enabled) return 'off';
+  let perm = await LocalNotifications.checkPermissions();
+  if (perm.display !== 'granted') perm = await LocalNotifications.requestPermissions();
+  if (perm.display !== 'granted') return 'denied';
+  await LocalNotifications.schedule({
+    notifications: [{
+      id: REMINDER_ID, title, body,
+      schedule: { on: { hour, minute }, allowWhileIdle: true },
+    }],
+  });
+  return 'granted';
+}
+
+window.dgNative = { init, bibleQuery, userQuery, userRun, setSystemBars, setReminder };

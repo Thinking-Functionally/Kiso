@@ -86,3 +86,6 @@
 
 (defn set-system-bars! [dark?]
   (.setSystemBars (native) dark?))
+
+(defn set-reminder! [on? hour minute title body]
+  (.setReminder (native) on? hour minute title body))

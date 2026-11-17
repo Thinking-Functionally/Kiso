@@ -4,7 +4,8 @@
 ;; Pure state + update function. Side effects (SQLite, localStorage) live in daily-grace.effects.
 
 (def default-settings
-  {:theme "light" :font-size 19 :translation "kjv" :book 43 :chapter 3})
+  {:theme "light" :font-size 19 :translation "kjv" :book 43 :chapter 3
+   :reminder-on false :reminder-time "07:00"})
 
 (def min-font 14)
 (def max-font 30)
@@ -66,6 +67,7 @@
      :books []
      :settings (assoc s :plan-start (or (:plan-start s) today))
      :plan-done #{}
+     :reminder-denied? false
      :read {:book (:book s) :chapter (:chapter s) :verses [] :loading? true
             :selected #{} :picker nil}
      :entries []
@@ -185,6 +187,9 @@
     :clear-selection (assoc-in s [:read :selected] #{})
     :picker (assoc-in s [:read :picker] a)
     :set-translation (assoc-in s [:settings :translation] a)
+    :reminder-on (assoc-in s [:settings :reminder-on] a)
+    :reminder-time (assoc-in s [:settings :reminder-time] a)
+    :reminder-denied (-> s (assoc-in [:settings :reminder-on] false) (assoc :reminder-denied? true))
     :set-theme (assoc-in s [:settings :theme] a)
     :font-size (assoc-in s [:settings :font-size]
                          (clamp min-font max-font (+ (get-in s [:settings :font-size]) a)))

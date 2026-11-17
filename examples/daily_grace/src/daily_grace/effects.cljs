@@ -1,5 +1,6 @@
 (ns daily-grace.effects
   (:require [daily-grace.cloud :as cloud]
+            [daily-grace.i18n :refer [t]]
             [daily-grace.db :as db]
             [daily-grace.model :as model]
             [daily-grace.plan :as plan]))
@@ -23,7 +24,9 @@
                             :translation (aget o "translation")
                             :book (aget o "book")
                             :chapter (aget o "chapter")
-                            :plan-start (aget o "planStart")})))))
+                            :plan-start (aget o "planStart")
+                            :reminder-on (aget o "reminderOn")
+                            :reminder-time (aget o "reminderTime")})))))
     (catch :default _ nil)))
 
 (defn save-settings! [s]
@@ -35,7 +38,9 @@
                              :translation (:translation st)
                              :book (:book st)
                              :chapter (:chapter st)
-                             :planStart (:plan-start st)}))))
+                             :planStart (:plan-start st)
+                             :reminderOn (:reminder-on st)
+                             :reminderTime (:reminder-time st)}))))
 
 (defn apply-theme! [s]
   (let [dark? (= "dark" (get-in s [:settings :theme]))
@@ -58,6 +63,14 @@
       (.then (fn [_] (js/Promise.all #js [(db/load-books) (db/load-entries) (db/load-plan-done)])))
       (.then (fn [res] (dispatch [:init-done (aget res 0) (aget res 1) (aget res 2)])))
       (.catch (fn [err] (fail! dispatch err)))))
+
+;; -- Reminder --
+
+(defn apply-reminder! [s dispatch]
+  (let [st (:settings s)
+        [h m] (map (fn [x] (js/parseInt x 10)) (.split (:reminder-time st) ":"))]
+    (.then (db/set-reminder! (:reminder-on st) h m (t :app-name) (t :reminder-body))
+           (fn [res] (when (= res "denied") (dispatch [:reminder-denied]))))))
 
 ;; -- Journal --
 
@@ -148,7 +161,7 @@
 (defn run-effects! [next prev ev dispatch]
   (let [tag (first ev)]
     (case tag
-      :init-done (do (save-settings! next) (apply-theme! next) (load-chapter! next dispatch))
+      :init-done (do (when (get-in next [:settings :reminder-on]) (apply-reminder! next dispatch)) (save-settings! next) (apply-theme! next) (load-chapter! next dispatch))
       :open-chapter (do (save-settings! next) (load-chapter! next dispatch))
       :open-ref (do (save-settings! next) (load-chapter! next dispatch))
       :search-set (schedule-search! next dispatch)
@@ -161,6 +174,9 @@
       :plan-toggle (let [slot (nth ev 1)
                          k (plan/done-key (model/today-str) slot)]
                      (db/set-plan-done! (model/today-str) (name slot) (contains? (:plan-done next) k)))
+      :reminder-on (do (save-settings! next) (apply-reminder! next dispatch))
+      :reminder-time (do (save-settings! next) (when (get-in next [:settings :reminder-on]) (apply-reminder! next dispatch)))
+      :reminder-denied (save-settings! next)
       :set-theme (do (save-settings! next) (apply-theme! next))
       :font-size (save-settings! next)
       :new-entry-from-selection (create-entry! (model/selection-entry next (today)) dispatch)

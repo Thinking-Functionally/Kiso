@@ -94,6 +94,8 @@
                 :letter-spacing "0.06em"}]
   [:.plan-ref {:font-size "17px"}]
   [:.strike {:opacity "0.55" :text-decoration "line-through"}]
+  [:.time {:font-size "16px" :padding "6px 10px" :border "1px solid var(--line)"
+           :border-radius "10px" :background "var(--surface)" :color "var(--ink)"}]
   [:.pane {:display "flex" :flex-direction "column" :min-height "100%"}]
   [:.editor {:flex "1 0 auto" :padding "14px 16px 32px" :display "flex" :flex-direction "column" :gap "14px"}]
   [:.label {:font-size "12px" :letter-spacing "1px" :text-transform "uppercase" :font-weight "700"
@@ -555,6 +557,23 @@
                   :on-click (fn [_] (emit [:set-translation "kjv"]))} "KJV"]
         [:button {:class (if (= (:translation st) "cuv") "chip-btn chip-on" "chip-btn")
                   :on-click (fn [_] (emit [:set-translation "cuv"]))} "\u548C\u5408\u672C"]]]
+      [:div {:class "row"}
+       [:div {:class "row-label"} (t :reminder)]
+       [:div {:class "seg"}
+        [:button {:class (if (:reminder-on st) "chip-btn" "chip-btn chip-on")
+                  :on-click (fn [_] (emit [:reminder-on false]))} (t :off)]
+        [:button {:class (if (:reminder-on st) "chip-btn chip-on" "chip-btn")
+                  :on-click (fn [_] (emit [:reminder-on true]))} (t :on)]]]
+      (if (:reminder-on st)
+        [:div {:class "row"}
+         [:div {:class "row-label"} (t :reminder-time)]
+         [:input {:class "time" :type "time" :value (:reminder-time st)
+                  :on-change (fn [ev] (when (not= "" (.-value (.-target ev)))
+                                        (emit [:reminder-time (.-value (.-target ev))])))}]]
+        [:div {:class "none"}])
+      (if (:reminder-denied? s)
+        [:div {:class "about"} (t :reminder-denied)]
+        [:div {:class "none"}])
       [:div {:class "about"}
        [:div (t :about-text)]
        [:div {:style {:margin-top "8px"}} (t :licenses)]]]]))

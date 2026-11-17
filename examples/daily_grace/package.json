@@ -14,6 +14,7 @@
     "@capacitor-community/sqlite": "^8.1.1",
     "@capacitor/android": "^8.6.0",
     "@capacitor/core": "^8.6.0",
+    "@capacitor/local-notifications": "^8.3.1",
     "@clojurewasm/kiso": "file:../../packages/kiso",
     "@clojurewasm/su": "file:../../packages/su"
   },
