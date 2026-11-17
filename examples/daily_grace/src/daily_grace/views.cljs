@@ -75,7 +75,8 @@
                  :display "-webkit-box" :-webkit-line-clamp "2" :-webkit-box-orient "vertical"
                  :overflow "hidden"}]
   [:.empty {:padding "48px 28px" :text-align "center" :color "var(--muted)" :line-height "1.5"}]
-  [:.editor {:padding "14px 16px 32px" :display "flex" :flex-direction "column" :gap "14px"}]
+  [:.pane {:display "flex" :flex-direction "column" :min-height "100%"}]
+  [:.editor {:flex "1 0 auto" :padding "14px 16px 32px" :display "flex" :flex-direction "column" :gap "14px"}]
   [:.label {:font-size "12px" :letter-spacing "1px" :text-transform "uppercase" :font-weight "700"
             :color "var(--accent)" :margin-bottom "4px"}]
   [:.field {:width "100%" :min-height "96px" :resize "vertical" :padding "10px 12px"
@@ -134,6 +135,7 @@
   [:.md-li {:padding-left "4px"}]
   [:.md-hr {:border-top "1px solid var(--line)" :margin "8px 0"}]
   [:.md-gap {:height "8px"}]
+  [:.md-empty {:opacity "0.5" :font-style "italic" :padding "6px 0"}]
   ;; search
   [:.search-input {:box-sizing "border-box" :min-width "0" :flex "1" :padding "10px 12px" :border "1px solid var(--line)"
                    :border-radius "10px" :background "var(--surface)" :color "var(--ink)"
@@ -381,14 +383,14 @@
 ;; -- Markdown preview --
 
 (defn inline-md [text]
-  (map (fn [part]
+  (into [:span] (map (fn [part]
          (cond
            (and (> (count part) 4) (.startsWith part "**") (.endsWith part "**"))
            [:strong (subs part 2 (- (count part) 2))]
            (and (> (count part) 2) (.startsWith part "*") (.endsWith part "*"))
            [:em (subs part 1 (dec (count part)))]
            :else part))
-       (vec (.split text (js/RegExp. "(\\*\\*[^*]+\\*\\*|\\*[^*]+\\*)")))))
+       (vec (.split text (js/RegExp. "(\\*\\*[^*]+\\*\\*|\\*[^*]+\\*)"))))))
 
 (defn md-line [line]
   (cond
@@ -400,7 +402,9 @@
     :else [:div {:class "md-p"} (inline-md line)]))
 
 (defn md-view [text]
-  [:div {:class "md"} (map md-line (vec (.split (str text) "\n")))])
+  (if (= "" (.trim (str text)))
+    [:div {:class "md-empty"} (t :preview-empty)]
+    [:div {:class "md"} (map md-line (vec (.split (str text) "\n")))]))
 
 ;; -- Editor --
 
@@ -430,7 +434,7 @@
       [:div {:class "status"} (if (= (:save-state s) :saved) (t :saved) (t :saving))]]
      [:div {:class "editor"}
       [:div {:class "status"} (:entry_date e)]
-      [:input {:class "ref-input serif" :type "text" :placeholder (t :scripture-hint)
+      [:input {:class "ref-input serif" :type "text" :placeholder (t :ref-hint)
                :value (:ref_label e)
                :on-input (fn [ev] (emit [:editor-set :ref_label (.-value (.-target ev))]))}]
       (section s e 0)
