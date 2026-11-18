@@ -1,0 +1,23 @@
+{
+  "name": "jane-street-puzzles-cljs",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "inventory": "node scripts/inventory.mjs",
+    "list": "node scripts/cli.mjs list",
+    "solve": "node scripts/cli.mjs solve",
+    "update-readme": "node scripts/cli.mjs update-readme",
+    "reference-data": "node scripts/import-reference-data.mjs",
+    "test": "npm run build && node --test --test-concurrency=1 test/*.test.mjs",
+    "tutorial": "node scripts/tutorial.mjs",
+    "figures": "node scripts/figures.mjs",
+    "audit": "node scripts/audit.mjs",
+    "verify": "npm run inventory && npm run tutorial && npm test && npm run update-readme && npm run figures && npm run solve -- all --timeout-ms 600000 && npm run tutorial && npm run audit"
+  },
+  "dependencies": {
+    "@clojurewasm/kiso": "file:../../packages/kiso",
+    "cp-sat-wasm": "2.0.1",
+    "z3-solver": "^4.15.4"
+  }
+}

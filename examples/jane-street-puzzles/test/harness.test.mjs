@@ -1,0 +1,66 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { readdir, readFile, writeFile, unlink } from 'node:fs/promises';
+import { join } from 'node:path';
+import { compile } from '@clojurewasm/kiso/compiler';
+import { root, implementationDigest } from '../scripts/build.mjs';
+import { inventory, referenceSnapshot } from '../scripts/inventory.mjs';
+import { runModule } from '../scripts/runner.mjs';
+
+test('inventory distinguishes 78 puzzles, two empty placeholders and one tool', async () => {
+  const entries = await inventory();
+  assert.equal(entries.length, 81);
+  assert.equal(entries.filter((entry) => entry.kind === 'puzzle').length, 78);
+  assert.equal(entries.filter((entry) => entry.kind === 'empty-placeholder').length, 2);
+  assert.equal(entries.filter((entry) => entry.kind === 'tool').length, 1);
+  for (const entry of entries) {
+    assert.match(entry.sha256, /^[a-f0-9]{64}$/);
+    if (entry.kind !== 'empty-placeholder') {
+      assert.equal(entry.coverage, 'module-present', `${entry.id} must have a real ClojureScript port.`);
+      assert.ok(entry.module.endsWith('.cljs'));
+    }
+  }
+  assert.ok((await readdir(join(root, 'src/puzzles'))).every((name) => name.endsWith('.cljs')));
+});
+
+test('all frozen reference files are unchanged, including dictionaries and puzzle input data', async () => {
+  const baseline = JSON.parse(await readFile(join(root, 'docs/reference-manifest.json'), 'utf8'));
+  assert.equal(Object.keys(baseline).length, 93);
+  assert.deepEqual(await referenceSnapshot(), baseline);
+});
+
+test('execution evidence digest includes transcribed data as well as ClojureScript', async () => {
+  const path = join(root, 'data/harness_digest_fixture.json');
+  const before = await implementationDigest();
+  let created = false;
+  try {
+    await writeFile(path, '{"input":1}\n', { flag: 'wx' });
+    created = true;
+    const first = await implementationDigest();
+    assert.notEqual(first, before);
+    await writeFile(path, '{"input":2}\n');
+    assert.notEqual(await implementationDigest(), first);
+  } finally {
+    if (created) await unlink(path);
+  }
+  assert.equal(await implementationDigest(), before);
+});
+
+test('worker reports module errors, invalid result shapes and hard timeouts explicitly', async () => {
+  const path = join(root, 'dist/puzzles/harness_fixture.js');
+  try {
+    const missing = await runModule('missing_puzzle_fixture', 3000);
+    assert.equal(missing.status, 'error');
+    assert.match(missing.error, /Cannot find module/);
+    await writeFile(path, compile('(defn solve [] {:answer 1})').code);
+    const invalid = await runModule('harness_fixture', 3000);
+    assert.equal(invalid.status, 'error');
+    assert.match(invalid.error, /explicit status/);
+    await writeFile(path, compile('(defn solve [] (loop [] (recur)))').code);
+    const timeout = await runModule('harness_fixture', 150);
+    assert.equal(timeout.status, 'timeout');
+    assert.match(timeout.error, /150 ms/);
+  } finally {
+    await unlink(path);
+  }
+});

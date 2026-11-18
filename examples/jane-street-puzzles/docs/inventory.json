@@ -1,0 +1,2306 @@
+{
+  "schemaVersion": 1,
+  "note": "module-present records source coverage, not successful execution or optimality; see validation results.",
+  "counts": {
+    "python": 81,
+    "puzzles": 78,
+    "placeholders": 2,
+    "tools": 1,
+    "modulesPresent": 79
+  },
+  "entries": [
+    {
+      "id": "2014-01-sum-of-squares",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2014/2014-01-sum-of-squares.py",
+      "sha256": "68fc507cbb559a6d2b981eae53f488513214bfe37af799f4e3d8902c16c90343",
+      "lines": 37,
+      "imports": [
+        "import numpy as np",
+        "from codetiming import Timer",
+        "from z3 import And, IntVector, Optimize, sat"
+      ],
+      "dependencies": [
+        "codetiming",
+        "numpy",
+        "z3"
+      ],
+      "capabilities": {
+        "constraintSolver": true,
+        "symbolicMath": false,
+        "numericalMath": true,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2014m01.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2014-02-hooks",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2014/2014-02-hooks.py",
+      "sha256": "dde6e5e631eda8a75dc4ff2546729f7fc71b21daa093a3b95eebc5e3b879c2ad",
+      "lines": 44,
+      "imports": [
+        "from itertools import product",
+        "import numpy as np",
+        "from z3 import IntVector, Or, PbEq, Solver, sat"
+      ],
+      "dependencies": [
+        "itertools",
+        "numpy",
+        "z3"
+      ],
+      "capabilities": {
+        "constraintSolver": true,
+        "symbolicMath": false,
+        "numericalMath": true,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2014m02.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2015-08-number-cross-2",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2015/2015-08-number-cross-2.py",
+      "sha256": "30949d8f1f46ca5f2751629eeab0b3a5c220c91931ff63eae63b80028423716e",
+      "lines": 153,
+      "imports": [
+        "from math import prod",
+        "import numpy as np",
+        "from codetiming import Timer",
+        "from z3 import And, ArithRef, IntVector, ModelRef, Or, Tactic, sat"
+      ],
+      "dependencies": [
+        "codetiming",
+        "math",
+        "numpy",
+        "z3"
+      ],
+      "capabilities": {
+        "constraintSolver": true,
+        "symbolicMath": false,
+        "numericalMath": true,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2015m08.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2016-03-knight-moves",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2016/2016-03-knight-moves.py",
+      "sha256": "00a391e51a4ab2a40d46c432350b94ac1e01a52480583a32d4548b945056ec7e",
+      "lines": 66,
+      "imports": [
+        "from itertools import product",
+        "import numpy as np",
+        "from codetiming import Timer",
+        "from z3 import And, Implies, IntVector, PbEq, Solver, sat"
+      ],
+      "dependencies": [
+        "codetiming",
+        "itertools",
+        "numpy",
+        "z3"
+      ],
+      "capabilities": {
+        "constraintSolver": true,
+        "symbolicMath": false,
+        "numericalMath": true,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2016m03.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2016-05-hooks-2",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2016/2016-05-hooks-2.py",
+      "sha256": "d37ca301af14740143e560eea21e7dc419aac49919d53cc4895705465a32a84f",
+      "lines": 97,
+      "imports": [
+        "from itertools import permutations, product",
+        "from pprint import pprint",
+        "import numpy as np",
+        "from codetiming import Timer",
+        "from z3 import And, BoolRef, If, Implies, IntVector, ModelRef, Or, PbEq, Solver, sat"
+      ],
+      "dependencies": [
+        "codetiming",
+        "itertools",
+        "numpy",
+        "pprint",
+        "z3"
+      ],
+      "capabilities": {
+        "constraintSolver": true,
+        "symbolicMath": false,
+        "numericalMath": true,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2016m05.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2017-04-knight-moves-2",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2017/2017-04-knight-moves-2.py",
+      "sha256": "dff39ec39386e434a6d6042a020b6f44b978b1af9dcc0cd2ac10898892fba277",
+      "lines": 109,
+      "imports": [
+        "from functools import reduce",
+        "from itertools import product",
+        "from operator import mul",
+        "import numpy as np",
+        "from codetiming import Timer",
+        "from numpy.typing import NDArray",
+        "from scipy.ndimage import label, sum_labels",
+        "from z3 import And, Implies, IntVector, PbEq, Solver, sat"
+      ],
+      "dependencies": [
+        "codetiming",
+        "functools",
+        "itertools",
+        "numpy",
+        "operator",
+        "scipy",
+        "z3"
+      ],
+      "capabilities": {
+        "constraintSolver": true,
+        "symbolicMath": false,
+        "numericalMath": true,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2017m04.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2017-11-block-party",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2017/2017-11-block-party.py",
+      "sha256": "a845a0dd5dbb72e6347863ee4f64b19cb35e9588d868e4faf9a946be5c686190",
+      "lines": 118,
+      "imports": [
+        "from itertools import product",
+        "import numpy as np",
+        "from codetiming import Timer",
+        "from z3 import And, Distinct, Implies, IntVector, Or, Solver, sat"
+      ],
+      "dependencies": [
+        "codetiming",
+        "itertools",
+        "numpy",
+        "z3"
+      ],
+      "capabilities": {
+        "constraintSolver": true,
+        "symbolicMath": false,
+        "numericalMath": true,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2017m11.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2018-02-hooks-3",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2018/2018-02-hooks-3.py",
+      "sha256": "0d923765b6cc92a32c2a840c9391aca1b28a98d2e8c39f3c3654b3ec462962b2",
+      "lines": 167,
+      "imports": [
+        "from functools import reduce",
+        "from itertools import product",
+        "from operator import mul",
+        "from pprint import pprint",
+        "import numpy as np",
+        "from codetiming import Timer",
+        "from scipy.ndimage import label, sum_labels",
+        "from z3 import And, BoolRef, If, Implies, IntVector, ModelRef, Not, Or, PbEq, Solver, sat"
+      ],
+      "dependencies": [
+        "codetiming",
+        "functools",
+        "itertools",
+        "numpy",
+        "operator",
+        "pprint",
+        "scipy",
+        "z3"
+      ],
+      "capabilities": {
+        "constraintSolver": true,
+        "symbolicMath": false,
+        "numericalMath": true,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2018m02.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2018-06-twenty-four-seven",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2018/2018-06-twenty-four-seven.py",
+      "sha256": "0bc514c8273d15623ffe3fdc9f009ad3fcc4f7c3cadb3ab7425106fd0e13c52d",
+      "lines": 103,
+      "imports": [
+        "from functools import reduce",
+        "from itertools import product",
+        "from operator import mul",
+        "import numpy as np",
+        "from codetiming import Timer",
+        "from scipy.ndimage import label, sum_labels",
+        "from z3 import And, IntVector, ModelRef, Not, Or, PbEq, Solver, sat"
+      ],
+      "dependencies": [
+        "codetiming",
+        "functools",
+        "itertools",
+        "numpy",
+        "operator",
+        "scipy",
+        "z3"
+      ],
+      "capabilities": {
+        "constraintSolver": true,
+        "symbolicMath": false,
+        "numericalMath": true,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2018m06.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2018-08-hooks-4",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2018/2018-08-hooks-4.py",
+      "sha256": "2776c594611656025aaea497932f55ae594f46edac2a00eae6d4cc614cee4898",
+      "lines": 503,
+      "imports": [
+        "import inspect",
+        "from collections.abc import Iterator",
+        "from copy import deepcopy",
+        "from functools import reduce",
+        "from itertools import product",
+        "from operator import mul",
+        "from typing import Any, TypeAlias",
+        "import matplotlib.colors as mcolors",
+        "import matplotlib.pyplot as plt",
+        "import numpy as np",
+        "import seaborn as sns",
+        "from codetiming import Timer",
+        "from numpy.typing import NDArray",
+        "from scipy.ndimage import label, sum_labels"
+      ],
+      "dependencies": [
+        "codetiming",
+        "collections",
+        "copy",
+        "functools",
+        "inspect",
+        "itertools",
+        "matplotlib",
+        "numpy",
+        "operator",
+        "scipy",
+        "seaborn",
+        "typing"
+      ],
+      "capabilities": {
+        "constraintSolver": false,
+        "symbolicMath": false,
+        "numericalMath": true,
+        "plotting": true,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2018m08.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2018-12-block-party-2",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2018/2018-12-block-party-2.py",
+      "sha256": "22dd5acc419bbf7491d524377a67ff4d524982f75d06d70893724332c3759fc4",
+      "lines": 151,
+      "imports": [
+        "from itertools import permutations",
+        "import numpy as np",
+        "from codetiming import Timer",
+        "from z3 import ("
+      ],
+      "dependencies": [
+        "codetiming",
+        "itertools",
+        "numpy",
+        "z3"
+      ],
+      "capabilities": {
+        "constraintSolver": true,
+        "symbolicMath": false,
+        "numericalMath": true,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2018m12.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2019-03-twenty-four-seven-2-by-2",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2019/2019-03-twenty-four-seven-2-by-2.py",
+      "sha256": "9810159ee9cc3f92af445efa54bdbf95702677addb3e5b18fe88ce8ab76d8dc3",
+      "lines": 223,
+      "imports": [
+        "from itertools import product",
+        "import numpy as np",
+        "from scipy.ndimage import label",
+        "from z3 import And, BoolRef, IntVector, ModelRef, Not, Or, PbEq, Solver, sat"
+      ],
+      "dependencies": [
+        "itertools",
+        "numpy",
+        "scipy",
+        "z3"
+      ],
+      "capabilities": {
+        "constraintSolver": true,
+        "symbolicMath": false,
+        "numericalMath": true,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2019m03.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2019-04-remote-sudoku",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2019/2019-04-remote-sudoku.py",
+      "sha256": "219cf4bbdd9d6913e95521a14df543d30d462648a67b5d9ddb3efced4b43192a",
+      "lines": 69,
+      "imports": [
+        "from itertools import product",
+        "import numpy as np",
+        "from z3 import And, Distinct, IntVector, Or, Solver, sat"
+      ],
+      "dependencies": [
+        "itertools",
+        "numpy",
+        "z3"
+      ],
+      "capabilities": {
+        "constraintSolver": true,
+        "symbolicMath": false,
+        "numericalMath": true,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2019m04.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2019-06-hooks-5",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2019/2019-06-hooks-5.py",
+      "sha256": "78c93d5c245eae3a27d4aa673f091b43df04470e5adea60e5ce1952c4594b1c6",
+      "lines": 155,
+      "imports": [
+        "from functools import reduce",
+        "from itertools import product",
+        "from operator import mul",
+        "from pprint import pprint",
+        "import numpy as np",
+        "from codetiming import Timer",
+        "from scipy.ndimage import label, sum_labels",
+        "from z3 import And, BoolRef, BoolVal, If, Implies, IntVector, ModelRef, Not, Or, PbEq, Solver, sat"
+      ],
+      "dependencies": [
+        "codetiming",
+        "functools",
+        "itertools",
+        "numpy",
+        "operator",
+        "pprint",
+        "scipy",
+        "z3"
+      ],
+      "capabilities": {
+        "constraintSolver": true,
+        "symbolicMath": false,
+        "numericalMath": true,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2019m06.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2019-08-knight-moves-3",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2019/2019-08-knight-moves-3.py",
+      "sha256": "7d2e795231d2e77c4a633686664863fdab9bbeb71f4db9c346ab16bd8c776715",
+      "lines": 99,
+      "imports": [
+        "from functools import reduce",
+        "from itertools import product",
+        "from operator import mul",
+        "import numpy as np",
+        "from codetiming import Timer",
+        "from numpy.typing import NDArray",
+        "from scipy.ndimage import label, sum_labels",
+        "from z3 import And, Implies, IntVector, ModelRef, Not, Or, PbEq, Solver, sat"
+      ],
+      "dependencies": [
+        "codetiming",
+        "functools",
+        "itertools",
+        "numpy",
+        "operator",
+        "scipy",
+        "z3"
+      ],
+      "capabilities": {
+        "constraintSolver": true,
+        "symbolicMath": false,
+        "numericalMath": true,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2019m08.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2019-09-block-party-3",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2019/2019-09-block-party-3.py",
+      "sha256": "b202f6948dea08e2f0bfc6d6adc236429e2b05008683537550109df93cea994a",
+      "lines": 120,
+      "imports": [
+        "from itertools import product",
+        "import numpy as np",
+        "from codetiming import Timer",
+        "from z3 import And, Distinct, Implies, IntVector, Or, Solver, sat"
+      ],
+      "dependencies": [
+        "codetiming",
+        "itertools",
+        "numpy",
+        "z3"
+      ],
+      "capabilities": {
+        "constraintSolver": true,
+        "symbolicMath": false,
+        "numericalMath": true,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2019m09.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2019-11-hooks-6",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2019/2019-11-hooks-6.py",
+      "sha256": "ffc2701307f56bf1cf05b9ee65962b9f5dd6024be143034442c35add6673d9e1",
+      "lines": 559,
+      "imports": [
+        "import inspect",
+        "from collections.abc import Iterator",
+        "from copy import deepcopy",
+        "from functools import partial, reduce",
+        "from itertools import product",
+        "from math import gcd",
+        "from operator import mul",
+        "from typing import Any, TypeAlias",
+        "import matplotlib.colors as mcolors",
+        "import matplotlib.pyplot as plt",
+        "import numpy as np",
+        "import seaborn as sns",
+        "from codetiming import Timer",
+        "from numpy.typing import NDArray",
+        "from scipy.ndimage import label, sum_labels"
+      ],
+      "dependencies": [
+        "codetiming",
+        "collections",
+        "copy",
+        "functools",
+        "inspect",
+        "itertools",
+        "math",
+        "matplotlib",
+        "numpy",
+        "operator",
+        "scipy",
+        "seaborn",
+        "typing"
+      ],
+      "capabilities": {
+        "constraintSolver": false,
+        "symbolicMath": false,
+        "numericalMath": true,
+        "plotting": true,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2019m11.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2020-02-single-cross",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2020/2020-02-single-cross.py",
+      "sha256": "a2aef0dcde8afcd8375a9fd59be0e503fe5e56b52babe1644dc3dc3ac3fdce54",
+      "lines": 155,
+      "imports": [
+        "import math",
+        "from random import uniform",
+        "import matplotlib.pyplot as plt",
+        "import numpy as np",
+        "from sympy import acos, cos, integrate, pi, sin, symbols"
+      ],
+      "dependencies": [
+        "math",
+        "matplotlib",
+        "numpy",
+        "random",
+        "sympy"
+      ],
+      "capabilities": {
+        "constraintSolver": false,
+        "symbolicMath": true,
+        "numericalMath": true,
+        "plotting": true,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2020m02.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2020-03-no-puzzle-placeholder",
+      "kind": "empty-placeholder",
+      "source": "docs/reference/jane-street-puzzles/2020/2020-03-no-puzzle-placeholder.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "lines": 0,
+      "imports": [],
+      "dependencies": [],
+      "capabilities": {
+        "constraintSolver": false,
+        "symbolicMath": false,
+        "numericalMath": false,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": null,
+      "coverage": "not-applicable"
+    },
+    {
+      "id": "2020-06-circle-time",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2020/2020-06-circle-time.py",
+      "sha256": "cf8cb059cad4673f24f3cfa9152c3e320dfea7a122010ca27d93a9f4d1ba7058",
+      "lines": 53,
+      "imports": [
+        "from sympy import Rational, pi, solve",
+        "from sympy.abc import a, x, y, z"
+      ],
+      "dependencies": [
+        "sympy"
+      ],
+      "capabilities": {
+        "constraintSolver": false,
+        "symbolicMath": true,
+        "numericalMath": false,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2020m06.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2020-08-study-and-ponder",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2020/2020-08-study-and-ponder.py",
+      "sha256": "f828bc4133cf98fe69244927fe6ad07fdb22d9536dc91765b8df8f9d384e419f",
+      "lines": 27,
+      "imports": [
+        "import os"
+      ],
+      "dependencies": [
+        "os"
+      ],
+      "capabilities": {
+        "constraintSolver": false,
+        "symbolicMath": false,
+        "numericalMath": false,
+        "plotting": false,
+        "externalFileIO": true
+      },
+      "module": "src/puzzles/y2020m08.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2020-10-candy-collectors",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2020/2020-10-candy-collectors.py",
+      "sha256": "8a9de1e841bd9e4455576a6bedfd6354b55bfca2c11dbb0cb46082a96b71a959",
+      "lines": 73,
+      "imports": [
+        "from fractions import Fraction",
+        "from math import comb, factorial",
+        "from sympy import Poly",
+        "from sympy.abc import a, b, c, d, e"
+      ],
+      "dependencies": [
+        "fractions",
+        "math",
+        "sympy"
+      ],
+      "capabilities": {
+        "constraintSolver": false,
+        "symbolicMath": true,
+        "numericalMath": false,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2020m10.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2020-11-no-puzzle-placeholder",
+      "kind": "empty-placeholder",
+      "source": "docs/reference/jane-street-puzzles/2020/2020-11-no-puzzle-placeholder.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "lines": 0,
+      "imports": [],
+      "dependencies": [],
+      "capabilities": {
+        "constraintSolver": false,
+        "symbolicMath": false,
+        "numericalMath": false,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": null,
+      "coverage": "not-applicable"
+    },
+    {
+      "id": "2020-12-twenty-four-seven-2-by-2-2",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2020/2020-12-twenty-four-seven-2-by-2-2.py",
+      "sha256": "828f7b74a78c39e99a9de6aaa0fb530b1861f0af00584999c268da0de2bdd519",
+      "lines": 223,
+      "imports": [
+        "from itertools import product",
+        "import numpy as np",
+        "from scipy.ndimage import label",
+        "from z3 import And, BoolRef, IntVector, ModelRef, Not, Or, PbEq, Solver, sat"
+      ],
+      "dependencies": [
+        "itertools",
+        "numpy",
+        "scipy",
+        "z3"
+      ],
+      "capabilities": {
+        "constraintSolver": true,
+        "symbolicMath": false,
+        "numericalMath": true,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2020m12.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2021-01-figurine-figuring",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2021/2021-01-figurine-figuring.py",
+      "sha256": "cc224923a93fef3bd2dd0fd7d445e43b36545509fcef85632ff4972b028a2c76",
+      "lines": 68,
+      "imports": [
+        "import numpy as np",
+        "import sympy as sp",
+        "from sympy.abc import x"
+      ],
+      "dependencies": [
+        "numpy",
+        "sympy"
+      ],
+      "capabilities": {
+        "constraintSolver": false,
+        "symbolicMath": true,
+        "numericalMath": true,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2021m01.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2021-02-hooks-7",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2021/2021-02-hooks-7.py",
+      "sha256": "b267158206ce67458660b26d50d96b8be0180c068cc36e355d427e0e2874087e",
+      "lines": 149,
+      "imports": [
+        "from functools import reduce",
+        "from itertools import product",
+        "from operator import mul",
+        "from pprint import pprint",
+        "import numpy as np",
+        "from codetiming import Timer",
+        "from scipy.ndimage import label, sum_labels",
+        "from z3 import And, BoolRef, If, Implies, IntVector, ModelRef, Not, Or, PbEq, Solver, sat"
+      ],
+      "dependencies": [
+        "codetiming",
+        "functools",
+        "itertools",
+        "numpy",
+        "operator",
+        "pprint",
+        "scipy",
+        "z3"
+      ],
+      "capabilities": {
+        "constraintSolver": true,
+        "symbolicMath": false,
+        "numericalMath": true,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2021m02.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2021-04-bracketology-101",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2021/2021-04-bracketology-101.py",
+      "sha256": "19800614695d7556df5629729a78bea704bc49ca0e65b4509b7cdaf33fa52017",
+      "lines": 254,
+      "imports": [
+        "from functools import cache"
+      ],
+      "dependencies": [
+        "functools"
+      ],
+      "capabilities": {
+        "constraintSolver": false,
+        "symbolicMath": false,
+        "numericalMath": false,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2021m04.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2021-05-past-tens",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2021/2021-05-past-tens.py",
+      "sha256": "890e5246c573e71378f348c9d4f89d82b815890666482a2bed5b0efc75013be1",
+      "lines": 112,
+      "imports": [],
+      "dependencies": [],
+      "capabilities": {
+        "constraintSolver": false,
+        "symbolicMath": false,
+        "numericalMath": false,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2021m05.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2021-08-robot-tug-of-war",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2021/2021-08-robot-tug-of-war.py",
+      "sha256": "db3b6389da0682a4dbda9ea3589405a71e4fa65e87105ff870d55574f39e91e2",
+      "lines": 66,
+      "imports": [
+        "from fractions import Fraction",
+        "from math import asin, pi, sin",
+        "from sympy import Eq, Function, dsolve, simplify, symbols"
+      ],
+      "dependencies": [
+        "fractions",
+        "math",
+        "sympy"
+      ],
+      "capabilities": {
+        "constraintSolver": false,
+        "symbolicMath": true,
+        "numericalMath": false,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2021m08.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2021-09-knight-moves-4",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2021/2021-09-knight-moves-4.py",
+      "sha256": "95bf6c7dd911a1cbf69f1c08245d011e8ce87ce5ddf1918394e103a76c8eb93a",
+      "lines": 113,
+      "imports": [
+        "from itertools import product",
+        "import numpy as np",
+        "from codetiming import Timer",
+        "from z3 import And, Implies, IntVector, PbEq, Solver, sat"
+      ],
+      "dependencies": [
+        "codetiming",
+        "itertools",
+        "numpy",
+        "z3"
+      ],
+      "capabilities": {
+        "constraintSolver": true,
+        "symbolicMath": false,
+        "numericalMath": true,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2021m09.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2021-10-robot-swimming-trials",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2021/2021-10-robot-swimming-trials.py",
+      "sha256": "682741bac1d4c5666c74e08c3921dbb0c909d81db5b1183986669421e97cf552",
+      "lines": 34,
+      "imports": [
+        "from math import factorial",
+        "from sympy import Float",
+        "from sympy.functions.combinatorial.numbers import stirling"
+      ],
+      "dependencies": [
+        "math",
+        "sympy"
+      ],
+      "capabilities": {
+        "constraintSolver": false,
+        "symbolicMath": true,
+        "numericalMath": false,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2021m10.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2021-12-robot-archery",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2021/2021-12-robot-archery.py",
+      "sha256": "88bb6f61fdcf18547e08af0cb9b32409d1f2b0df28043b7eb26fd6615bb3f26a",
+      "lines": 129,
+      "imports": [
+        "from sympy import Eq, Function, diff, dsolve, simplify, symbols",
+        "from sympy.solvers.ode.systems import dsolve_system"
+      ],
+      "dependencies": [
+        "sympy"
+      ],
+      "capabilities": {
+        "constraintSolver": false,
+        "symbolicMath": true,
+        "numericalMath": false,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2021m12.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2022-01-hooks-8",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2022/2022-01-hooks-8.py",
+      "sha256": "31ed3c13a7e2f85e65e6d18ab4277124c92c34f85e7a9e66574b9a06cd528024",
+      "lines": 155,
+      "imports": [
+        "from functools import reduce",
+        "from itertools import product",
+        "from operator import mul",
+        "from pprint import pprint",
+        "import numpy as np",
+        "from codetiming import Timer",
+        "from scipy.ndimage import label, sum_labels",
+        "from z3 import And, BoolRef, Distinct, If, Implies, IntVector, ModelRef, Not, Or, PbEq, Solver, sat"
+      ],
+      "dependencies": [
+        "codetiming",
+        "functools",
+        "itertools",
+        "numpy",
+        "operator",
+        "pprint",
+        "scipy",
+        "z3"
+      ],
+      "capabilities": {
+        "constraintSolver": true,
+        "symbolicMath": false,
+        "numericalMath": true,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2022m01.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2022-02-eldrow",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2022/2022-02-eldrow.py",
+      "sha256": "d62ed6d39ca8147a747b57984029766bf8e0324ccb8ebc87bd3d5825e999c83a",
+      "lines": 112,
+      "imports": [
+        "import re",
+        "from pathlib import Path",
+        "import matplotlib.pyplot as plt",
+        "import numpy as np",
+        "import pandas as pd",
+        "import seaborn as sns",
+        "from codetiming import Timer",
+        "from numpy.typing import NDArray",
+        "from z3 import And, BoolRef, Implies, IntVector, Not, Or, Tactic, sat, set_param"
+      ],
+      "dependencies": [
+        "codetiming",
+        "matplotlib",
+        "numpy",
+        "pandas",
+        "pathlib",
+        "re",
+        "seaborn",
+        "z3"
+      ],
+      "capabilities": {
+        "constraintSolver": true,
+        "symbolicMath": false,
+        "numericalMath": true,
+        "plotting": true,
+        "externalFileIO": true
+      },
+      "module": "src/puzzles/y2022m02.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2022-03-hidden-warning",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2022/2022-03-hidden-warning.py",
+      "sha256": "82c0f423f964997e81a0ab13ec8b73abc23016e5776060a9abf6fb5827e10d00",
+      "lines": 53,
+      "imports": [
+        "import pandas as pd",
+        "import tabulate"
+      ],
+      "dependencies": [
+        "pandas",
+        "tabulate"
+      ],
+      "capabilities": {
+        "constraintSolver": false,
+        "symbolicMath": false,
+        "numericalMath": false,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2022m03.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2022-04-almost-magic",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2022/2022-04-almost-magic.py",
+      "sha256": "f6c366c82953e60a8e616954b80c88a465011d6f7cf33c22c894c71b932d9fc7",
+      "lines": 83,
+      "imports": [
+        "import numpy as np",
+        "from codetiming import Timer",
+        "from ortools.sat.python import cp_model"
+      ],
+      "dependencies": [
+        "codetiming",
+        "numpy",
+        "ortools"
+      ],
+      "capabilities": {
+        "constraintSolver": true,
+        "symbolicMath": false,
+        "numericalMath": true,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2022m04.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2022-05-robot-updated-swimming-trials",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2022/2022-05-robot-updated-swimming-trials.py",
+      "sha256": "473355c576d4bfe0232aa1b0ec932b08b442c4925b22629f70b5ed31a7407988",
+      "lines": 52,
+      "imports": [
+        "from math import factorial",
+        "from scipy.optimize import fsolve",
+        "from sympy import Float",
+        "from sympy.functions.combinatorial.factorials import binomial",
+        "from sympy.functions.combinatorial.numbers import stirling"
+      ],
+      "dependencies": [
+        "math",
+        "scipy",
+        "sympy"
+      ],
+      "capabilities": {
+        "constraintSolver": false,
+        "symbolicMath": true,
+        "numericalMath": true,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2022m05.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2022-06-block-party-4",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2022/2022-06-block-party-4.py",
+      "sha256": "47ef97aa6c834e22a96189c8b4783463d25225072fc70dc34ee6d1750e0ec0b5",
+      "lines": 104,
+      "imports": [
+        "from itertools import product",
+        "import numpy as np",
+        "from codetiming import Timer",
+        "from z3 import And, Distinct, Implies, IntVector, Or, Solver, sat"
+      ],
+      "dependencies": [
+        "codetiming",
+        "itertools",
+        "numpy",
+        "z3"
+      ],
+      "capabilities": {
+        "constraintSolver": true,
+        "symbolicMath": false,
+        "numericalMath": true,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2022m06.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2022-07-andys-morning-stroll",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2022/2022-07-andys-morning-stroll.py",
+      "sha256": "6aebfd7e2d431f012cfa5d6375cf6349060de4306f48ff03d6e3936d0f1a8005",
+      "lines": 39,
+      "imports": [
+        "from functools import cache"
+      ],
+      "dependencies": [
+        "functools"
+      ],
+      "capabilities": {
+        "constraintSolver": false,
+        "symbolicMath": false,
+        "numericalMath": false,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2022m07.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2022-08-new-york-minute",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2022/2022-08-new-york-minute.py",
+      "sha256": "37f1cd118a40cd7ba2f69aa8e23d056a89d7023df5739ee915a557f8771f1628",
+      "lines": 104,
+      "imports": [
+        "from pprint import pprint"
+      ],
+      "dependencies": [
+        "pprint"
+      ],
+      "capabilities": {
+        "constraintSolver": false,
+        "symbolicMath": false,
+        "numericalMath": false,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2022m08.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2022-09-pair-dance-2",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2022/2022-09-pair-dance-2.py",
+      "sha256": "6c449aff36869d4355a5a1840a3186e15b2644e09dfaa2f2b437deb014039394",
+      "lines": 344,
+      "imports": [
+        "import os",
+        "from collections import Counter",
+        "import pandas as pd",
+        "from tabulate import tabulate"
+      ],
+      "dependencies": [
+        "collections",
+        "os",
+        "pandas",
+        "tabulate"
+      ],
+      "capabilities": {
+        "constraintSolver": false,
+        "symbolicMath": false,
+        "numericalMath": false,
+        "plotting": false,
+        "externalFileIO": true
+      },
+      "module": "src/puzzles/y2022m09.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2022-10-the-marshy-mess",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2022/2022-10-the-marshy-mess.py",
+      "sha256": "528093adaa9e3351dba5e4af70d8dd002675ec42301f9f10dc2f5b881efd1da0",
+      "lines": 362,
+      "imports": [
+        "from collections import defaultdict",
+        "from functools import partial",
+        "from itertools import product",
+        "from pysmt.shortcuts import Equals, Implies, Int, Not, Plus, Symbol, get_model",
+        "from pysmt.typing import INT"
+      ],
+      "dependencies": [
+        "collections",
+        "functools",
+        "itertools",
+        "pysmt"
+      ],
+      "capabilities": {
+        "constraintSolver": true,
+        "symbolicMath": false,
+        "numericalMath": false,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2022m10.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2022-11-pent-up-frustration-2",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2022/2022-11-pent-up-frustration-2.py",
+      "sha256": "ddffe610abc5c0c9f36a88d4e0b35034ef79fdda91f0d0ab6321d994ce72388b",
+      "lines": 153,
+      "imports": [
+        "from time import time",
+        "import matplotlib.pyplot as plt",
+        "import numpy as np",
+        "import numpy.typing as npt",
+        "from shapely import Polygon"
+      ],
+      "dependencies": [
+        "matplotlib",
+        "numpy",
+        "shapely",
+        "time"
+      ],
+      "capabilities": {
+        "constraintSolver": false,
+        "symbolicMath": false,
+        "numericalMath": true,
+        "plotting": true,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2022m11.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2022-12-die-agony",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2022/2022-12-die-agony.py",
+      "sha256": "b45f6c207423649556954036ad7d40677e92ff85391944067ddf7ae1163cef58",
+      "lines": 184,
+      "imports": [],
+      "dependencies": [],
+      "capabilities": {
+        "constraintSolver": false,
+        "symbolicMath": false,
+        "numericalMath": false,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2022m12.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2023-01-lesses-more",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2023/2023-01-lesses-more.py",
+      "sha256": "4843268f7160219bc748963df107c689d778a8c89be5e1946e676b949bd9e781",
+      "lines": 184,
+      "imports": [
+        "from functools import cache",
+        "from math import gcd",
+        "import numpy as np",
+        "from sympy.ntheory import primefactors"
+      ],
+      "dependencies": [
+        "functools",
+        "math",
+        "numpy",
+        "sympy"
+      ],
+      "capabilities": {
+        "constraintSolver": false,
+        "symbolicMath": true,
+        "numericalMath": true,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2023m01.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2023-02-twenty-four-seven-four-in-one",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2023/2023-02-twenty-four-seven-four-in-one.py",
+      "sha256": "8c5550737a85c76389e5089d04687db10befcb43d8f91dade31690a6fe7137cc",
+      "lines": 184,
+      "imports": [
+        "from functools import reduce",
+        "from itertools import product",
+        "from operator import mul",
+        "from pprint import pprint",
+        "import numpy as np",
+        "from codetiming import Timer",
+        "from scipy.ndimage import label, sum_labels",
+        "from z3 import And, BoolRef, IntVector, ModelRef, Not, Or, PbEq, Solver, sat"
+      ],
+      "dependencies": [
+        "codetiming",
+        "functools",
+        "itertools",
+        "numpy",
+        "operator",
+        "pprint",
+        "scipy",
+        "z3"
+      ],
+      "capabilities": {
+        "constraintSolver": true,
+        "symbolicMath": false,
+        "numericalMath": true,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2023m02.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2023-03-robot-long-jump",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2023/2023-03-robot-long-jump.py",
+      "sha256": "97c7e6ecf080ba2914e5580646c0aa4daefb37cc00dfca2b89f7dde7f91aa3fb",
+      "lines": 148,
+      "imports": [
+        "from sympy import diff, exp, integrate, nsolve",
+        "from sympy.abc import l, m, s"
+      ],
+      "dependencies": [
+        "sympy"
+      ],
+      "capabilities": {
+        "constraintSolver": false,
+        "symbolicMath": true,
+        "numericalMath": false,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2023m03.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2023-04-arc-edge-acreage",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2023/2023-04-arc-edge-acreage.py",
+      "sha256": "da7de65446945a745c4623fb51634c193ab794d82c625d0debdff066cf9c84ed",
+      "lines": 164,
+      "imports": [
+        "from collections import Counter",
+        "from math import comb"
+      ],
+      "dependencies": [
+        "collections",
+        "math"
+      ],
+      "capabilities": {
+        "constraintSolver": false,
+        "symbolicMath": false,
+        "numericalMath": false,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2023m04.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2023-05-game-night",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2023/2023-05-game-night.py",
+      "sha256": "fa31a9545b14d9ed01640b0b81a9399f15fe809e523abfd33d6af8f2f7f3e105",
+      "lines": 139,
+      "imports": [
+        "import numpy as np"
+      ],
+      "dependencies": [
+        "numpy"
+      ],
+      "capabilities": {
+        "constraintSolver": false,
+        "symbolicMath": false,
+        "numericalMath": true,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2023m05.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2023-06-hooks-9",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2023/2023-06-hooks-9.py",
+      "sha256": "eebabe6a7ab42661e11e450d9c430e70f43b29ebc19c7da244145452ad2bdff9",
+      "lines": 452,
+      "imports": [
+        "from collections import defaultdict",
+        "from copy import deepcopy",
+        "from functools import reduce",
+        "from itertools import product",
+        "from math import gcd",
+        "from operator import mul",
+        "from pprint import pprint",
+        "from time import time",
+        "from scipy.ndimage import label, sum_labels",
+        "from tqdm import tqdm"
+      ],
+      "dependencies": [
+        "collections",
+        "copy",
+        "functools",
+        "itertools",
+        "math",
+        "operator",
+        "pprint",
+        "scipy",
+        "time",
+        "tqdm"
+      ],
+      "capabilities": {
+        "constraintSolver": false,
+        "symbolicMath": false,
+        "numericalMath": true,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2023m06.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2023-07-choco-banana",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2023/2023-07-choco-banana.py",
+      "sha256": "2f78cb6493619ce61cc9119cd991873af342ac84b7cb5ea530b5fb6c2a2bc952",
+      "lines": 667,
+      "imports": [
+        "import inspect",
+        "from collections.abc import Iterator",
+        "from copy import deepcopy",
+        "from itertools import product",
+        "from typing import Any, TypeAlias",
+        "import matplotlib.pyplot as plt",
+        "import numpy as np",
+        "import seaborn as sns",
+        "from codetiming import Timer",
+        "from numpy.typing import NDArray",
+        "from scipy.ndimage import label"
+      ],
+      "dependencies": [
+        "codetiming",
+        "collections",
+        "copy",
+        "inspect",
+        "itertools",
+        "matplotlib",
+        "numpy",
+        "scipy",
+        "seaborn",
+        "typing"
+      ],
+      "capabilities": {
+        "constraintSolver": false,
+        "symbolicMath": false,
+        "numericalMath": true,
+        "plotting": true,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2023m07.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2023-08-single-cross-2",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2023/2023-08-single-cross-2.py",
+      "sha256": "54e0bfe90a6d1a4e9d10dc93f21215944c72bae02ad6b49a3e185055604d3f50",
+      "lines": 183,
+      "imports": [
+        "import math",
+        "from random import uniform",
+        "import matplotlib.pyplot as plt",
+        "import numpy as np",
+        "from sympy import cos, diff, integrate, pi, sin, solveset, symbols"
+      ],
+      "dependencies": [
+        "math",
+        "matplotlib",
+        "numpy",
+        "random",
+        "sympy"
+      ],
+      "capabilities": {
+        "constraintSolver": false,
+        "symbolicMath": true,
+        "numericalMath": true,
+        "plotting": true,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2023m08.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2023-09-getting-from-a-to-b",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2023/2023-09-getting-from-a-to-b.py",
+      "sha256": "45c92acbac0aaad422653b0518c91d3f18c0dfd79eb2b93f92c0e643794a67dc",
+      "lines": 121,
+      "imports": [
+        "from itertools import product",
+        "from math import gcd, log"
+      ],
+      "dependencies": [
+        "itertools",
+        "math"
+      ],
+      "capabilities": {
+        "constraintSolver": false,
+        "symbolicMath": false,
+        "numericalMath": false,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2023m09.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2023-10-a-weird-tour",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2023/2023-10-a-weird-tour.py",
+      "sha256": "4bf3b86e14b48326c2cf6378880832b3c8c1023dc8cd6dbbcb0670d0a3a322ef",
+      "lines": 175,
+      "imports": [
+        "import pandas as pd",
+        "from tabulate import tabulate"
+      ],
+      "dependencies": [
+        "pandas",
+        "tabulate"
+      ],
+      "capabilities": {
+        "constraintSolver": false,
+        "symbolicMath": false,
+        "numericalMath": false,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2023m10.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2023-11-knight-moves-5",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2023/2023-11-knight-moves-5.py",
+      "sha256": "3f178c08e832c186df0260a2cc095afbef5b714c3be40e7cb144faaffc63b51c",
+      "lines": 217,
+      "imports": [
+        "from copy import deepcopy",
+        "import matplotlib.pyplot as plt",
+        "import numpy as np",
+        "import seaborn as sns",
+        "from matplotlib.colors import ListedColormap",
+        "from sympy import Matrix"
+      ],
+      "dependencies": [
+        "copy",
+        "matplotlib",
+        "numpy",
+        "seaborn",
+        "sympy"
+      ],
+      "capabilities": {
+        "constraintSolver": false,
+        "symbolicMath": true,
+        "numericalMath": true,
+        "plotting": true,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2023m11.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2023-12-hall-of-mirrors-2",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2023/2023-12-hall-of-mirrors-2.py",
+      "sha256": "86c91afaa01e0db5ce3ea28ec03f1a49f7373cc457556eb7fc7950dffca676b7",
+      "lines": 17,
+      "imports": [],
+      "dependencies": [],
+      "capabilities": {
+        "constraintSolver": false,
+        "symbolicMath": false,
+        "numericalMath": false,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2023m12.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2024-01-some-f-squares",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2024/2024-01-some-f-squares.py",
+      "sha256": "2d656108a2b08d75f6ffd2528c0663df8ce2d6a7fa2f8b21b8d480ac2237afd1",
+      "lines": 197,
+      "imports": [
+        "from functools import reduce",
+        "from itertools import product",
+        "from operator import mul",
+        "import numpy as np",
+        "from codetiming import Timer",
+        "from scipy.ndimage import label, sum_labels",
+        "from tqdm import tqdm",
+        "from z3 import And, BoolRef, Implies, IntVector, ModelRef, Or, Solver, sat"
+      ],
+      "dependencies": [
+        "codetiming",
+        "functools",
+        "itertools",
+        "numpy",
+        "operator",
+        "scipy",
+        "tqdm",
+        "z3"
+      ],
+      "capabilities": {
+        "constraintSolver": true,
+        "symbolicMath": false,
+        "numericalMath": true,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2024m01.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2024-02-some-off-squares",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2024/2024-02-some-off-squares.py",
+      "sha256": "e5d2e2da43151b2bb5d9d700121d90307416920b0648a353134f208a309c6d7f",
+      "lines": 44,
+      "imports": [
+        "from sympy import integrate, pi",
+        "from sympy.abc import x, y"
+      ],
+      "dependencies": [
+        "sympy"
+      ],
+      "capabilities": {
+        "constraintSolver": false,
+        "symbolicMath": true,
+        "numericalMath": false,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2024m02.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2024-03-hooks-10",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2024/2024-03-hooks-10.py",
+      "sha256": "5bbe7b0253dc890aa0688cb3f9734d9637a3a962e7473c48ebddcf7945f341f2",
+      "lines": 159,
+      "imports": [
+        "from functools import reduce",
+        "from itertools import product",
+        "from operator import mul",
+        "from pprint import pprint",
+        "import numpy as np",
+        "from codetiming import Timer",
+        "from scipy.ndimage import label, sum_labels",
+        "from z3 import And, BoolRef, Distinct, If, Implies, IntVector, ModelRef, Not, Or, PbEq, Solver, sat"
+      ],
+      "dependencies": [
+        "codetiming",
+        "functools",
+        "itertools",
+        "numpy",
+        "operator",
+        "pprint",
+        "scipy",
+        "z3"
+      ],
+      "capabilities": {
+        "constraintSolver": true,
+        "symbolicMath": false,
+        "numericalMath": true,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2024m03.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2024-04-robot-capture-the-flag",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2024/2024-04-robot-capture-the-flag.py",
+      "sha256": "bcf4f7d6890abe86cac4327249bed85940831798c261270d64851d6df68bd753",
+      "lines": 64,
+      "imports": [
+        "from sympy import Symbol, acos, diff, nsolve, pi, sqrt"
+      ],
+      "dependencies": [
+        "sympy"
+      ],
+      "capabilities": {
+        "constraintSolver": false,
+        "symbolicMath": true,
+        "numericalMath": false,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2024m04.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2024-05-number-cross-4",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2024/2024-05-number-cross-4.py",
+      "sha256": "dea8cb79e80829e5ce86ce4ae5d92bb3c11cef3ef6c1709738cd5e211722e81a",
+      "lines": 389,
+      "imports": [
+        "import inspect",
+        "import math",
+        "from itertools import product",
+        "import matplotlib.pyplot as plt",
+        "import numpy as np",
+        "import seaborn as sns",
+        "import sympy",
+        "from codetiming import Timer",
+        "from z3 import And, ArithRef, BoolRef, If, Implies, IntVector, ModelRef, Or, Tactic, sat, set_param"
+      ],
+      "dependencies": [
+        "codetiming",
+        "inspect",
+        "itertools",
+        "math",
+        "matplotlib",
+        "numpy",
+        "seaborn",
+        "sympy",
+        "z3"
+      ],
+      "capabilities": {
+        "constraintSolver": true,
+        "symbolicMath": true,
+        "numericalMath": true,
+        "plotting": true,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2024m05.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2024-06-altered-state",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2024/2024-06-altered-state.py",
+      "sha256": "bb7df214d05b99941033b424f9008554a30a1c6eff4b6a4606e5197bbcdc0b5c",
+      "lines": 144,
+      "imports": [
+        "from itertools import product",
+        "import numpy as np",
+        "import pandas as pd"
+      ],
+      "dependencies": [
+        "itertools",
+        "numpy",
+        "pandas"
+      ],
+      "capabilities": {
+        "constraintSolver": false,
+        "symbolicMath": false,
+        "numericalMath": true,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2024m06.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2024-07-more-happy-returns",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2024/2024-07-more-happy-returns.py",
+      "sha256": "cbdf67fc4017610ac38f60d503abb5c9ef0a4ac91d8ac0d3fe1f2e76070c5006",
+      "lines": 175,
+      "imports": [
+        "import pandas as pd",
+        "import tabulate",
+        "from termcolor import colored"
+      ],
+      "dependencies": [
+        "pandas",
+        "tabulate",
+        "termcolor"
+      ],
+      "capabilities": {
+        "constraintSolver": false,
+        "symbolicMath": false,
+        "numericalMath": false,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2024m07.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2024-08-tree-edge-triage",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2024/2024-08-tree-edge-triage.py",
+      "sha256": "5fddf9b508106fcc572e7b7e6c13e26146090b78445d08b0bec29b4b40341fde",
+      "lines": 113,
+      "imports": [
+        "import matplotlib.pyplot as plt",
+        "import numpy as np",
+        "from sympy import Rational, diff, solve",
+        "from sympy.abc import a, q",
+        "from sympy.core.expr import Expr"
+      ],
+      "dependencies": [
+        "matplotlib",
+        "numpy",
+        "sympy"
+      ],
+      "capabilities": {
+        "constraintSolver": false,
+        "symbolicMath": true,
+        "numericalMath": true,
+        "plotting": true,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2024m08.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2024-09-fences-2",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2024/2024-09-fences-2.py",
+      "sha256": "1fef5f9c8821124b20e1a75d9f25aca6f6acc3a095796b733005fe4e0dfc2a06",
+      "lines": 16,
+      "imports": [
+        "from math import prod"
+      ],
+      "dependencies": [
+        "math"
+      ],
+      "capabilities": {
+        "constraintSolver": false,
+        "symbolicMath": false,
+        "numericalMath": false,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2024m09.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2024-10-knight-moves-6",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2024/2024-10-knight-moves-6.py",
+      "sha256": "f65601438243d82ef5c12ed49d07251f2d802dda94861529b9f72b03a65f6e72",
+      "lines": 164,
+      "imports": [
+        "from functools import partial",
+        "from itertools import product",
+        "import matplotlib.pyplot as plt",
+        "import numpy as np",
+        "import seaborn as sns",
+        "from tqdm import tqdm"
+      ],
+      "dependencies": [
+        "functools",
+        "itertools",
+        "matplotlib",
+        "numpy",
+        "seaborn",
+        "tqdm"
+      ],
+      "capabilities": {
+        "constraintSolver": false,
+        "symbolicMath": false,
+        "numericalMath": true,
+        "plotting": true,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2024m10.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2024-11-beside-the-point",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2024/2024-11-beside-the-point.py",
+      "sha256": "2c732b94327436d1bebb4678d000452e93446f3d1b212e663446ab7d1bf84434",
+      "lines": 34,
+      "imports": [
+        "from sympy import Rational, atan, integrate, pi",
+        "from sympy.abc import x, y"
+      ],
+      "dependencies": [
+        "sympy"
+      ],
+      "capabilities": {
+        "constraintSolver": false,
+        "symbolicMath": true,
+        "numericalMath": false,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2024m11.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2024-12-games-night",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2024/2024-12-games-night.py",
+      "sha256": "0c9b90680fab61afe096231314e5142c4407b3b9db66dbf8055612eeb883947d",
+      "lines": 45,
+      "imports": [
+        "import pandas as pd",
+        "import tabulate"
+      ],
+      "dependencies": [
+        "pandas",
+        "tabulate"
+      ],
+      "capabilities": {
+        "constraintSolver": false,
+        "symbolicMath": false,
+        "numericalMath": false,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2024m12.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2025-01-somewhat-square-sudoku-ortools",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2025/2025-01-somewhat-square-sudoku-ortools.py",
+      "sha256": "ca918914c4b4d1ea1ffaeffdcc614613450bc4f45ccd72b8850589fe187d934d",
+      "lines": 104,
+      "imports": [
+        "import numpy as np",
+        "from codetiming import Timer",
+        "from ortools.sat.python import cp_model",
+        "from sympy import divisors"
+      ],
+      "dependencies": [
+        "codetiming",
+        "numpy",
+        "ortools",
+        "sympy"
+      ],
+      "capabilities": {
+        "constraintSolver": true,
+        "symbolicMath": true,
+        "numericalMath": true,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2025m01.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2025-02-top-score-give-or-take",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2025/2025-02-top-score-give-or-take.py",
+      "sha256": "615353b473fe92fe22999e62c97d16d6062363fa83705b2e3d4281564aab658d",
+      "lines": 158,
+      "imports": [
+        "import polars as pl",
+        "from termcolor import colored"
+      ],
+      "dependencies": [
+        "polars",
+        "termcolor"
+      ],
+      "capabilities": {
+        "constraintSolver": false,
+        "symbolicMath": false,
+        "numericalMath": false,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2025m02.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2025-03-hall-of-mirrors-3",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2025/2025-03-hall-of-mirrors-3.py",
+      "sha256": "490872dac1ca76bc56b50b45c0520ea9fc0840642e829724c8bf86e091a1da4b",
+      "lines": 337,
+      "imports": [
+        "from math import prod",
+        "import matplotlib.pyplot as plt",
+        "import numpy as np",
+        "import seaborn as sns",
+        "from codetiming import Timer",
+        "from numpy.typing import NDArray",
+        "from sympy import divisors  # type: ignore",
+        "from z3 import And, IntVector, ModelRef, Not, PbEq, Solver, sat  # type: ignore"
+      ],
+      "dependencies": [
+        "codetiming",
+        "math",
+        "matplotlib",
+        "numpy",
+        "seaborn",
+        "sympy",
+        "z3"
+      ],
+      "capabilities": {
+        "constraintSolver": true,
+        "symbolicMath": true,
+        "numericalMath": true,
+        "plotting": true,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2025m03.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2025-04-sum-one-somewhere",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2025/2025-04-sum-one-somewhere.py",
+      "sha256": "fd792c9f4871e894c240e2197db94ab703549cadab0a606b005deaf7972c52c5",
+      "lines": 80,
+      "imports": [
+        "import matplotlib.pyplot as plt",
+        "import numpy as np",
+        "from sympy import Eq, Rational, solve",
+        "from sympy.abc import a, b, p"
+      ],
+      "dependencies": [
+        "matplotlib",
+        "numpy",
+        "sympy"
+      ],
+      "capabilities": {
+        "constraintSolver": false,
+        "symbolicMath": true,
+        "numericalMath": true,
+        "plotting": true,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2025m04.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2025-05-number-cross-5",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2025/2025-05-number-cross-5.py",
+      "sha256": "01a8118a1f8f3fba5335d7f8e06190cd84faef6006046b5ebb205b5dfd4ce715",
+      "lines": 473,
+      "imports": [
+        "from collections.abc import Callable",
+        "from itertools import product",
+        "from typing import Any",
+        "import matplotlib.pyplot as plt",
+        "import numpy as np",
+        "import seaborn as sns",
+        "from codetiming import Timer",
+        "from matplotlib.colors import ListedColormap",
+        "from numpy.typing import NDArray",
+        "from sympy import primerange",
+        "from tqdm import tqdm",
+        "from z3 import And, ArithRef, BoolRef, BoolVector, If, Implies, IntVector, ModelRef, Not, Or, Solver, sat, set_param"
+      ],
+      "dependencies": [
+        "codetiming",
+        "collections",
+        "itertools",
+        "matplotlib",
+        "numpy",
+        "seaborn",
+        "sympy",
+        "tqdm",
+        "typing",
+        "z3"
+      ],
+      "capabilities": {
+        "constraintSolver": true,
+        "symbolicMath": true,
+        "numericalMath": true,
+        "plotting": true,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2025m05.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2025-06-some-ones-somewhere",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2025/2025-06-some-ones-somewhere.py",
+      "sha256": "cd837dfd9f69e28bda63fc86310188c4abeabc84a07ea0ce00fb5f0c00ecae98",
+      "lines": 502,
+      "imports": [
+        "from itertools import chain, groupby",
+        "from operator import itemgetter",
+        "from typing import Any",
+        "import matplotlib.patches as patches",
+        "import matplotlib.pyplot as plt",
+        "from codetiming import Timer",
+        "from ortools.sat.python import cp_model"
+      ],
+      "dependencies": [
+        "codetiming",
+        "itertools",
+        "matplotlib",
+        "operator",
+        "ortools",
+        "typing"
+      ],
+      "capabilities": {
+        "constraintSolver": true,
+        "symbolicMath": false,
+        "numericalMath": false,
+        "plotting": true,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2025m06.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2025-07-robot-road-trip",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2025/2025-07-robot-road-trip.py",
+      "sha256": "8f4ffbd91799d9f98eefc42ede1d8c666dd298fab636cd403fee1e0c043fb806",
+      "lines": 64,
+      "imports": [
+        "import numpy as np",
+        "from numpy.typing import NDArray",
+        "from scipy.optimize import minimize",
+        "from sympy import diff, integrate",
+        "from sympy.abc import a, u, v"
+      ],
+      "dependencies": [
+        "numpy",
+        "scipy",
+        "sympy"
+      ],
+      "capabilities": {
+        "constraintSolver": false,
+        "symbolicMath": true,
+        "numericalMath": true,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2025m07.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2025-08-dogs-playing-poker",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2025/2025-08-dogs-playing-poker.py",
+      "sha256": "759f12977225c15d506672bf48b1d4d8ee36a05d621eaa07a58449637ffb4517",
+      "lines": 42,
+      "imports": [
+        "import polars as pl"
+      ],
+      "dependencies": [
+        "polars"
+      ],
+      "capabilities": {
+        "constraintSolver": false,
+        "symbolicMath": false,
+        "numericalMath": false,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2025m08.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2025-09-hooks-11",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2025/2025-09-hooks-11.py",
+      "sha256": "60f2ed8e24500afc862280402457394ba4cab16c47750ba1a05e27fcb6dcfa68",
+      "lines": 421,
+      "imports": [
+        "from itertools import product",
+        "import cpmpy as cp",
+        "import numpy as np",
+        "from codetiming import Timer",
+        "from cpmpy.expressions.variables import NDVarArray",
+        "from numpy.typing import NDArray",
+        "from scipy.ndimage import label, sum_labels"
+      ],
+      "dependencies": [
+        "codetiming",
+        "cpmpy",
+        "itertools",
+        "numpy",
+        "scipy"
+      ],
+      "capabilities": {
+        "constraintSolver": true,
+        "symbolicMath": false,
+        "numericalMath": true,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2025m09.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2025-10-robot-baseball",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2025/2025-10-robot-baseball.py",
+      "sha256": "b94360671d54bfefe9515acd44068963f7d69d71de4c9270f028a611fc082475",
+      "lines": 141,
+      "imports": [
+        "import matplotlib.pyplot as plt",
+        "import numpy as np",
+        "from numpy.typing import NDArray",
+        "from scipy.optimize import minimize",
+        "from sympy import diff, solve, symbols",
+        "from sympy.abc import a, b, p"
+      ],
+      "dependencies": [
+        "matplotlib",
+        "numpy",
+        "scipy",
+        "sympy"
+      ],
+      "capabilities": {
+        "constraintSolver": false,
+        "symbolicMath": true,
+        "numericalMath": true,
+        "plotting": true,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2025m10.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2025-11-shut-the-box",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2025/2025-11-shut-the-box.py",
+      "sha256": "29fa28d360ec34ea0a17242c131d791a9ab9b03d89e6b328d93df5f892b1655a",
+      "lines": 470,
+      "imports": [
+        "from collections import Counter",
+        "from itertools import product",
+        "from math import prod",
+        "import cpmpy as cp",
+        "import matplotlib.patches as mpatches",
+        "import matplotlib.pyplot as plt",
+        "import numpy as np",
+        "import seaborn as sns",
+        "from cpmpy.expressions.variables import NDVarArray",
+        "from matplotlib.colors import ListedColormap",
+        "from numpy.typing import NDArray",
+        "from tqdm import tqdm"
+      ],
+      "dependencies": [
+        "collections",
+        "cpmpy",
+        "itertools",
+        "math",
+        "matplotlib",
+        "numpy",
+        "seaborn",
+        "tqdm"
+      ],
+      "capabilities": {
+        "constraintSolver": true,
+        "symbolicMath": false,
+        "numericalMath": true,
+        "plotting": true,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2025m11.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "2025-12-robot-javelin",
+      "kind": "puzzle",
+      "source": "docs/reference/jane-street-puzzles/2025/2025-12-robot-javelin.py",
+      "sha256": "36d9d385577b78d601c41e46e1addc6b97b966d57657da78accc59a5bf923c45",
+      "lines": 135,
+      "imports": [
+        "import numpy as np",
+        "from sympy import Expr, Rational, diff, simplify, solve",
+        "from sympy.abc import d, x, y"
+      ],
+      "dependencies": [
+        "numpy",
+        "sympy"
+      ],
+      "capabilities": {
+        "constraintSolver": false,
+        "symbolicMath": true,
+        "numericalMath": true,
+        "plotting": false,
+        "externalFileIO": false
+      },
+      "module": "src/puzzles/y2025m12.cljs",
+      "coverage": "module-present"
+    },
+    {
+      "id": "update-readme",
+      "kind": "tool",
+      "source": "docs/reference/jane-street-puzzles/utils/update_readme.py",
+      "sha256": "22973e247288f13b469d5c638e3afb4924d55a4b484ed6deb12a41105b55e6d2",
+      "module": "src/puzzles/update_readme.cljs",
+      "coverage": "module-present"
+    }
+  ]
+}
