@@ -13,11 +13,16 @@
     "tutorial": "node scripts/tutorial.mjs",
     "figures": "node scripts/figures.mjs",
     "audit": "node scripts/audit.mjs",
-    "verify": "npm run inventory && npm run tutorial && npm test && npm run update-readme && npm run figures && npm run solve -- all --timeout-ms 600000 && npm run tutorial && npm run audit"
+    "deploy:build": "node deploy/scripts/build-component.mjs",
+    "deploy:test": "node --test deploy/test/*.test.mjs",
+    "verify": "npm run inventory && npm run tutorial && npm test && npm run deploy:test && npm run update-readme && npm run figures && npm run solve -- all --timeout-ms 600000 && npm run tutorial && npm run audit"
   },
   "dependencies": {
     "@clojurewasm/kiso": "file:../../packages/kiso",
+    "assemblyscript": "0.28.20",
     "cp-sat-wasm": "2.0.1",
+    "esbuild": "0.25.12",
+    "miniflare": "4.20260730.0",
     "z3-solver": "^4.15.4"
   }
 }

@@ -2,7 +2,7 @@ import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { build, root, implementationDigest } from './build.mjs';
 import { inventory } from './inventory.mjs';
-import { runModule } from './runner.mjs';
+import { runModule, runModuleWithRecovery } from './runner.mjs';
 
 const [command = 'help', selection, ...flags] = process.argv.slice(2);
 const entries = await inventory();
@@ -29,7 +29,8 @@ if (command === 'list') {
     const moduleName = entry.module.split('/').at(-1).replace(/\.cljs$/, '');
     const result = { id: entry.id, ...(entry.coverage === 'not-ported' ?
       { status: 'not-ported', error: `No ClojureScript implementation exists at ${entry.module}.` } :
-      await runModule(moduleName, timeout)) };
+      selection === 'all' ? await runModuleWithRecovery(moduleName, timeout, 3)
+        : await runModule(moduleName, timeout)) };
     results.push(result);
     console.log(JSON.stringify(result));
   }

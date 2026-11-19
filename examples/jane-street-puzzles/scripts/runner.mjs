@@ -34,3 +34,24 @@ export function runModule(moduleName, timeoutMs = 35000) {
     });
   });
 }
+
+export function isTransientSolverCrash(result) {
+  if (!['error', 'unknown'].includes(result?.status) || typeof result.diagnostics !== 'string') return false;
+  return /corrupted its heap memory|ASSERTION VIOLATION|UNEXPECTED CODE WAS REACHED/i
+    .test(result.diagnostics);
+}
+
+export async function runModuleWithRecovery(moduleName, timeoutMs = 35000, maxAttempts = 2) {
+  if (!Number.isSafeInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 3) {
+    throw new Error('Recovery attempts must be an integer between one and three.');
+  }
+  let totalElapsedMs = 0;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const result = await runModule(moduleName, timeoutMs);
+    totalElapsedMs += result.elapsedMs ?? 0;
+    if (!isTransientSolverCrash(result) || attempt === maxAttempts) {
+      return attempt === 1 ? result : { ...result, attempts: attempt, elapsedMs: totalElapsedMs };
+    }
+  }
+  throw new Error('unreachable');
+}

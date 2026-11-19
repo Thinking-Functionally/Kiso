@@ -28,6 +28,18 @@ npm run audit
 npm run verify
 ```
 
+Miniflare／Wasm Component deployment sample：
+
+```sh
+npm run deploy:build
+npm run deploy:test
+```
+
+完整 build、WIT component、Cloudflare workerd/Miniflare、input limit 及帳戶/IP
+安全邊界見 [deploy/README.md](deploy/README.md)。呢個部署目前只包含真正 AS
+Wasm 核心同 connectivity worker；Hooks 10 嘅 Z3 長任務仍需獨立 solver service，
+唔會用 fixture 冒充完成。
+
 完整教學：[TUTORIALS.md](TUTORIALS.md)。
 
 - Node 及本地 `../../packages/kiso` 已編譯版本係執行前提；呢個 example 唔會修改或編譯其他目錄。

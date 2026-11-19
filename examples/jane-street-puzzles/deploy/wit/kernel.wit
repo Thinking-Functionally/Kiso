@@ -1,0 +1,9 @@
+package kiso:jane-street-kernels@0.1.0;
+
+interface checksum {
+  calculate: func(x: f64, y: f64) -> f64;
+}
+
+world jane-street-kernel {
+  export checksum;
+}

@@ -22,6 +22,11 @@ export async function implementationDigest() {
   await includeDirectory('src/puzzles');
   await includeDirectory('data');
   await includeDirectory('scripts');
+  await includeDirectory('deploy/src');
+  await includeDirectory('deploy/wit');
+  await includeDirectory('deploy/adapter');
+  await includeDirectory('deploy/scripts');
+  await includeDirectory('deploy/test');
   hash.update('package-lock.json\0').update(await readFile(join(root, 'package-lock.json'))).update('\0');
   return hash.digest('hex');
 }

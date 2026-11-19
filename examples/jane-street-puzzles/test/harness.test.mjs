@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { compile } from '@clojurewasm/kiso/compiler';
 import { root, implementationDigest } from '../scripts/build.mjs';
 import { inventory, referenceSnapshot } from '../scripts/inventory.mjs';
-import { runModule } from '../scripts/runner.mjs';
+import { isTransientSolverCrash, runModule } from '../scripts/runner.mjs';
 
 test('inventory distinguishes 78 puzzles, two empty placeholders and one tool', async () => {
   const entries = await inventory();
@@ -63,4 +63,22 @@ test('worker reports module errors, invalid result shapes and hard timeouts expl
   } finally {
     await unlink(path);
   }
+});
+
+test('only known native solver crashes are recoverable', () => {
+  assert.equal(isTransientSolverCrash({
+    status: 'error',
+    diagnostics: 'Aborted(Runtime error: The application has corrupted its heap memory area)',
+  }), true);
+  assert.equal(isTransientSolverCrash({
+    status: 'unknown',
+    diagnostics: 'ASSERTION VIOLATION\nUNEXPECTED CODE WAS REACHED',
+  }), true);
+  assert.equal(isTransientSolverCrash({
+    status: 'error',
+    diagnostics: 'ASSERTION VIOLATION\nUNEXPECTED CODE WAS REACHED',
+  }), true);
+  assert.equal(isTransientSolverCrash({ status: 'error', diagnostics: 'TypeError: x is undefined' }), false);
+  assert.equal(isTransientSolverCrash({ status: 'timeout', diagnostics: 'corrupted its heap memory' }), false);
+  assert.equal(isTransientSolverCrash({ status: 'unknown', diagnostics: 'no reason given' }), false);
 });

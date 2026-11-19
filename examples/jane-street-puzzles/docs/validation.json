@@ -1,6 +1,6 @@
 {
   "note": "Execution evidence, not an optimality certificate. Timeouts and errors are not successful ports.",
-  "implementationSha256": "f5bcb523f33e256d8cf3a74e5405d7fac756e10e595b320adabb3c377e700dfc",
+  "implementationSha256": "84e59d40e908fa4fdd01b0c6661ebee8c90e299410baea337e346edfc8650dab",
   "timeoutMs": 600000,
   "results": [
     {
@@ -56,7 +56,7 @@
         "category": "optimization",
         "description": "Maximize the digit sum of a 5 by 5 grid with divisible rows and columns."
       },
-      "elapsedMs": 14726
+      "elapsedMs": 14708
     },
     {
       "id": "2014-02-hooks",
@@ -169,7 +169,7 @@
         "category": "constraint",
         "description": "Solve the fixed nine hooks with row sums, column sums and exact hook multiplicities."
       },
-      "elapsedMs": 501
+      "elapsedMs": 500
     },
     {
       "id": "2015-08-number-cross-2",
@@ -281,7 +281,7 @@
         "category": "constraint-satisfaction",
         "description": "Crossnumber runs whose digit sum or product matches each clue."
       },
-      "elapsedMs": 752
+      "elapsedMs": 753
     },
     {
       "id": "2016-03-knight-moves",
@@ -374,7 +374,7 @@
         "category": "constraint-satisfaction",
         "description": "Rotationally symmetric occupied squares and a 28-step knight path."
       },
-      "elapsedMs": 4266
+      "elapsedMs": 4207
     },
     {
       "id": "2016-05-hooks-2",
@@ -498,7 +498,7 @@
         "category": "constraint-satisfaction",
         "description": "Nested hooks with line sums and a maximum transversal product."
       },
-      "elapsedMs": 129
+      "elapsedMs": 126
     },
     {
       "id": "2017-04-knight-moves-2",
@@ -631,7 +631,7 @@
         "category": "constraint-satisfaction",
         "description": "Region-crossing knight tour with uniform row, column and region occupancy."
       },
-      "elapsedMs": 697
+      "elapsedMs": 706
     },
     {
       "id": "2017-11-block-party",
@@ -743,7 +743,7 @@
         "category": "constraint-satisfaction",
         "description": "Region permutations with nearest equal digits."
       },
-      "elapsedMs": 507
+      "elapsedMs": 511
     },
     {
       "id": "2018-02-hooks-3",
@@ -866,7 +866,7 @@
         "category": "constraint-satisfaction",
         "description": "Connected nested hooks with first-two-visible products."
       },
-      "elapsedMs": 8964
+      "elapsedMs": 8146
     },
     {
       "id": "2018-06-twenty-four-seven",
@@ -942,7 +942,7 @@
         "category": "constraint-satisfaction",
         "description": "Connected 7 by 7 number placement with row and column totals."
       },
-      "elapsedMs": 1555
+      "elapsedMs": 1564
     },
     {
       "id": "2018-08-hooks-4",
@@ -1183,7 +1183,7 @@
         "category": "optimization",
         "description": "Minimize regional products using a counting lower bound and matching grid."
       },
-      "elapsedMs": 9178
+      "elapsedMs": 12073
     },
     {
       "id": "2019-03-twenty-four-seven-2-by-2",
@@ -1459,7 +1459,7 @@
         "category": "constraint",
         "description": "Four connected 24/7 boards with first-visible clues."
       },
-      "elapsedMs": 3293
+      "elapsedMs": 3314
     },
     {
       "id": "2019-04-remote-sudoku",
@@ -1571,7 +1571,7 @@
         "category": "constraint-satisfaction",
         "description": "Sudoku with remote, not fixed, clues."
       },
-      "elapsedMs": 1033
+      "elapsedMs": 1036
     },
     {
       "id": "2019-06-hooks-5",
@@ -1718,7 +1718,7 @@
         "category": "constraint",
         "description": "Descending digit hooks and sums of the first contiguous block seen."
       },
-      "elapsedMs": 17444
+      "elapsedMs": 6832
     },
     {
       "id": "2019-08-knight-moves-3",
@@ -1870,7 +1870,7 @@
         "category": "constraint",
         "description": "Enumerate all clue-compatible knight paths and minimize empty-region area product."
       },
-      "elapsedMs": 529
+      "elapsedMs": 532
     },
     {
       "id": "2019-09-block-party-3",
@@ -1982,7 +1982,7 @@
         "category": "constraint-satisfaction",
         "description": "Region permutations and axial nearest-equal distances."
       },
-      "elapsedMs": 369
+      "elapsedMs": 372
     },
     {
       "id": "2019-11-hooks-6",
@@ -2152,7 +2152,7 @@
         "category": "probability",
         "description": "Single Cross: optimize one lattice crossing"
       },
-      "elapsedMs": 98
+      "elapsedMs": 101
     },
     {
       "id": "2020-06-circle-time",
@@ -2178,7 +2178,7 @@
         "category": "geometry",
         "description": "Sum the self-similar ring areas using the positive geometric scale factor."
       },
-      "elapsedMs": 93
+      "elapsedMs": 92
     },
     {
       "id": "2020-08-study-and-ponder",
@@ -2274,7 +2274,7 @@
         "category": "wordplay",
         "description": "Study and Ponder: frozen ticker substring search"
       },
-      "elapsedMs": 95
+      "elapsedMs": 96
     },
     {
       "id": "2020-10-candy-collectors",
@@ -2293,7 +2293,7 @@
         "category": "probability",
         "description": "Extract the five-variable generating-function coefficient by exact bounded-count dynamic programming."
       },
-      "elapsedMs": 113
+      "elapsedMs": 114
     },
     {
       "id": "2020-12-twenty-four-seven-2-by-2-2",
@@ -2569,7 +2569,7 @@
         "category": "constraint",
         "description": "Four 24/7 grids, cardinalities, visibility, and global connectivity."
       },
-      "elapsedMs": 4834
+      "elapsedMs": 4916
     },
     {
       "id": "2021-01-figurine-figuring",
@@ -2586,7 +2586,7 @@
         "category": "probability",
         "description": "Compute the expected largest color count before the singleton via exact binomial generating functions."
       },
-      "elapsedMs": 106
+      "elapsedMs": 108
     },
     {
       "id": "2021-02-hooks-7",
@@ -2740,7 +2740,7 @@
         "category": "constraint",
         "description": "Descending hooks with nineteen equal-sum regions."
       },
-      "elapsedMs": 3101
+      "elapsedMs": 3089
     },
     {
       "id": "2021-04-bracketology-101",
@@ -3672,7 +3672,7 @@
         "category": "probability",
         "description": "Bracketology 101: complete fixed-bracket swap enumeration"
       },
-      "elapsedMs": 114
+      "elapsedMs": 115
     },
     {
       "id": "2021-05-past-tens",
@@ -3729,7 +3729,7 @@
         "category": "wordplay",
         "description": "Past Tens: album first-word extraction and manual music recognition"
       },
-      "elapsedMs": 94
+      "elapsedMs": 98
     },
     {
       "id": "2021-08-robot-tug-of-war",
@@ -3761,7 +3761,7 @@
         "category": "probability",
         "description": "Solve the reflected integral equation for the fair starting position."
       },
-      "elapsedMs": 93
+      "elapsedMs": 96
     },
     {
       "id": "2021-09-knight-moves-4",
@@ -3901,7 +3901,7 @@
         "category": "constraint",
         "description": "A fifty-step knight path with seventeen equal-sum regions."
       },
-      "elapsedMs": 527
+      "elapsedMs": 520
     },
     {
       "id": "2021-10-robot-swimming-trials",
@@ -3928,7 +3928,7 @@
         "category": "probability",
         "description": "Find the first number of races whose empty-race probability exceeds one third."
       },
-      "elapsedMs": 97
+      "elapsedMs": 94
     },
     {
       "id": "2021-12-robot-archery",
@@ -3957,7 +3957,7 @@
         "category": "probability",
         "description": "Robot Archery: six coupled probability ODEs"
       },
-      "elapsedMs": 112
+      "elapsedMs": 109
     },
     {
       "id": "2022-01-hooks-8",
@@ -4108,7 +4108,7 @@
         "category": "constraint",
         "description": "Permuted hook digits and nineteen regions of equal sum."
       },
-      "elapsedMs": 41559
+      "elapsedMs": 51717
     },
     {
       "id": "2022-02-eldrow",
@@ -4434,7 +4434,7 @@
         "upper-bound": 470,
         "optimal": true,
         "solver-status": "OPTIMAL",
-        "wall-seconds": 13.089999872000002,
+        "wall-seconds": 13.136000000000001,
         "executor": "direct"
       },
       "method": "Exact original integer model using local OR-Tools CP-SAT WASM; certified OPTIMAL",
@@ -4443,7 +4443,7 @@
         "category": "integer-optimization",
         "description": "Minimize four overlapping almost-magic squares with distinct positive entries."
       },
-      "elapsedMs": 13257
+      "elapsedMs": 13352
     },
     {
       "id": "2022-05-robot-updated-swimming-trials",
@@ -4593,7 +4593,7 @@
         "category": "constraint",
         "description": "Region permutations with exact nearest-equal taxicab distances."
       },
-      "elapsedMs": 601
+      "elapsedMs": 609
     },
     {
       "id": "2022-07-andys-morning-stroll",
@@ -5985,7 +5985,7 @@
         "category": "wordplay",
         "description": "A New York Minute: simultaneous substitution and eight-direction word search"
       },
-      "elapsedMs": 213
+      "elapsedMs": 211
     },
     {
       "id": "2022-09-pair-dance-2",
@@ -6279,7 +6279,7 @@
         "category": "wordplay",
         "description": "Pair Dance: dictionary pair-distance search and anagram extraction"
       },
-      "elapsedMs": 771
+      "elapsedMs": 765
     },
     {
       "id": "2022-10-the-marshy-mess",
@@ -7837,7 +7837,7 @@
         "category": "constraint-search",
         "description": "Four erroneous Hashi clues determine a bridge-hand shape and its no-ace probability."
       },
-      "elapsedMs": 346
+      "elapsedMs": 347
     },
     {
       "id": "2022-11-pent-up-frustration-2",
@@ -8240,7 +8240,7 @@
         ],
         "nodes": 2363120,
         "exhaustive": true,
-        "elapsed-ms": 7244,
+        "elapsed-ms": 7270,
         "maximum-pentagons": 17
       },
       "precision": {
@@ -8254,7 +8254,7 @@
         "category": "computational-geometry",
         "description": "Search nonintersecting regular-pentagon chains using convex SAT and segment distances."
       },
-      "elapsedMs": 7337
+      "elapsedMs": 7365
     },
     {
       "id": "2022-12-die-agony",
@@ -8473,7 +8473,7 @@
         "category": "search",
         "description": "Die Agony: breadth-first cube-face constraint search"
       },
-      "elapsedMs": 110
+      "elapsedMs": 108
     },
     {
       "id": "2023-01-lesses-more",
@@ -8495,7 +8495,7 @@
         "category": "number-theory",
         "description": "四元差分序列嘅長壽命候選"
       },
-      "elapsedMs": 93
+      "elapsedMs": 92
     },
     {
       "id": "2023-02-twenty-four-seven-four-in-one",
@@ -8698,7 +8698,7 @@
         "category": "constraint",
         "description": "Four overlapping 7-by-7 boards with visibility and line-sum clues."
       },
-      "elapsedMs": 2396
+      "elapsedMs": 2400
     },
     {
       "id": "2023-03-robot-long-jump",
@@ -8717,7 +8717,7 @@
         "category": "game-theory",
         "description": "隨機跳遠嘅對稱閾值均衡"
       },
-      "elapsedMs": 99
+      "elapsedMs": 100
     },
     {
       "id": "2023-04-arc-edge-acreage",
@@ -8738,7 +8738,7 @@
         "category": "combinatorics",
         "description": "四分一圓弧簡單閉曲線計數"
       },
-      "elapsedMs": 146
+      "elapsedMs": 148
     },
     {
       "id": "2023-05-game-night",
@@ -8755,7 +8755,7 @@
         "category": "word-extraction",
         "description": "Recompute the four Codenames board extractions."
       },
-      "elapsedMs": 95
+      "elapsedMs": 93
     },
     {
       "id": "2023-06-hooks-9",
@@ -8946,7 +8946,7 @@
         "category": "constraint-search",
         "description": "Search the source's manually supplied hook configuration using exact run GCD constraints."
       },
-      "elapsedMs": 346
+      "elapsedMs": 349
     },
     {
       "id": "2023-07-choco-banana",
@@ -9242,7 +9242,7 @@
         "category": "constraint-search",
         "description": "Full 12 by 20 Choco Banana via rectangle-domain propagation and component-aware DFS."
       },
-      "elapsedMs": 2162
+      "elapsedMs": 2177
     },
     {
       "id": "2023-08-single-cross-2",
@@ -10334,7 +10334,7 @@
         "category": "graph-simulation",
         "description": "Verify the supplied 3D knight route using exact rational platform heights."
       },
-      "elapsedMs": 110
+      "elapsedMs": 109
     },
     {
       "id": "2023-12-hall-of-mirrors-2",
@@ -10361,7 +10361,7 @@
         "category": "geometry",
         "description": "Hall of Mirrors 2: faithful informational manual solution"
       },
-      "elapsedMs": 92
+      "elapsedMs": 95
     },
     {
       "id": "2024-01-some-f-squares",
@@ -10789,7 +10789,7 @@
         "category": "constraint",
         "description": "Solve scaled F-pentomino coverage, equal regions and marginal sums."
       },
-      "elapsedMs": 1335
+      "elapsedMs": 1354
     },
     {
       "id": "2024-02-some-off-squares",
@@ -10805,7 +10805,7 @@
         "category": "probability",
         "description": "A circle determined by two uniform square points."
       },
-      "elapsedMs": 94
+      "elapsedMs": 93
     },
     {
       "id": "2024-03-hooks-10",
@@ -10958,7 +10958,7 @@
         "category": "constraint",
         "description": "Nested digit hooks with neighbor-sum clues and connected fill."
       },
-      "elapsedMs": 39553
+      "elapsedMs": 39851
     },
     {
       "id": "2024-04-robot-capture-the-flag",
@@ -11138,7 +11138,7 @@
         "category": "constraint",
         "description": "Search digit regions, isolated black cells and eleven exact arithmetic row clues."
       },
-      "elapsedMs": 2930
+      "elapsedMs": 2943
     },
     {
       "id": "2024-06-altered-state",
@@ -11690,7 +11690,7 @@
         "category": "wordplay",
         "description": "Reverse manually identified answers and extract indexed letters."
       },
-      "elapsedMs": 96
+      "elapsedMs": 95
     },
     {
       "id": "2024-08-tree-edge-triage",
@@ -11709,7 +11709,7 @@
         "category": "probability",
         "description": "Critical edge probability for a nonzero infinite-tree winning fixed point."
       },
-      "elapsedMs": 96
+      "elapsedMs": 94
     },
     {
       "id": "2024-09-fences-2",
@@ -11733,7 +11733,7 @@
         "category": "given-solution",
         "description": "Product of colored areas from the reference's hand-solved fence diagram."
       },
-      "elapsedMs": 92
+      "elapsedMs": 94
     },
     {
       "id": "2024-10-knight-moves-6",
@@ -11792,7 +11792,7 @@
         "category": "search",
         "description": "Search two simple knight paths scoring 2024 with minimum A+B+C."
       },
-      "elapsedMs": 3889
+      "elapsedMs": 3901
     },
     {
       "id": "2024-11-beside-the-point",
@@ -11826,7 +11826,7 @@
         "category": "wordplay",
         "description": "Extract initials of manually identified missing game pieces."
       },
-      "elapsedMs": 94
+      "elapsedMs": 92
     },
     {
       "id": "2025-01-somewhat-square-sudoku-ortools",
@@ -12213,7 +12213,7 @@
         "category": "constraint",
         "description": "Maximize the common divisor of nine Sudoku row numbers."
       },
-      "elapsedMs": 165
+      "elapsedMs": 168
     },
     {
       "id": "2025-02-top-score-give-or-take",
@@ -13698,7 +13698,7 @@
         "category": "constraint",
         "description": "Search regional digits, conservation-respecting tile displacement and eleven arithmetic word classes without duplicate entries."
       },
-      "elapsedMs": 4474
+      "elapsedMs": 4450
     },
     {
       "id": "2025-06-some-ones-somewhere",
@@ -15787,7 +15787,7 @@
         "category": "constraint",
         "description": "Exact-cover search for nine 45 by 45 square packings and extraction of their unit squares."
       },
-      "elapsedMs": 182
+      "elapsedMs": 180
     },
     {
       "id": "2025-07-robot-road-trip",
@@ -15805,7 +15805,7 @@
         "category": "optimization",
         "description": "Minimize encounter-weighted highway passing losses."
       },
-      "elapsedMs": 106
+      "elapsedMs": 107
     },
     {
       "id": "2025-08-dogs-playing-poker",
@@ -15821,7 +15821,7 @@
         "category": "wordplay",
         "description": "Index emoji names and apply modular Caesar shifts."
       },
-      "elapsedMs": 93
+      "elapsedMs": 92
     },
     {
       "id": "2025-09-hooks-11",
@@ -16075,7 +16075,7 @@
         "category": "constraint",
         "description": "Connected nested hooks with exact pentomino cover, visibility and multiples-of-five sums."
       },
-      "elapsedMs": 7273
+      "elapsedMs": 7321
     },
     {
       "id": "2025-10-robot-baseball",
@@ -19912,7 +19912,7 @@
         "category": "constraint",
         "description": "Search the arrow-constrained connected net and fold it injectively onto a cuboid, without fast-mode hints or supplied faces."
       },
-      "elapsedMs": 5343
+      "elapsedMs": 5373
     },
     {
       "id": "2025-12-robot-javelin",
@@ -19932,7 +19932,7 @@
         "category": "game-theory",
         "description": "Threshold strategy, information leak and counter-exploitation."
       },
-      "elapsedMs": 94
+      "elapsedMs": 95
     }
   ]
 }
