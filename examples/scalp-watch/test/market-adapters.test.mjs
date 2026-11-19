@@ -5,6 +5,7 @@ import {
   canonicalDataset,
   canonicalSnapshot,
   createAdapterRegistry,
+  hyperliquidAssetClass,
   normalizeProviderSymbol,
   providerCatalog,
   tradingContextWindow,
@@ -56,6 +57,10 @@ test('provider catalog keeps exchange-specific session metadata separate', () =>
   assert.equal(providerCatalog.futu.timezone, 'Asia/Taipei');
   const snapshot = canonicalSnapshot({ symbol: 'AAPL.US', source: 'hyperliquid', spread: 0.02 });
   assert.equal(snapshot.spread, 0.02);
+  assert.equal(hyperliquidAssetClass('xyz:AAPL'), 'equity-perp');
+  assert.equal(hyperliquidAssetClass('xyz:GOLD'), 'commodity-perp');
+  assert.equal(hyperliquidAssetClass('xyz:SP500'), 'index-perp');
+  assert.equal(hyperliquidAssetClass('xyz:EUR'), 'fx-perp');
   assert.deepEqual(normalizeProviderSymbol('AAPL.US', 'hyperliquid'), {
     symbol: 'AAPL.US',
     providerSymbol: 'xyz:AAPL',

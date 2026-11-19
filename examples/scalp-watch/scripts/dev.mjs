@@ -7,6 +7,7 @@ import {
   canonicalDataset,
   canonicalSnapshot,
   createAdapterRegistry,
+  hyperliquidAssetClass,
   marketParts,
   normalizeProviderSymbol,
   requestedWindow,
@@ -232,6 +233,7 @@ async function fetchHyperliquidUniverse() {
       symbol,
       providerSymbol: asset.name,
       name: asset.name,
+      assetClass: hyperliquidAssetClass(asset),
       latest: mid,
       changePct: Number(context.prevDayPx) > 0
         ? ((mid - Number(context.prevDayPx)) / Number(context.prevDayPx)) * 100

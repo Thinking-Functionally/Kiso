@@ -64,6 +64,7 @@ export class ScalpWatchCache {
         snapshot_day TEXT NOT NULL,
         provider_symbol TEXT NOT NULL,
         name TEXT,
+        asset_class TEXT NOT NULL DEFAULT 'unknown',
         latest REAL,
         change_pct REAL,
         day_notional_volume REAL,
@@ -93,6 +94,12 @@ export class ScalpWatchCache {
       ['minute_role', 'TEXT NOT NULL DEFAULT regular'],
     ]) {
       if (!columns.has(name)) this.db.exec(`ALTER TABLE market_bars ADD COLUMN ${name} ${type}`);
+    }
+    const universeColumns = new Set(
+      this.db.prepare('PRAGMA table_info(market_universe)').all().map((row) => row.name),
+    );
+    if (!universeColumns.has('asset_class')) {
+      this.db.exec("ALTER TABLE market_universe ADD COLUMN asset_class TEXT NOT NULL DEFAULT 'unknown'");
     }
     this.upsert = this.db.prepare(`
       INSERT INTO market_bars
@@ -236,11 +243,11 @@ export class ScalpWatchCache {
   storeUniverse(snapshotDay, rows, source = 'hyperliquid') {
     const insert = this.db.prepare(`
       INSERT OR REPLACE INTO market_universe
-        (symbol, source, snapshot_day, provider_symbol, name, latest, change_pct,
+        (symbol, source, snapshot_day, provider_symbol, name, asset_class, latest, change_pct,
          day_notional_volume, day_base_volume, open_interest, funding, mark_px,
          oracle_px, mid_px, spread, spread_bps, depth_qty, depth_notional,
          max_leverage, eligible, rank)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     this.db.exec('BEGIN');
     try {
@@ -251,6 +258,7 @@ export class ScalpWatchCache {
           snapshotDay,
           row.providerSymbol,
           row.name ?? null,
+          row.assetClass ?? 'unknown',
           row.latest ?? null,
           row.changePct ?? null,
           row.dayNotionalVolume ?? null,
@@ -278,7 +286,7 @@ export class ScalpWatchCache {
 
   universe(day, limit = 20) {
     return this.db.prepare(`
-      SELECT symbol, provider_symbol, name, latest, change_pct,
+      SELECT symbol, provider_symbol, name, asset_class, latest, change_pct,
              day_notional_volume, day_base_volume, open_interest, funding,
              mark_px, oracle_px, mid_px, spread, spread_bps, depth_qty,
              depth_notional, max_leverage, eligible, rank

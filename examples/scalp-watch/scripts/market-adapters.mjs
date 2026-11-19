@@ -46,6 +46,23 @@ export const providerCatalog = Object.freeze({
   },
 });
 
+/**
+ * Classify HIP-3 products before ranking liquidity.
+ *
+ * Raw notional and ORB behavior are not comparable across equity perps,
+ * indices, commodities, FX, leveraged ETFs and synthetic/pre-IPO products.
+ * Unknown products remain research-only until explicitly classified.
+ */
+export function hyperliquidAssetClass(asset) {
+  const symbol = String(asset.name ?? asset).replace(/^xyz:/, '').toUpperCase();
+  if (['EUR', 'GBP', 'JPY', 'KRW'].includes(symbol)) return 'fx-perp';
+  if (['DXY', 'SP500', 'JP225', 'NIFTY', 'XYZ100', 'IBOV', 'KR200', 'H100', 'USA100', 'USA500'].includes(symbol)) return 'index-perp';
+  if (['GOLD', 'SILVER', 'COPPER', 'PALLADIUM', 'PLATINUM', 'ALUMINIUM', 'BRENTOIL', 'OIL', 'NATGAS', 'TTF', 'WHEAT', 'CORN', 'URANIUM'].includes(symbol)) return 'commodity-perp';
+  if (['SPCX', 'SPACE', 'OPENAI', 'ANTHROPIC', 'UNITREE', 'ZHIPU', 'GIGADEV', 'MINIMAX', 'OURA', 'SHEIN', 'KIOXIA'].includes(symbol)) return 'synthetic-private';
+  if (['MAGS', 'SMH', 'SOXL', 'SKHX', 'SKHY', 'TLT', 'EWJ', 'EWY', 'EWT', 'EWZ', 'XBI', 'XLE', 'URNM', 'MAG7', 'SEMIS'].includes(symbol)) return 'fund-etf-perp';
+  return 'equity-perp';
+}
+
 /** Convert one provider row into the canonical OHLCV/liquidity bar shape. */
 export function canonicalBar(input) {
   return {
