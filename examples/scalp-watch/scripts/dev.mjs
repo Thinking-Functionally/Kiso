@@ -1,36 +1,30 @@
 import { createServer as createHttpServer } from 'node:http';
-import { get as httpsGet } from 'node:https';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { buildWorker, loadDevBindings, startMiniflare } from './miniflare.mjs';
 import { ScalpWatchCache } from './sqlite-cache.mjs';
+import {
+  canonicalDataset,
+  canonicalSnapshot,
+  createAdapterRegistry,
+  marketParts,
+  normalizeProviderSymbol,
+  requestedWindow,
+} from './market-adapters.mjs';
 import { createServer as createViteServer } from 'vite';
 import { resolve } from 'node:path';
 
 await buildWorker();
 const bindings = await loadDevBindings();
+const execFileAsync = promisify(execFile);
 const { dispatch, close } = await startMiniflare({ bindings });
 const cache = new ScalpWatchCache(resolve('.data/scalp-watch.sqlite'));
 
-function marketParts(timestamp, timeZone) {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(new Date(timestamp));
-  const value = (type) => parts.find((part) => part.type === type)?.value;
-  return {
-    day: `${value('year')}-${value('month')}-${value('day')}`,
-    minute: Number(value('hour')) * 60 + Number(value('minute')),
-  };
-}
-
 async function downloadYahooHistory(symbol, days) {
   const yahooSymbol = symbol.endsWith('.US') ? symbol.slice(0, -3) : symbol;
-  const end = Math.floor(Date.now() / 1000);
-  const start = end - Math.min(days, 29) * 86400;
+  const window = requestedWindow(days);
+  const end = Math.floor(window.end / 1000);
+  const start = Math.floor(window.start / 1000);
   const rows = [];
   let unavailableChunks = 0;
   for (let period = start; period < end; period += 7 * 86400) {
@@ -41,26 +35,21 @@ async function downloadYahooHistory(symbol, days) {
     for (let attempt = 0; attempt < 5; attempt += 1) {
       const host = 'query1.finance.yahoo.com';
       const url = `https://${host}/v8/finance/chart/${encodeURIComponent(yahooSymbol)}?${query}`;
-      response = await new Promise((resolve, reject) => {
-        const request = httpsGet(url, {
-          headers: {
-            accept: 'application/json',
-            'user-agent': 'Mozilla/5.0 scalp-watch/1.0',
-          },
-        }, (incoming) => {
-          const chunks = [];
-          incoming.on('data', (chunk) => chunks.push(chunk));
-          incoming.on('end', () => resolve({
-            status: incoming.statusCode,
-            body: Buffer.concat(chunks).toString('utf8'),
-          }));
-        });
-        request.setTimeout(15_000, () => request.destroy(new Error('yahoo-timeout')));
-        request.on('error', reject);
-      });
-      if (response.status === 200) {
-        payload = JSON.parse(response.body);
+      try {
+        const result = await execFileAsync('curl', [
+          '--silent',
+          '--show-error',
+          '--fail',
+          '--max-time', '20',
+          '--user-agent', 'Mozilla/5.0 scalp-watch/1.0',
+          '--header', 'accept: application/json',
+          url,
+        ], { maxBuffer: 24 * 1024 * 1024 });
+        response = { status: 200 };
+        payload = JSON.parse(result.stdout);
         break;
+      } catch {
+        response = { status: 404 };
       }
       if (attempt < 4) await new Promise((resolve) => setTimeout(resolve, 1000 * (2 ** attempt)));
     }
@@ -101,12 +90,143 @@ async function downloadYahooHistory(symbol, days) {
   if (!unique.length) {
     throw new Error(`yahoo-history-unavailable:${unavailableChunks}`);
   }
-  return [...grouped].map(([day, bars]) => ({
+  return [...grouped].map(([day, bars]) => canonicalDataset({
+    provider: 'yahoo',
     symbol,
     day,
     bars: bars.map(({ symbol: ignored, day: ignoredDay, ...bar }) => bar),
   }));
 }
+
+function hyperliquidCoin(symbol) {
+  return normalizeProviderSymbol(symbol, 'hyperliquid').providerSymbol;
+}
+
+async function hyperliquidInfo(body) {
+  const result = await execFileAsync('curl', [
+    '--silent',
+    '--show-error',
+    '--fail',
+    '--max-time', '20',
+    '--header', 'content-type: application/json',
+    '--data', JSON.stringify(body),
+    'https://api.hyperliquid.xyz/info',
+  ], { maxBuffer: 24 * 1024 * 1024 });
+  return JSON.parse(result.stdout);
+}
+
+async function downloadHyperliquidHistory(symbol, days) {
+  // Hyperliquid's equity-like markets are HIP-3 perpetuals. `xyz:AAPL` is not
+  // Apple common stock and its bars represent the perp market, not NASDAQ trades.
+  // Six-hour chunks avoid oversized candleSnapshot responses and are deduplicated
+  // by candle open time before storage.
+  const coin = hyperliquidCoin(symbol);
+  if (!coin) throw new Error('invalid-symbols');
+  const { start, end } = requestedWindow(days);
+  const chunk = 6 * 3600_000;
+  const rows = [];
+  for (let cursor = start; cursor < end; cursor += chunk) {
+    const next = Math.min(cursor + chunk, end);
+    const candles = await hyperliquidInfo({
+      type: 'candleSnapshot',
+      req: { coin, interval: '1m', startTime: cursor, endTime: next },
+    });
+    if (!Array.isArray(candles)) throw new Error('hyperliquid-invalid-history');
+    for (const candle of candles) {
+      rows.push({
+        time: new Date(candle.t).toISOString(),
+        timestamp: candle.t,
+        open: Number(candle.o),
+        high: Number(candle.h),
+        low: Number(candle.l),
+        close: Number(candle.c),
+        volume: Number(candle.v),
+        tradeCount: Number(candle.n),
+        notional: Number(candle.v) * Number(candle.c),
+      });
+    }
+  }
+  const unique = [...new Map(rows.map((row) => [row.timestamp, row])).values()]
+    .sort((a, b) => a.timestamp - b.timestamp);
+  const grouped = new Map();
+  for (const row of unique) {
+    const local = marketParts(row.timestamp, 'America/New_York');
+    const day = local.day;
+    if (!grouped.has(day)) grouped.set(day, []);
+    grouped.get(day).push({
+      time: row.time,
+      minute: local.minute,
+      open: row.open,
+      high: row.high,
+      low: row.low,
+      close: row.close,
+      volume: row.volume,
+      tradeCount: row.tradeCount,
+      notional: row.notional,
+    });
+  }
+  return [...grouped].map(([day, bars]) => canonicalDataset({
+    provider: 'hyperliquid',
+    symbol,
+    providerSymbol: coin,
+    day,
+    bars,
+  }));
+}
+
+async function fetchHyperliquidSnapshot(symbol) {
+  const coin = hyperliquidCoin(symbol);
+  const [[meta, contexts], levels] = await Promise.all([
+    hyperliquidInfo({ type: 'metaAndAssetCtxs', dex: 'xyz' }),
+    hyperliquidInfo({ type: 'l2Book', coin }),
+  ]);
+  const index = meta.universe.findIndex((asset) => asset.name === coin);
+  if (index < 0 || !contexts[index]) throw new Error('hyperliquid-market-not-found');
+  const context = contexts[index];
+  const bids = levels?.levels?.[0] ?? [];
+  const asks = levels?.levels?.[1] ?? [];
+  const bestBid = Number(bids[0]?.px);
+  const bestAsk = Number(asks[0]?.px);
+  const spread = Number.isFinite(bestBid) && Number.isFinite(bestAsk) ? bestAsk - bestBid : null;
+  const mid = Number(context.midPx) || ((bestBid + bestAsk) / 2);
+  // This is point-in-time depth for the first ten displayed levels, not historical
+  // depth. quantity and notional are intentionally separate because contract size
+  // and price differ across venues/assets.
+  const depthQty = [...bids.slice(0, 10), ...asks.slice(0, 10)]
+    .reduce((sum, level) => sum + Number(level.sz || 0), 0);
+  const depthNotional = [...bids.slice(0, 10), ...asks.slice(0, 10)]
+    .reduce((sum, level) => sum + Number(level.sz || 0) * Number(level.px || 0), 0);
+  return canonicalSnapshot({
+    symbol,
+    source: 'hyperliquid',
+    capturedAt: new Date().toISOString(),
+    markPx: Number(context.markPx),
+    oraclePx: Number(context.oraclePx),
+    midPx: mid,
+    funding: Number(context.funding),
+    openInterest: Number(context.openInterest),
+    dayNotionalVolume: Number(context.dayNtlVlm),
+    spread,
+    spreadBps: spread !== null && mid > 0 ? (spread / mid) * 10_000 : null,
+    depthQty,
+    depthNotional,
+    book: { bids: bids.slice(0, 10), asks: asks.slice(0, 10) },
+  });
+}
+
+const adapters = createAdapterRegistry([
+  {
+    name: 'yahoo',
+    capabilities: ['history'],
+    history: downloadYahooHistory,
+  },
+  {
+    name: 'hyperliquid',
+    capabilities: ['history', 'snapshot'],
+    history: downloadHyperliquidHistory,
+    snapshot: fetchHyperliquidSnapshot,
+  },
+]);
 
 function responseJson(value, response) {
   response.statusCode = 200;
@@ -114,23 +234,28 @@ function responseJson(value, response) {
   response.end(JSON.stringify(value));
 }
 
-async function cachedYahooBacktest(input) {
-  const symbols = (input.symbols ?? ['2330.TW', '2317.TW']).map((symbol) => {
-    const raw = String(symbol).trim().toUpperCase();
-    if (/^\d{4,6}$/.test(raw)) return `${raw}.TW`;
-    if (/^[A-Z][A-Z0-9.-]{0,11}$/.test(raw)) return `${raw}.US`;
-    return raw;
-  });
-  const stale = symbols.filter((symbol) => !cache.isFresh(symbol, 'yahoo'));
+async function cachedBacktest(input) {
+  // One cache adapter serves all historical providers. Venue-specific download
+  // functions are selected through capabilities; the strategy always receives the
+  // same canonical CSV-like dataset contract.
+  const adapter = adapters.get(input.source);
+  const fallbackSymbols = input.source === 'hyperliquid' ? ['AAPL.US'] : ['2330.TW', '2317.TW'];
+  const symbols = (input.symbols ?? fallbackSymbols)
+    .map((symbol) => normalizeProviderSymbol(symbol, input.source).symbol)
+    .filter(Boolean);
+  const stale = symbols.filter((symbol) => !cache.isFresh(symbol, input.source));
   if (stale.length) {
     const datasets = (await Promise.all(
-      stale.map((symbol) => downloadYahooHistory(symbol, Math.min(input.days ?? 29, 29))),
+      stale.map((symbol) => adapter.history(symbol, Math.min(input.days ?? 29, 29))),
     )).flat();
-    cache.upsertDatasets(datasets, 'yahoo');
+    cache.upsertDatasets(datasets, input.source);
+  }
+  if (adapter.snapshot) {
+    for (const symbol of symbols) cache.storeSnapshot(await adapter.snapshot(symbol));
   }
   const cutoff = new Date(Date.now() - Math.min(input.days ?? 29, 29) * 86400_000).toISOString().slice(0, 10);
-  const datasets = cache.datasets(symbols, 'yahoo', cutoff);
-  if (!datasets.length) throw new Error('history-empty');
+  const datasets = cache.datasets(symbols, input.source, cutoff);
+  if (!datasets.length) throw new Error(`${input.source}-history-empty`);
   const result = await dispatch('http://127.0.0.1:8787/api/backtest', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -139,7 +264,11 @@ async function cachedYahooBacktest(input) {
   const payload = await result.json();
   if (!result.ok || !payload.ok) throw new Error(payload.error || 'backtest-failed');
   cache.recordRun(input, payload);
-  return { ...payload, source: 'yahoo', cache: { database: '.data/scalp-watch.sqlite', refreshed: stale.length > 0 } };
+  return {
+    ...payload,
+    source: input.source,
+    cache: { database: '.data/scalp-watch.sqlite', refreshed: stale.length > 0 },
+  };
 }
 
 const api = createHttpServer(async (request, response) => {
@@ -153,8 +282,8 @@ const api = createHttpServer(async (request, response) => {
     };
     if (request.url === '/api/backtest' && request.method === 'POST') {
       const input = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-      if (input.source === 'yahoo') {
-        return responseJson(await cachedYahooBacktest(input), response);
+      if (adapters.list().includes(input.source)) {
+        return responseJson(await cachedBacktest(input), response);
       }
     }
     const result = await dispatch(`http://127.0.0.1:8787${request.url}`, init);

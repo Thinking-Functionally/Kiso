@@ -1,0 +1,186 @@
+/**
+ * Exchange-neutral market-data domain contract.
+ *
+ * Adapters are I/O boundaries only. They normalize every venue into these shapes:
+ *
+ * - Dataset: { provider, symbol, providerSymbol, day, bars, metadata }
+ * - Bar: OHLCV plus optional trade count, notional, spread and depth
+ * - Snapshot: mark/oracle/mid/funding/open-interest plus point-in-time book metrics
+ *
+ * Strategy, UI and SQLite must depend on this contract rather than Yahoo/Futu/
+ * Hyperliquid field names. A provider may omit optional liquidity fields; consumers
+ * must not manufacture historical spread/depth from candles.
+ */
+const DAY_MS = 86400_000;
+
+export const providerCatalog = Object.freeze({
+  yahoo: {
+    name: 'yahoo',
+    kind: 'history',
+    timezone: 'America/New_York',
+    marketOpen: 570,
+    marketClose: 960,
+    auth: false,
+  },
+  hyperliquid: {
+    name: 'hyperliquid',
+    kind: 'perpetual',
+    timezone: 'America/New_York',
+    marketOpen: 570,
+    marketClose: 960,
+    auth: false,
+  },
+  futu: {
+    name: 'futu',
+    kind: 'broker',
+    timezone: 'Asia/Taipei',
+    marketOpen: 540,
+    marketClose: 810,
+    auth: true,
+  },
+});
+
+/** Convert one provider row into the canonical OHLCV/liquidity bar shape. */
+export function canonicalBar(input) {
+  return {
+    time: String(input.time),
+    minute: Number(input.minute),
+    open: Number(input.open),
+    high: Number(input.high),
+    low: Number(input.low),
+    close: Number(input.close),
+    volume: Number(input.volume),
+    tradeCount: input.tradeCount == null ? null : Number(input.tradeCount),
+    notional: input.notional == null ? null : Number(input.notional),
+    spread: input.spread == null ? null : Number(input.spread),
+    depthQty: input.depthQty == null ? null : Number(input.depthQty),
+  };
+}
+
+/** Group bars into a strategy-ready trading session and retain venue provenance. */
+export function canonicalDataset({ provider, symbol, providerSymbol, day, bars, metadata = {} }) {
+  return {
+    provider,
+    symbol,
+    providerSymbol: providerSymbol ?? symbol,
+    day,
+    bars: bars.map(canonicalBar),
+    metadata,
+  };
+}
+
+/** Normalize point-in-time market/book data separately from historical candles. */
+export function canonicalSnapshot(input) {
+  return {
+    symbol: input.symbol,
+    source: input.source,
+    capturedAt: input.capturedAt ?? new Date().toISOString(),
+    markPx: input.markPx ?? null,
+    oraclePx: input.oraclePx ?? null,
+    midPx: input.midPx ?? null,
+    funding: input.funding ?? null,
+    openInterest: input.openInterest ?? null,
+    dayNotionalVolume: input.dayNotionalVolume ?? null,
+    spread: input.spread ?? null,
+    spreadBps: input.spreadBps ?? null,
+    depthQty: input.depthQty ?? null,
+    depthNotional: input.depthNotional ?? null,
+    book: input.book ?? null,
+  };
+}
+
+/** Bound history retrieval to the supported 1–29 day local backtest window. */
+export function requestedWindow(days) {
+  const end = Date.now();
+  return { start: end - Math.min(Math.max(Number(days) || 1, 1), 29) * DAY_MS, end };
+}
+
+/**
+ * Normalize user-facing Taiwan/US symbols and map them only to known venues.
+ *
+ * Examples:
+ * - Yahoo: AAPL.US -> AAPL
+ * - Hyperliquid: AAPL.US -> xyz:AAPL (HIP-3 perpetual, not Apple equity)
+ * - Futu: AAPL.US -> US.AAPL, 2330.TW -> TW.2330
+ *
+ * Arbitrary provider strings/URLs are deliberately rejected.
+ */
+export function normalizeProviderSymbol(symbol, source) {
+  const raw = String(symbol ?? '').trim().toUpperCase();
+  const normalized = /^\d{4,6}$/.test(raw)
+    ? `${raw}.TW`
+    : /^\d{4,6}\.(TW|TWO)$/.test(raw)
+      ? raw
+      : /^[A-Z][A-Z0-9.-]{0,11}\.US$/.test(raw)
+        ? raw
+        : /^[A-Z][A-Z0-9.-]{0,11}$/.test(raw)
+          ? `${raw}.US`
+          : '';
+  if (!normalized) return { symbol: '', providerSymbol: '' };
+  if (source === 'hyperliquid') {
+    return {
+      symbol: normalized,
+      providerSymbol: normalized.endsWith('.US') ? `xyz:${normalized.slice(0, -3)}` : '',
+    };
+  }
+  if (source === 'yahoo') {
+    return {
+      symbol: normalized,
+      providerSymbol: normalized.endsWith('.US') ? normalized.slice(0, -3) : normalized,
+    };
+  }
+  if (source === 'futu') {
+    return {
+      symbol: normalized,
+      providerSymbol: normalized.endsWith('.US')
+        ? `US.${normalized.slice(0, -3)}`
+        : `TW.${normalized.split('.')[0]}`,
+    };
+  }
+  return { symbol: normalized, providerSymbol: normalized };
+}
+
+/** Convert a UTC timestamp to exchange-local day and minute-of-day. */
+export function marketParts(timestamp, timeZone) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date(timestamp));
+  const value = (type) => parts.find((part) => part.type === type)?.value;
+  return {
+    day: `${value('year')}-${value('month')}-${value('day')}`,
+    minute: Number(value('hour')) * 60 + Number(value('minute')),
+  };
+}
+
+/**
+ * Registry for provider I/O capabilities.
+ *
+ * A future IB adapter can implement the same optional capabilities (`history`,
+ * `live`, `snapshot`, `orders`) without changing strategy/UI/cache code. Missing
+ * required methods fail at startup rather than producing silent fallbacks.
+ */
+export function createAdapterRegistry(entries) {
+  const adapters = new Map();
+  for (const adapter of entries) {
+    for (const capability of adapter.capabilities ?? []) {
+      if (typeof adapter[capability] !== 'function') {
+        throw new Error(`${adapter.name} missing ${capability}`);
+      }
+    }
+    adapters.set(adapter.name, adapter);
+  }
+  return {
+    get(name) {
+      const adapter = adapters.get(name);
+      if (!adapter) throw new Error(`provider-not-supported:${name}`);
+      return adapter;
+    },
+    list: () => [...adapters.keys()],
+  };
+}

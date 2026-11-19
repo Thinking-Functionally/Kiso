@@ -20,6 +20,10 @@ test('SQLite cache upserts bars, groups sessions, and records backtest runs', as
         low: 269,
         close: 270.5,
         volume: 1000,
+        tradeCount: 24,
+        notional: 270_500,
+        spread: 0.01,
+        depthQty: 400,
       }],
     };
     cache.upsertDatasets([dataset], 'yahoo');
@@ -29,11 +33,22 @@ test('SQLite cache upserts bars, groups sessions, and records backtest runs', as
     assert.equal(stored.length, 1);
     assert.equal(stored[0].bars.length, 1);
     assert.equal(stored[0].bars[0].close, 270.75);
+    assert.equal(stored[0].bars[0].tradeCount, 24);
     cache.recordRun(
       { source: 'yahoo', symbols: ['AAPL.US'], options: { volFactor: 1.5 } },
       { days: 1, signals: 1, winRate: 100, totalR: 2, averageR: 2 },
     );
     assert.equal(cache.db.prepare('SELECT COUNT(*) AS n FROM backtest_runs').get().n, 1);
+    cache.storeSnapshot({
+      symbol: 'AAPL.US',
+      source: 'hyperliquid',
+      capturedAt: new Date().toISOString(),
+      midPx: 270.5,
+      spread: 0.02,
+      depthQty: 400,
+      book: { bids: [], asks: [] },
+    });
+    assert.equal(cache.db.prepare('SELECT COUNT(*) AS n FROM market_snapshots').get().n, 1);
   } finally {
     cache.close();
     await rm(directory, { recursive: true, force: true });

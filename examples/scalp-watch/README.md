@@ -73,6 +73,8 @@ opening range and sends plain `AAPL` to Yahoo. Futu receives `US.AAPL`.
 - per-symbol/per-side notification deduplication and closing summary;
 - synthetic replay, 20-session-per-symbol synthetic backtest, and delayed Yahoo polling;
 - fake replay, Yahoo/fake/CSV-dataset backtesting, and delayed Yahoo polling;
+- Hyperliquid `xyz:AAPL` 1-minute candle backtesting with trade count, notional
+  volume, current spread/depth, funding and open-interest snapshots;
 - xterm settings wizard with non-secret preferences in browser `localStorage`;
 - Kiso monitor state for completed bars, maximum signal age, per-day deduplication,
   failed-channel-only retry, and three-attempt abandonment;
@@ -144,6 +146,18 @@ For local development set the same bearer token as `FUTU_UPSTREAM_TOKEN`,
 flag. Production must use HTTPS through a properly secured reverse proxy or private
 service. Futu/OpenD login credentials remain in the bridge machine and never enter
 the browser or Worker.
+
+### Hyperliquid (`hyperliquid`)
+
+Select `AAPL.US` with provider `hyperliquid`. The local adapter maps it to
+`xyz:AAPL`, requests public `candleSnapshot` windows at 1-minute resolution, and
+caches them in SQLite. The current `metaAndAssetCtxs` and `l2Book` are stored in
+`market_snapshots` with spread, spread in bps, and first-10-level depth.
+
+This product is an HIP-3 perpetual, not Apple common stock. ORB strategy results
+must be interpreted with funding, oracle/deployer risk, USDC margin, leverage,
+liquidation and 24/7 trading in mind. Historical bid/ask spread cannot be
+reconstructed from candles; the snapshot is point-in-time only.
 
 ### CSV backtest
 

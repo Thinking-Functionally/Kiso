@@ -562,12 +562,16 @@ import './style.css';")
 
 (defn backtest! []
   (let [config (:config @state)
-        source (if (= (:provider config) "yahoo") "yahoo" "fake")
-        days (if (= source "yahoo") 29 20)]
+        source (case (:provider config)
+                 "yahoo" "yahoo"
+                 "hyperliquid" "hyperliquid"
+                 "fake")
+        days (if (= source "fake") 20 29)]
     (line!)
     (line! ansi-dim
-           (if (= source "yahoo")
-             "Downloading recent Yahoo 1-minute history (Yahoo may cap this to about 30 days)..."
+           (case source
+             "yahoo" "Downloading recent Yahoo 1-minute history..."
+             "hyperliquid" "Downloading xyz market 1-minute candles and liquidity snapshot..."
              "Running 20 independent fake sessions per symbol...")
            ansi-reset)
     (-> (post-json "/api/backtest" {:days days
@@ -576,23 +580,20 @@ import './style.css';")
                                     :options (strategy-options config)})
         (.then (fn [result]
                  (line!)
-                 (line! ansi-bold
-                        (if (= source "yahoo") "BACKTEST / YAHOO HISTORY" "BACKTEST / FAKE DATA")
-                        ansi-reset)
+                 (line! ansi-bold (str "BACKTEST / " (.toUpperCase source)) ansi-reset)
                  (line! "Source     " (:source result))
-                 (line! "Cache      " (if (get-in result [:cache :database])
-                                      (str (get-in result [:cache :database])
-                                           (if (get-in result [:cache :refreshed]) " / refreshed" " / reused"))
-                                      "none"))
+                 (line! "Cache      "
+                        (if (get-in result [:cache :database])
+                          (str (get-in result [:cache :database])
+                               (if (get-in result [:cache :refreshed]) " / refreshed" " / reused"))
+                          "none"))
                  (line! "Sessions   " (:days result))
                  (line! "Signals    " (:signals result))
                  (line! "Win rate   " (.toFixed (js/Number. (:win-rate result)) 1) "%")
                  (line! "Total R    " (.toFixed (js/Number. (:total-r result)) 2))
                  (line! "Average R  " (.toFixed (js/Number. (:average-r result)) 2))
                  (line! ansi-dim
-                        (if (= source "yahoo")
-                          "Yahoo history is limited/delayed research data; excludes fees, tax, slippage and position sizing."
-                          "Synthetic research only; excludes fees, tax, slippage and position sizing.")
+                        "Research only; excludes fees, funding, slippage, liquidation and position sizing."
                         ansi-reset)
                  (with-prompt!)))
         (.catch show-error!))))
@@ -611,14 +612,14 @@ import './style.css';")
       (.catch show-error!)))
 
 (def wizard-fields
-  [{:id :symbols :prompt "Symbols, comma separated"}
+  [{:id :symbols :prompt "Symbols, comma separated (2330.TW or AAPL.US)"}
    {:id :open-mins :prompt "Opening range minutes (1-60)"}
    {:id :vol-factor :prompt "Volume factor (0.1-20)"}
    {:id :stop-mode :prompt "Stop mode (range|mid)"}
    {:id :target-r :prompt "Target R (0.1-20)"}
    {:id :max-signal-age :prompt "Maximum signal age in minutes (0-1440)"}
    {:id :every-bar :prompt "Every matching bar? (true|false)"}
-   {:id :provider :prompt "Provider (yahoo|futu|fake|demo)"}])
+   {:id :provider :prompt "Provider (yahoo|hyperliquid|futu|fake|demo)"}])
 
 (defn current-wizard! []
   (get wizard-fields (get (:wizard @state) :index 0)))

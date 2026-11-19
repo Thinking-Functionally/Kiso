@@ -1,0 +1,78 @@
+(ns scalp-watch.data)
+
+;; Canonical market-data domain used by Kiso strategy/UI code.
+;; Exchange adapters may map provider-specific symbols and fields, but callers
+;; should only see this stable shape. Live I/O remains in the Node adapter because
+;; it needs curl/HTTPS, SQLite, credentials and provider rate-limit handling.
+(def provider-catalog
+  {:yahoo {:kind "history" :timezone "America/New_York" :market-open 570 :market-close 960 :auth false}
+   :hyperliquid {:kind "perpetual" :timezone "America/New_York" :market-open 570 :market-close 960 :auth false}
+   :futu {:kind "broker" :timezone "Asia/Taipei" :market-open 540 :market-close 810 :auth true}
+   :ib {:kind "broker" :timezone "America/New_York" :market-open 570 :market-close 960 :auth true}})
+
+(defn finite-number? [value]
+  (and (number? value) (= value value)))
+
+(defn us-symbol? [symbol]
+  (.endsWith (str symbol) ".US"))
+
+(defn normalize-symbol [value]
+  (let [raw (.toUpperCase (.trim (str value)))]
+    (cond
+      (re-matches #"\d{4,6}" raw) (str raw ".TW")
+      (re-matches #"\d{4,6}\.(TW|TWO)" raw) raw
+      (re-matches #"[A-Z][A-Z0-9.-]{0,11}\.US" raw) raw
+      (re-matches #"[A-Z][A-Z0-9.-]{0,11}" raw) (str raw ".US")
+      :else "")))
+
+(defn provider-symbol [provider symbol]
+  (case provider
+    :hyperliquid (str "xyz:" (subs (normalize-symbol symbol) 0 (- (count (normalize-symbol symbol)) 3)))
+    :futu (if (us-symbol? symbol)
+            (str "US." (subs symbol 0 (- (count symbol) 3)))
+            (str "TW." (first (.split symbol "\\."))))
+    :yahoo (if (us-symbol? symbol) (subs symbol 0 (- (count symbol) 3)) symbol)
+    symbol))
+
+(defn session [symbol]
+  {:timezone (if (us-symbol? symbol) "America/New_York" "Asia/Taipei")
+   :market-open (if (us-symbol? symbol) 570 540)
+   :market-close (if (us-symbol? symbol) 960 810)})
+
+(defn canonical-bar [bar]
+  {:time (:time bar)
+   :minute (:minute bar)
+   :open (:open bar)
+   :high (:high bar)
+   :low (:low bar)
+   :close (:close bar)
+   :volume (:volume bar)
+   :trade-count (get bar :trade-count)
+   :notional (get bar :notional)
+   :spread (get bar :spread)
+   :depth-qty (get bar :depth-qty)})
+
+(defn canonical-dataset [input]
+  {:provider (:provider input)
+   :symbol (normalize-symbol (:symbol input))
+   :provider-symbol (or (:provider-symbol input)
+                        (provider-symbol (keyword (:provider input)) (:symbol input)))
+   :day (:day input)
+   :bars (vec (map canonical-bar (:bars input)))
+   :metadata (get input :metadata {})})
+
+(defn canonical-snapshot [input]
+  (select-keys input
+               [:symbol :source :captured-at :mark-px :oracle-px :mid-px
+                :funding :open-interest :day-notional-volume :spread
+                :spread-bps :depth-qty :depth-notional :book]))
+
+(defn normalize-symbol-json [text]
+  (host/json-stringify {:symbol (normalize-symbol text)}))
+
+(defn provider-symbol-json [text]
+  (let [input (host/json-parse text)]
+    (host/json-stringify
+     {:symbol (normalize-symbol (:symbol input))
+      :provider-symbol (provider-symbol (keyword (:provider input)) (:symbol input))
+      :session (session (:symbol input))})))

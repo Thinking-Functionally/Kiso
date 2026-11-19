@@ -7,7 +7,7 @@ import {
   market_phase_json as marketPhaseJson,
 } from 'scalp-watch-monitor';
 
-const MAX_BODY_BYTES = 256 * 1024;
+const MAX_BODY_BYTES = 8 * 1024 * 1024;
 const MAX_BARS = 2000;
 const MAX_SYMBOLS = 8;
 const requestWindows = new Map();
@@ -644,7 +644,7 @@ async function handle(request, env) {
     return json({ ok: true, runtime: 'workerd/miniflare', strategy: 'kiso-js', version: '1.0.0' });
   }
   if (url.pathname === '/api/config' && request.method === 'GET') {
-    const providers = ['yahoo', 'futu', 'fake', 'demo'];
+    const providers = ['yahoo', 'hyperliquid', 'futu', 'fake', 'demo'];
     return json({ ok: true, providers, notifyChannels: configuredChannels(env), email: { available: configuredChannels(env).includes('email') } });
   }
   if (url.pathname === '/api/demo' && request.method === 'GET') {
@@ -694,6 +694,8 @@ async function handle(request, env) {
       dataset = input.datasets;
     } else if (source === 'fake') {
       dataset = Array.from({ length: days }, (_, day) => syntheticDataset(day + 101, symbols, options)).flat();
+    } else if (source === 'hyperliquid') {
+      return fail('hyperliquid-adapter-required', 503);
     } else {
       return fail('provider-not-supported', 422);
     }

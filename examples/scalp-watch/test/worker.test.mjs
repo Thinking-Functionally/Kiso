@@ -126,6 +126,11 @@ test('market API accepts US symbols for Yahoo and Futu normalization', async () 
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ provider: 'futu', symbols: ['aapl'] }),
   });
+
+  test('config advertises Hyperliquid as an abstracted read-only provider', async () => {
+    const config = await (await runtime.dispatch('http://x/api/config')).json();
+    assert.ok(config.providers.includes('hyperliquid'));
+  });
   assert.equal(response.status, 200);
   assert.equal((await response.json()).datasets[0].symbol, 'AAPL.US');
   assert.equal(JSON.parse(outbound.at(-1).body).symbols[0], 'AAPL.US');
@@ -133,7 +138,7 @@ test('market API accepts US symbols for Yahoo and Futu normalization', async () 
 
 test('the authenticated Futu bridge supplies 1-minute bars without exposing its URL or token', async () => {
   const config = await (await runtime.dispatch('http://x/api/config')).json();
-  assert.deepEqual(config.providers, ['yahoo', 'futu', 'fake', 'demo']);
+  assert.deepEqual(config.providers, ['yahoo', 'hyperliquid', 'futu', 'fake', 'demo']);
   const response = await runtime.dispatch('http://x/api/market', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },

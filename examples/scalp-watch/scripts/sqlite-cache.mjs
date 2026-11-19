@@ -4,6 +4,9 @@ import { dirname } from 'node:path';
 
 export class ScalpWatchCache {
   constructor(path) {
+    // Node owns this database; the browser and Miniflare Worker never open it.
+    // Optional fields remain nullable so Yahoo/Futu rows remain compatible when a
+    // venue does not expose trade count, spread or depth.
     mkdirSync(dirname(path), { recursive: true });
     this.db = new DatabaseSync(path);
     this.db.exec(`
@@ -37,15 +40,41 @@ export class ScalpWatchCache {
       );
       CREATE INDEX IF NOT EXISTS market_bars_symbol_day
         ON market_bars(symbol, source, day);
+      CREATE TABLE IF NOT EXISTS market_snapshots (
+        symbol TEXT NOT NULL,
+        source TEXT NOT NULL,
+        captured_at TEXT NOT NULL,
+        mark_px REAL,
+        oracle_px REAL,
+        mid_px REAL,
+        funding REAL,
+        open_interest REAL,
+        day_notional_volume REAL,
+        spread REAL,
+        spread_bps REAL,
+        depth_qty REAL,
+        depth_notional REAL,
+        book_json TEXT,
+        PRIMARY KEY (symbol, source, captured_at)
+      );
     `);
+    // In-place migration for databases created before liquidity columns existed.
+    // Adding nullable columns preserves cached history and avoids destructive rebuilds.
+    const columns = new Set(
+      this.db.prepare('PRAGMA table_info(market_bars)').all().map((row) => row.name),
+    );
+    for (const [name, type] of [['trade_count', 'INTEGER'], ['notional', 'REAL'], ['spread', 'REAL'], ['depth_qty', 'REAL']]) {
+      if (!columns.has(name)) this.db.exec(`ALTER TABLE market_bars ADD COLUMN ${name} ${type}`);
+    }
     this.upsert = this.db.prepare(`
       INSERT INTO market_bars
-        (symbol, source, day, minute, time, open, high, low, close, volume, fetched_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        (symbol, source, day, minute, time, open, high, low, close, volume, fetched_at, trade_count, notional, spread, depth_qty)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(symbol, source, day, minute) DO UPDATE SET
         time=excluded.time, open=excluded.open, high=excluded.high,
         low=excluded.low, close=excluded.close, volume=excluded.volume,
-        fetched_at=excluded.fetched_at
+        fetched_at=excluded.fetched_at, trade_count=excluded.trade_count,
+        notional=excluded.notional, spread=excluded.spread, depth_qty=excluded.depth_qty
     `);
   }
 
@@ -77,6 +106,10 @@ export class ScalpWatchCache {
             bar.close,
             bar.volume,
             fetchedAt,
+            Number.isFinite(bar.tradeCount) ? bar.tradeCount : null,
+            Number.isFinite(bar.notional) ? bar.notional : null,
+            Number.isFinite(bar.spread) ? bar.spread : null,
+            Number.isFinite(bar.depthQty) ? bar.depthQty : null,
           );
         }
       }
@@ -90,7 +123,8 @@ export class ScalpWatchCache {
   datasets(symbols, source, cutoffDay) {
     return symbols.flatMap((symbol) => {
       const rows = this.db.prepare(`
-        SELECT day, time, minute, open, high, low, close, volume
+        SELECT day, time, minute, open, high, low, close, volume,
+               trade_count, notional, spread, depth_qty
         FROM market_bars
         WHERE symbol = ? AND source = ? AND day >= ?
         ORDER BY day, minute
@@ -106,6 +140,10 @@ export class ScalpWatchCache {
           low: row.low,
           close: row.close,
           volume: row.volume,
+          tradeCount: row.trade_count,
+          notional: row.notional,
+          spread: row.spread,
+          depthQty: row.depth_qty,
         });
       }
       return [...grouped].map(([day, bars]) => ({ symbol, day, bars }));
@@ -127,6 +165,34 @@ export class ScalpWatchCache {
       result.winRate ?? 0,
       result.totalR ?? 0,
       result.averageR ?? 0,
+    );
+  }
+
+  storeSnapshot(snapshot) {
+    // Candle archives and order-book/context snapshots have different temporal
+    // semantics, so snapshots use their own table keyed by capture time. A current
+    // spread must never be presented as the historical spread of old candles.
+    this.db.prepare(`
+      INSERT OR REPLACE INTO market_snapshots
+        (symbol, source, captured_at, mark_px, oracle_px, mid_px, funding,
+         open_interest, day_notional_volume, spread, spread_bps,
+         depth_qty, depth_notional, book_json)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      snapshot.symbol,
+      snapshot.source,
+      snapshot.capturedAt,
+      snapshot.markPx ?? null,
+      snapshot.oraclePx ?? null,
+      snapshot.midPx ?? null,
+      snapshot.funding ?? null,
+      snapshot.openInterest ?? null,
+      snapshot.dayNotionalVolume ?? null,
+      snapshot.spread ?? null,
+      snapshot.spreadBps ?? null,
+      snapshot.depthQty ?? null,
+      snapshot.depthNotional ?? null,
+      JSON.stringify(snapshot.book ?? null),
     );
   }
 

@@ -19,6 +19,11 @@ await writeFile(
   resolve(output, 'monitor.mjs'),
   compile(monitorSource, { filename: 'scalp-watch/monitor.cljs', target: 'js' }).code,
 );
+const dataSource = await readFile(resolve(root, 'src/data.cljs'), 'utf8');
+await writeFile(
+  resolve(output, 'data.mjs'),
+  compile(dataSource, { filename: 'scalp-watch/data.cljs', target: 'js' }).code,
+);
 
 await build({
   entryPoints: [resolve(root, 'worker/worker.mjs')],
