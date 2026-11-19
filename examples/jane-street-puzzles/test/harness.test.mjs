@@ -72,6 +72,18 @@ test('only known native solver crashes are recoverable', () => {
   }), true);
   assert.equal(isTransientSolverCrash({
     status: 'unknown',
+    error: 'Solver returned unknown: Sort mismatch at argument #1 supplied sort is null',
+  }), true);
+  assert.equal(isTransientSolverCrash({
+    status: 'unknown',
+    error: 'Solver returned unknown: unreachable',
+  }), true);
+  assert.equal(isTransientSolverCrash({
+    status: 'error',
+    diagnostics: 'RuntimeError: memory access out of bounds',
+  }), true);
+  assert.equal(isTransientSolverCrash({
+    status: 'unknown',
     diagnostics: 'ASSERTION VIOLATION\nUNEXPECTED CODE WAS REACHED',
   }), true);
   assert.equal(isTransientSolverCrash({
@@ -81,4 +93,35 @@ test('only known native solver crashes are recoverable', () => {
   assert.equal(isTransientSolverCrash({ status: 'error', diagnostics: 'TypeError: x is undefined' }), false);
   assert.equal(isTransientSolverCrash({ status: 'timeout', diagnostics: 'corrupted its heap memory' }), false);
   assert.equal(isTransientSolverCrash({ status: 'unknown', diagnostics: 'no reason given' }), false);
+});
+
+test('core.async batch scheduler is bounded, failure-tolerant and order-stable', async () => {
+  const { runBounded } = await import('../scripts/batch.mjs');
+  const active = { value: 0, maximum: 0 };
+  const input = [
+    { id: 'slow', delay: 35 },
+    { id: 'failure', delay: 5, fail: true },
+    { id: 'medium', delay: 20 },
+    { id: 'fast', delay: 1 },
+  ];
+  const completed = [];
+  const started = [];
+  const results = await runBounded(input, 2, async (entry) => {
+    active.value++;
+    active.maximum = Math.max(active.maximum, active.value);
+    try {
+      await new Promise((resolve) => setTimeout(resolve, entry.delay));
+      if (entry.fail) throw new Error('expected');
+      return { id: entry.id, status: 'solved' };
+    } finally {
+      active.value--;
+    }
+  }, (result) => completed.push(result), (entry) => started.push(entry.id));
+  assert.deepEqual(results.map((result) => result.status), ['solved', 'error', 'solved', 'solved']);
+  assert.deepEqual(results.map((result) => result.id ?? null), ['slow', null, 'medium', 'fast']);
+  assert.match(results[1].error, /expected/);
+  assert.equal(active.maximum, 2);
+  assert.equal(completed.length, 4);
+  assert.deepEqual(new Set(started), new Set(input.map((entry) => entry.id)));
+  assert.notDeepEqual(completed.map((result) => result.status), results.map((result) => result.status));
 });

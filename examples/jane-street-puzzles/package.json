@@ -7,6 +7,7 @@
     "inventory": "node scripts/inventory.mjs",
     "list": "node scripts/cli.mjs list",
     "solve": "node scripts/cli.mjs solve",
+    "solve:parallel": "node scripts/cli.mjs solve all-parallel --timeout-ms 600000 --concurrency 8 --heavy-concurrency 1",
     "update-readme": "node scripts/cli.mjs update-readme",
     "reference-data": "node scripts/import-reference-data.mjs",
     "test": "npm run build && node --test --test-concurrency=1 test/*.test.mjs",

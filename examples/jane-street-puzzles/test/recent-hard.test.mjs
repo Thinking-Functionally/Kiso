@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { cljToJs, jsToClj } from '@clojurewasm/kiso/runtime';
-import { runModule } from '../scripts/runner.mjs';
+import { runModuleWithRecovery } from '../scripts/runner.mjs';
 import * as nc4 from '../dist/puzzles/y2024m05.js';
 import * as mirrors from '../dist/puzzles/y2025m03.js';
 import * as nc5 from '../dist/puzzles/y2025m05.js';
@@ -351,7 +351,7 @@ const answers = [88243711283, '601931086080', 4135658, 'THESUMOFCUBESISASQUARE',
 for (let i = 0; i < names.length; i++) {
   test(`${names[i]} full unseeded solve with independent witness validation`,
     { timeout: 660000 }, async () => {
-      const result = await runModule(names[i], 650000);
+      const result = await runModuleWithRecovery(names[i], 650000, 3);
       assert.equal(result.status, 'solved', JSON.stringify(result));
       if (answers[i] !== undefined) assert.equal(result.answer, answers[i]);
       validators[i](result);

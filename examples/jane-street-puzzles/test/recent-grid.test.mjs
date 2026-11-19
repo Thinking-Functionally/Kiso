@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { cljToJs, jsToClj } from '@clojurewasm/kiso/runtime';
-import { runModule } from '../scripts/runner.mjs';
+import { runModuleWithRecovery } from '../scripts/runner.mjs';
 
 const sum = (xs) => xs.reduce((a, b) => a + b, 0);
 const digits = (n) => String(n).padStart(9, '0').split('').map(Number);
@@ -9,7 +9,7 @@ const number = (row) => row.reduce((n, d) => 10 * n + d, 0);
 const gcd = (a, b) => b ? gcd(b, a % b) : a;
 const unique = (xs) => new Set(xs).size === xs.length;
 const solve = async (name, budget = 180000) => {
-  const result = await runModule(name, budget);
+  const result = await runModuleWithRecovery(name, budget, 3);
   assert.ok(['solved', 'given-solution'].includes(result.status), JSON.stringify(result));
   assert.equal(result.info.id.slice(0, 7).replace('-', ''), name.slice(1).replace('m', ''));
   for (const [key, value] of Object.entries(result.checks ?? {})) {

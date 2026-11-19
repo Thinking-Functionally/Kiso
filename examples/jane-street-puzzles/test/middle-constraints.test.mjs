@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
 import { compile } from '@clojurewasm/kiso/compiler';
 import { cljToJs, jsToClj } from '@clojurewasm/kiso/runtime';
-import { runModule } from '../scripts/runner.mjs';
+import { runModuleWithRecovery } from '../scripts/runner.mjs';
 import { root } from '../scripts/build.mjs';
 
 const owned = ['middle_constraints', 'y2022m02', 'y2022m04', 'y2022m10', 'y2023m06', 'y2023m07'];
@@ -37,7 +37,7 @@ function components(cells, adjacent) {
   return result;
 }
 async function solved(name, budget = 180000) {
-  const result = await runModule(name, budget);
+  const result = await runModuleWithRecovery(name, budget, 3);
   assert.equal(result.status, 'solved', JSON.stringify(result));
   assert.equal(result.info.id.slice(0, 7).replace('-', 'm'), name.slice(1));
   return result;

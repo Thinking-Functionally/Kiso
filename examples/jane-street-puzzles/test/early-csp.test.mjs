@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cljToJs, jsToClj } from '@clojurewasm/kiso/runtime';
-import { runModule } from '../scripts/runner.mjs';
+import { runModuleWithRecovery } from '../scripts/runner.mjs';
 import * as helper from '../dist/puzzles/early_csp.js';
 
 const expected = {
@@ -230,7 +230,7 @@ for (const name of Object.keys(expected)) {
   test(`${name}: actual solve and independent full constraints`, {
     timeout: 310000,
   }, async () => {
-    const result = await runModule(name, 300000);
+    const result = await runModuleWithRecovery(name, 300000, 3);
     console.log(`${name}: ${result.status}, ${result.elapsedMs} ms`);
     await validate(name, result);
   });

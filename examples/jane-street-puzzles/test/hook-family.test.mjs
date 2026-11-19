@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cljToJs } from '@clojurewasm/kiso/runtime';
-import { runModule } from '../scripts/runner.mjs';
+import { runModuleWithRecovery } from '../scripts/runner.mjs';
 
 const sum = (xs) => xs.reduce((a, b) => a + b, 0);
 const product = (xs) => xs.reduce((a, b) => a * b, 1);
@@ -150,7 +150,7 @@ for (const [name, id, answer] of cases) {
   test(`${id}: real search and independent complete constraint verification`, { timeout: 700000 }, async () => {
     const module = await import(`../dist/puzzles/${name}.js`);
     const data = (key) => cljToJs(module[key]);
-    const r = await runModule(name, 660000);
+    const r = await runModuleWithRecovery(name, 660000, 3);
     assert.equal(r.status, 'solved', JSON.stringify(r));
     assert.equal(r.info.id, id);
     assert.equal(r.answer, answer);

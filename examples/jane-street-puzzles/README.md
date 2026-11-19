@@ -35,6 +35,21 @@ npm run deploy:build
 npm run deploy:test
 ```
 
+全部題目可用 bounded parallel worker process：
+
+```sh
+npm run solve -- all-parallel --concurrency 8 --heavy-concurrency 1 --timeout-ms 600000
+```
+
+預設及 CLI 硬上限都是 8；預設分配 1 個 heavy lane + 7 個 light lane。
+曾測試 2 heavy，Number Cross 5 會觸發 Z3 Emscripten 2GB memory-growth
+limit，所以重 solver 必須保持 process isolation 加串行。
+native Z3 crash 會由 fresh worker thread retry，普通 timeout/unknown 唔會
+偽裝成成功。完成順序可能不同，但 `validation.json`
+仍按 inventory/source order 排序；每題都使用獨立 `worker_threads` Node/Z3
+worker，而唔係 child-process Promise pool。每個 thread 有獨立 V8 state、
+timeout、terminate 同 native-crash retry。
+
 完整 build、WIT component、Cloudflare workerd/Miniflare、input limit 及帳戶/IP
 安全邊界見 [deploy/README.md](deploy/README.md)。呢個部署目前只包含真正 AS
 Wasm 核心同 connectivity worker；Hooks 10 嘅 Z3 長任務仍需獨立 solver service，
