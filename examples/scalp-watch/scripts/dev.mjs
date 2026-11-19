@@ -10,6 +10,7 @@ import {
   marketParts,
   normalizeProviderSymbol,
   requestedWindow,
+  tradingContextWindow,
 } from './market-adapters.mjs';
 import { createServer as createViteServer } from 'vite';
 import { resolve } from 'node:path';
@@ -83,7 +84,9 @@ async function downloadYahooHistory(symbol, days) {
   const unique = [...new Map(rows.map((bar) => [`${bar.day}:${bar.minute}`, bar])).values()]
     .sort((a, b) => a.day.localeCompare(b.day) || a.minute - b.minute);
   const grouped = new Map();
+  const context = tradingContextWindow('yahoo', true);
   for (const bar of unique) {
+    if (bar.minute < context.start || bar.minute > context.end) continue;
     if (!grouped.has(bar.day)) grouped.set(bar.day, []);
     grouped.get(bar.day).push(bar);
   }
@@ -149,8 +152,10 @@ async function downloadHyperliquidHistory(symbol, days) {
   const unique = [...new Map(rows.map((row) => [row.timestamp, row])).values()]
     .sort((a, b) => a.timestamp - b.timestamp);
   const grouped = new Map();
+  const context = tradingContextWindow('hyperliquid', true);
   for (const row of unique) {
     const local = marketParts(row.timestamp, 'America/New_York');
+    if (local.minute < context.start || local.minute > context.end) continue;
     const day = local.day;
     if (!grouped.has(day)) grouped.set(day, []);
     grouped.get(day).push({

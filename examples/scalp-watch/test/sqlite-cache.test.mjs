@@ -34,6 +34,8 @@ test('SQLite cache upserts bars, groups sessions, and records backtest runs', as
     assert.equal(stored[0].bars.length, 1);
     assert.equal(stored[0].bars[0].close, 270.75);
     assert.equal(stored[0].bars[0].tradeCount, 24);
+    assert.equal(stored[0].bars[0].minuteRole, 'regular');
+    assert.equal(cache.db.prepare('PRAGMA table_info(market_bars)').all().some((row) => row.name === 'minute_role'), true);
     cache.recordRun(
       { source: 'yahoo', symbols: ['AAPL.US'], options: { volFactor: 1.5 } },
       { days: 1, signals: 1, winRate: 100, totalR: 2, averageR: 2 },

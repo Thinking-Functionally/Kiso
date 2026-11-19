@@ -24,6 +24,7 @@ export class ScalpWatchCache {
         close REAL NOT NULL,
         volume REAL NOT NULL,
         fetched_at TEXT NOT NULL,
+        minute_role TEXT NOT NULL DEFAULT 'regular',
         PRIMARY KEY (symbol, source, day, minute)
       );
       CREATE TABLE IF NOT EXISTS backtest_runs (
@@ -63,18 +64,22 @@ export class ScalpWatchCache {
     const columns = new Set(
       this.db.prepare('PRAGMA table_info(market_bars)').all().map((row) => row.name),
     );
-    for (const [name, type] of [['trade_count', 'INTEGER'], ['notional', 'REAL'], ['spread', 'REAL'], ['depth_qty', 'REAL']]) {
+    for (const [name, type] of [
+      ['trade_count', 'INTEGER'], ['notional', 'REAL'], ['spread', 'REAL'], ['depth_qty', 'REAL'],
+      ['minute_role', 'TEXT NOT NULL DEFAULT regular'],
+    ]) {
       if (!columns.has(name)) this.db.exec(`ALTER TABLE market_bars ADD COLUMN ${name} ${type}`);
     }
     this.upsert = this.db.prepare(`
       INSERT INTO market_bars
-        (symbol, source, day, minute, time, open, high, low, close, volume, fetched_at, trade_count, notional, spread, depth_qty)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        (symbol, source, day, minute, time, open, high, low, close, volume, fetched_at, trade_count, notional, spread, depth_qty, minute_role)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(symbol, source, day, minute) DO UPDATE SET
         time=excluded.time, open=excluded.open, high=excluded.high,
         low=excluded.low, close=excluded.close, volume=excluded.volume,
         fetched_at=excluded.fetched_at, trade_count=excluded.trade_count,
-        notional=excluded.notional, spread=excluded.spread, depth_qty=excluded.depth_qty
+        notional=excluded.notional, spread=excluded.spread, depth_qty=excluded.depth_qty,
+        minute_role=excluded.minute_role
     `);
   }
 
@@ -110,6 +115,13 @@ export class ScalpWatchCache {
             Number.isFinite(bar.notional) ? bar.notional : null,
             Number.isFinite(bar.spread) ? bar.spread : null,
             Number.isFinite(bar.depthQty) ? bar.depthQty : null,
+            Number.isFinite(bar.minute)
+              ? bar.minute < 570
+                ? 'pre'
+                : bar.minute >= 960
+                  ? 'post'
+                  : 'regular'
+              : 'regular',
           );
         }
       }
@@ -124,7 +136,7 @@ export class ScalpWatchCache {
     return symbols.flatMap((symbol) => {
       const rows = this.db.prepare(`
         SELECT day, time, minute, open, high, low, close, volume,
-               trade_count, notional, spread, depth_qty
+               trade_count, notional, spread, depth_qty, minute_role
         FROM market_bars
         WHERE symbol = ? AND source = ? AND day >= ?
         ORDER BY day, minute
@@ -144,6 +156,7 @@ export class ScalpWatchCache {
           notional: row.notional,
           spread: row.spread,
           depthQty: row.depth_qty,
+          minuteRole: row.minute_role,
         });
       }
       return [...grouped].map(([day, bars]) => ({ symbol, day, bars }));

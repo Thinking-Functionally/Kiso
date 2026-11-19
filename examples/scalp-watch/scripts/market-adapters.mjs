@@ -20,6 +20,8 @@ export const providerCatalog = Object.freeze({
     timezone: 'America/New_York',
     marketOpen: 570,
     marketClose: 960,
+    preMinutes: 30,
+    postMinutes: 30,
     auth: false,
   },
   hyperliquid: {
@@ -28,6 +30,8 @@ export const providerCatalog = Object.freeze({
     timezone: 'America/New_York',
     marketOpen: 570,
     marketClose: 960,
+    preMinutes: 30,
+    postMinutes: 30,
     auth: false,
   },
   futu: {
@@ -36,6 +40,8 @@ export const providerCatalog = Object.freeze({
     timezone: 'Asia/Taipei',
     marketOpen: 540,
     marketClose: 810,
+    preMinutes: 30,
+    postMinutes: 30,
     auth: true,
   },
 });
@@ -54,6 +60,16 @@ export function canonicalBar(input) {
     notional: input.notional == null ? null : Number(input.notional),
     spread: input.spread == null ? null : Number(input.spread),
     depthQty: input.depthQty == null ? null : Number(input.depthQty),
+  };
+}
+
+/** Return the inclusive local-minute context window around regular market hours. */
+export function tradingContextWindow(provider, includePrePost = true) {
+  const config = providerCatalog[provider];
+  if (!config) throw new Error(`provider-not-supported:${provider}`);
+  return {
+    start: config.marketOpen - (includePrePost ? config.preMinutes : 0),
+    end: config.marketClose + (includePrePost ? config.postMinutes : 0),
   };
 }
 

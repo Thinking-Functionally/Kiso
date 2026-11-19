@@ -314,7 +314,7 @@ import './style.css';")
     (line! ansi-dim
            " range " (:open-mins config) "m | volume >= " (:vol-factor config)
            "x | stop " (:stop-mode config) " | target " (:target-r config)
-           "R | poll 30s | " (:provider config) " | progress "
+           "R | poll 30s | context 09:00-16:30 NY | " (:provider config) " | progress "
            (.toFixed progress 0) "%" ansi-reset)
     (line!)
     (line! ansi-bold ansi-cyan

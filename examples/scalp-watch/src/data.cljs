@@ -6,7 +6,8 @@
 ;; it needs curl/HTTPS, SQLite, credentials and provider rate-limit handling.
 (def provider-catalog
   {:yahoo {:kind "history" :timezone "America/New_York" :market-open 570 :market-close 960 :auth false}
-   :hyperliquid {:kind "perpetual" :timezone "America/New_York" :market-open 570 :market-close 960 :auth false}
+   :hyperliquid {:kind "perpetual" :timezone "America/New_York" :market-open 570 :market-close 960
+                  :pre-minutes 30 :post-minutes 30 :auth false}
    :futu {:kind "broker" :timezone "Asia/Taipei" :market-open 540 :market-close 810 :auth true}
    :ib {:kind "broker" :timezone "America/New_York" :market-open 570 :market-close 960 :auth true}})
 

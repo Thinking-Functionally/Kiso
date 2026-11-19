@@ -7,6 +7,7 @@ import {
   createAdapterRegistry,
   normalizeProviderSymbol,
   providerCatalog,
+  tradingContextWindow,
 } from '../scripts/market-adapters.mjs';
 
 test('canonical market-data schema is exchange-neutral', () => {
@@ -51,6 +52,7 @@ test('adapter registry validates capabilities for future IB integration', () => 
 test('provider catalog keeps exchange-specific session metadata separate', () => {
   assert.equal(providerCatalog.hyperliquid.kind, 'perpetual');
   assert.equal(providerCatalog.hyperliquid.marketOpen, 570);
+  assert.deepEqual(tradingContextWindow('hyperliquid', true), { start: 540, end: 990 });
   assert.equal(providerCatalog.futu.timezone, 'Asia/Taipei');
   const snapshot = canonicalSnapshot({ symbol: 'AAPL.US', source: 'hyperliquid', spread: 0.02 });
   assert.equal(snapshot.spread, 0.02);
