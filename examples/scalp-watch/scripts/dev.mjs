@@ -425,6 +425,38 @@ async function fetchHyperliquidLive(symbol) {
   });
 }
 
+function paperTradesForPayload(payload) {
+  const results = [];
+  for (const dataset of payload.datasets ?? []) {
+    const day = dataset.day;
+    const latest = dataset.bars.at(-1);
+    if (!latest) continue;
+    for (const trade of cache.openPaperTrades(day)) {
+      if (trade.symbol !== dataset.symbol) continue;
+      if (trade.side === 'long' && latest.low <= trade.stop) {
+        cache.closePaperTrade(trade.id, { price: trade.stop, minute: latest.minute, reason: 'stop' });
+      } else if (trade.side === 'short' && latest.high >= trade.stop) {
+        cache.closePaperTrade(trade.id, { price: trade.stop, minute: latest.minute, reason: 'stop' });
+      } else if (trade.side === 'long' && latest.high >= trade.target) {
+        cache.closePaperTrade(trade.id, { price: trade.target, minute: latest.minute, reason: 'target' });
+      } else if (trade.side === 'short' && latest.low <= trade.target) {
+        cache.closePaperTrade(trade.id, { price: trade.target, minute: latest.minute, reason: 'target' });
+      } else {
+        results.push({
+          id: trade.id,
+          symbol: trade.symbol,
+          side: trade.side,
+          entry: trade.entry,
+          mark: latest.close,
+          stop: trade.stop,
+          target: trade.target,
+        });
+      }
+    }
+  }
+  return results;
+}
+
 const adapters = createAdapterRegistry([
   {
     name: 'yahoo',
@@ -655,14 +687,27 @@ const api = createHttpServer(async (request, response) => {
           .map((symbol) => normalizeProviderSymbol(symbol, 'hyperliquid').symbol)
           .filter(Boolean);
         const datasets = await Promise.all(symbols.map(fetchHyperliquidLive));
-        return responseJson({
+        const payload = {
           ok: true,
           source: 'hyperliquid',
           delayed: false,
           paperOnly: true,
           datasets,
-        }, response);
+        };
+        payload.paper = {
+          open: paperTradesForPayload(payload),
+          summary: cache.paperSummary(),
+        };
+        return responseJson(payload, response);
       }
+    }
+    if (request.url === '/api/paper/open' && request.method === 'POST') {
+      const input = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+      cache.openPaperTrade(input);
+      return responseJson({ ok: true, open: cache.openPaperTrades(input.day), summary: cache.paperSummary(input.day) }, response);
+    }
+    if (request.url === '/api/paper' && request.method === 'GET') {
+      return responseJson({ ok: true, open: cache.openPaperTrades(), summary: cache.paperSummary() }, response);
     }
     if (request.url === '/api/universe/hyperliquid' && request.method === 'GET') {
       return responseJson(await fetchHyperliquidUniverse(), response);

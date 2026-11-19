@@ -39,6 +39,25 @@ export class ScalpWatchCache {
         total_r REAL NOT NULL,
         average_r REAL NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS paper_trades (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        day TEXT NOT NULL,
+        symbol TEXT NOT NULL,
+        side TEXT NOT NULL,
+        signal_minute INTEGER NOT NULL,
+        entry REAL NOT NULL,
+        stop REAL NOT NULL,
+        target REAL NOT NULL,
+        quantity REAL NOT NULL,
+        status TEXT NOT NULL DEFAULT 'open',
+        exit_price REAL,
+        exit_minute INTEGER,
+        reason TEXT,
+        r REAL,
+        pnl REAL,
+        updated_at TEXT NOT NULL,
+        UNIQUE(day, symbol, side, signal_minute)
+      );
       CREATE INDEX IF NOT EXISTS market_bars_symbol_day
         ON market_bars(symbol, source, day);
       CREATE TABLE IF NOT EXISTS market_snapshots (
@@ -249,6 +268,59 @@ export class ScalpWatchCache {
       result.totalR ?? 0,
       result.averageR ?? 0,
     );
+  }
+
+  openPaperTrade(trade) {
+    this.db.prepare(`
+      INSERT OR IGNORE INTO paper_trades
+        (day, symbol, side, signal_minute, entry, stop, target, quantity, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      trade.day,
+      trade.symbol,
+      trade.side,
+      trade.signalMinute,
+      trade.entry,
+      trade.stop,
+      trade.target,
+      trade.quantity ?? 1,
+      new Date().toISOString(),
+    );
+  }
+
+  closePaperTrade(id, exit) {
+    const row = this.db.prepare("SELECT * FROM paper_trades WHERE id = ? AND status = 'open'").get(id);
+    if (!row) return false;
+    const direction = row.side === 'long' ? 1 : -1;
+    const risk = Math.abs(row.entry - row.stop);
+    const r = risk > 0 ? ((exit.price - row.entry) * direction) / risk : 0;
+    const pnl = (exit.price - row.entry) * direction * row.quantity;
+    this.db.prepare(`
+      UPDATE paper_trades
+      SET status = 'closed', exit_price = ?, exit_minute = ?, reason = ?,
+          r = ?, pnl = ?, updated_at = ?
+      WHERE id = ?
+    `).run(exit.price, exit.minute, exit.reason, r, pnl, new Date().toISOString(), id);
+    return true;
+  }
+
+  openPaperTrades(day = null) {
+    return day
+      ? this.db.prepare("SELECT * FROM paper_trades WHERE status = 'open' AND day = ? ORDER BY id").all(day)
+      : this.db.prepare("SELECT * FROM paper_trades WHERE status = 'open' ORDER BY id").all();
+  }
+
+  paperSummary(day = null) {
+    const where = day ? 'WHERE day = ?' : '';
+    const values = day ? [day] : [];
+    return this.db.prepare(`
+      SELECT COUNT(*) AS trades,
+             COALESCE(SUM(CASE WHEN status = 'open' THEN 1 ELSE 0 END), 0) AS open_trades,
+             COALESCE(SUM(r), 0) AS total_r,
+             COALESCE(SUM(pnl), 0) AS total_pnl,
+             COALESCE(SUM(CASE WHEN r > 0 THEN 1 ELSE 0 END), 0) AS wins
+      FROM paper_trades ${where}
+    `).get(...values);
   }
 
   storeSnapshot(snapshot) {

@@ -19,6 +19,7 @@ import './style.css';")
    :speed 35})
 
 (def state (atom {:config default-config
+                  :event-offset 0
                   :monitor {}
                   :event-seen {:ranges #{} :signals #{} :results #{}}
                   :channels []
@@ -195,8 +196,8 @@ import './style.css';")
                    (.padStart (str (.getMinutes date)) 2 "0") ":"
                    (.padStart (str (.getSeconds date)) 2 "0"))]
     (swap! state update :events
-           #(vec (take-last 12 (conj % {:text (str clock "  " text)
-                                        :kind (or kind :dim)}))))))
+           #(vec (take-last 500 (conj % {:text (str clock "  " text)
+                                         :kind (or kind :dim)}))))))
 
 ; Detects new OR range, breakout and completed trade result events for one row.
 (defn track-row-events! [dataset cursor config]
@@ -304,9 +305,13 @@ import './style.css';")
 
 ; Repaints the complete xterm TUI dashboard and event panel.
 (defn render-board! []
-  (let [{:keys [datasets cursor config mode events]} @state
+  (let [{:keys [datasets cursor config mode events event-offset]} @state
         max-cursor (apply max 1 (map #(count (:bars %)) datasets))
-        progress (min 100 (* 100 (/ cursor max-cursor)))]
+        progress (min 100 (* 100 (/ cursor max-cursor)))
+        viewport-size 12
+        end (max viewport-size (- (count events) event-offset))
+        start (max 0 (- end viewport-size))
+        visible-events (subvec (vec events) start (min (count events) end))]
     (.clear terminal)
     (write! "\u001b[2J\u001b[H")
     (line! ansi-bold ansi-green " ORB OPENING RANGE BREAKOUT MONITOR " ansi-reset
@@ -325,13 +330,14 @@ import './style.css';")
     (doseq [dataset datasets] (line! (render-row dataset cursor config)))
     (line!)
     (line! ansi-cyan "┌─ EVENTS " (apply str (repeat 88 "─")) ansi-reset)
-    (if (seq events)
-      (doseq [item (take-last 12 events)]
+    (if (seq visible-events)
+      (doseq [item visible-events]
         (line! "│ " (event-color (:kind item)) (:text item) ansi-reset))
       (line! "│ " ansi-dim "No events" ansi-reset))
-    (line! ansi-cyan "└" (apply str (repeat 97 "─")) ansi-reset)
+    (line! ansi-cyan "└" (apply str (repeat 88 "─"))
+           (if (> event-offset 0) (str " older " event-offset) " live") ansi-reset)
     (line! ansi-dim
-           "Synthetic data is fabricated; Yahoo may be delayed. No orders; fees/tax/slippage excluded."
+           "Wheel / Up / Down / PgUp / PgDn scroll Events; newest view resumes at offset 0."
            ansi-reset)))
 
 ; Deduplicates and sends a newly observed simulated signal to configured channels.
@@ -500,6 +506,18 @@ import './style.css';")
                 (js/parseInt (part "minute") 10))}))
 
 ; Sends one monitor transition and reports only channels that failed.
+(defn open-paper-trade! [item]
+  (let [signal (get-in item [:position :signal])]
+    (post-json "/api/paper/open"
+               {:day (:day (market-clock))
+                :symbol (:symbol signal)
+                :side (:side signal)
+                :signalMinute (:minute signal)
+                :entry (:price signal)
+                :stop (:stop signal)
+                :target (:target signal)
+                :quantity 1})))
+
 (defn deliver-monitor-notification [item]
   (-> (post-json "/api/notify" (:payload item))
       (.then (fn [result]
@@ -538,7 +556,8 @@ import './style.css';")
         (.then (fn [result]
                  (acknowledge! result)
                  (doseq [item (:notifications result)]
-                   (event! (get-in item [:payload :title])))
+                   (event! (get-in item [:payload :title]) :kind (keyword (get-in item [:position :signal :side])))
+                   (open-paper-trade! item))
                  (track-events!)))
         (.catch (fn [error]
                   (event! (str "Monitor tick failed: " (.-message error)))
@@ -561,6 +580,11 @@ import './style.css';")
                                        (:delayed payload) " / delayed"
                                        :else "")))
                    (event! (str provider " updated " (count datasets) " symbols"))
+                   (when (:paper payload)
+                     (event! (str "Paper: "
+                                  (count (get-in payload [:paper :open])) " open / "
+                                  (.toFixed (js/Number. (get-in payload [:paper :summary :total-r] 0)) 2)
+                                  "R total") :kind :success))
                    (process-monitor-tick! payload)
                    (render-board!)
                    (schedule-live-poll!))))
@@ -768,14 +792,25 @@ import './style.css';")
       (command! raw))))
 
 ; Handles Enter, backspace and printable input with a bounded sanitized buffer.
+(defn scroll-events! [amount]
+  (swap! state update :event-offset
+         (fn [offset]
+           (min (max 0 (- (count (:events @state)) 1))
+                (max 0 (+ offset amount)))))
+  (render-board!))
+
 (defn terminal-data! [data]
   (cond
+    (= data "\u001b[A") (scroll-events! 1)
+    (= data "\u001b[B") (scroll-events! -1)
+    (= data "\u001b[5~") (scroll-events! 10)
+    (= data "\u001b[6~") (scroll-events! -10)
     (= data "\r") (submit-input!)
     (= data "\u007f")
     (when (seq (:input @state))
       (swap! state update :input #(subs % 0 (dec (count %))))
       (write! "\b \b"))
-    (and (not (re-find #"[\\x00-\\x1F\\x7F]" data))
+    (and (not (re-find #"[\x00-\x1F\x7F]" data))
          (< (count (:input @state)) 400))
     (do
       (swap! state update :input str data)
@@ -788,6 +823,10 @@ import './style.css';")
   (.fit fit-addon)
   (.onData terminal terminal-data!)
   (js/window.addEventListener "resize" (fn [_] (.fit fit-addon)))
+  (.addEventListener (js/document.getElementById "terminal") "wheel"
+                     (fn [event]
+                       (.preventDefault event)
+                       (scroll-events! (if (> (.-deltaY event) 0) -1 1))))
   (doseq [button (js/Array.from (js/document.querySelectorAll "[data-command]"))]
     (.addEventListener button "click"
                        (fn [_]
@@ -797,8 +836,7 @@ import './style.css';")
   (-> (request "/api/config" nil)
       (.then (fn [payload]
                (swap! state assoc :channels (:notify-channels payload))
-               (set! (.-textContent (js/document.getElementById "connection"))
-                     "workerd online")
+               (set! (.-textContent (js/document.getElementById "connection")) "workerd online")
                (start-live!)))
       (.catch (fn [_]
                 (let [element (js/document.getElementById "connection")]
