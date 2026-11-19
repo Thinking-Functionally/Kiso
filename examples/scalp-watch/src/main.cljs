@@ -314,7 +314,7 @@ import './style.css';")
     (line! ansi-dim
            " range " (:open-mins config) "m | volume >= " (:vol-factor config)
            "x | stop " (:stop-mode config) " | target " (:target-r config)
-           "R | poll 7s | context 09:00-16:30 NY | " (:provider config) " | progress "
+           "R | poll 30s | context 09:00-16:30 NY | " (:provider config) " | progress "
            (.toFixed progress 0) "%" ansi-reset)
     (line!)
     (line! ansi-bold ansi-cyan
@@ -477,7 +477,7 @@ import './style.css';")
 ; Schedules the next 30-second provider poll while monitoring remains active.
 (defn schedule-live-poll! []
   (when (:running @state)
-    (let [timer (js/setTimeout poll-live! 7000)]
+    (let [timer (js/setTimeout poll-live! 30000)]
       (swap! state assoc :timer timer))))
 
 ; Returns the active provider market timezone day and minute-of-day.
