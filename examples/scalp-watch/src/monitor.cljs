@@ -1,22 +1,28 @@
 (ns scalp-watch.monitor)
 
+; Resets sent, attempts, pending and summary state when the trading day changes.
 (defn day-state [state day]
   (if (= (:day state) day)
     state
     {:day day :sent {} :attempts {} :pending {} :summarized false}))
 
+; Creates the per-day dedupe key from symbol, side and signal-bar minute.
 (defn signal-key [signal]
   (str (:symbol signal) "/" (:side signal) "/" (:minute signal)))
 
+; Filters out the currently forming candle and keeps only closed one-minute bars.
 (defn completed-bars [bars now-minute]
   (vec (filter (fn [bar] (<= (+ (get bar :minute 0) 1) now-minute)) bars)))
 
+; Reads string or keyword map keys returned through JSON round trips.
 (defn state-get [m key default]
   (get m key (get m (keyword key) default)))
 
+; Returns true when a signal is older than the configured maximum notification age.
 (defn stale? [signal now-minute max-age]
   (> (- now-minute (get signal :minute 0) 1) max-age))
 
+; Classifies one signal as notify, stale, delivered, or abandoned-by-attempt-limit.
 (defn candidate [position state channels now-minute max-age]
   (let [signal (:signal position)
         key (signal-key signal)
@@ -32,6 +38,7 @@
              :channels pending
              :attempt (inc attempts)})))
 
+; Advances monitor state and produces notification candidates for the current poll.
 (defn transition [input]
   (let [day (:day input)
         state (day-state (:state input) day)
@@ -62,6 +69,7 @@
      :ignored-stale (count (filter :stale actionable))
      :ignored-abandoned (count (filter :abandon actionable))}))
 
+; Marks successful deliveries sent and stores only failed channels for retry.
 (defn apply-results [input]
   (let [state (:state input)
         results (:results input)]
@@ -76,6 +84,7 @@
             state
             results)))
 
+; Aggregates session positions and exit-reason/R/P&L statistics.
 (defn close-summary [analyses]
   (let [positions (vec (mapcat :positions analyses))
         total-r (reduce + 0 (map :r positions))
@@ -90,27 +99,32 @@
      :average-pct (if (empty? positions) 0 (/ total-pct (count positions)))
      :positions positions}))
 
+; JSON boundary wrapper for monitor transition state.
 (defn transition-json [text]
   (js/JSON.stringify
    (clj->js (transition
              (js->clj (js/JSON.parse text) :keywordize-keys true)))))
 
+; JSON boundary wrapper for delivery acknowledgement/retry state.
 (defn apply-results-json [text]
   (js/JSON.stringify
    (clj->js (apply-results
              (js->clj (js/JSON.parse text) :keywordize-keys true)))))
 
+; JSON boundary wrapper for closed-bar filtering.
 (defn completed-bars-json [text]
   (js/JSON.stringify
    (clj->js (completed-bars
              (get (js->clj (js/JSON.parse text) :keywordize-keys true) :bars [])
              (get (js->clj (js/JSON.parse text) :keywordize-keys true) :now-minute 0)))))
 
+; JSON boundary wrapper for closing-summary generation.
 (defn summary-json [text]
   (js/JSON.stringify
    (clj->js (close-summary
              (js->clj (js/JSON.parse text) :keywordize-keys true)))))
 
+; Classifies waiting-open, pre-open, market, no-data, or closed lifecycle phase.
 (defn market-phase [input]
   (let [now-minute (:now-minute input)
         open-minute (:market-open input)
@@ -124,6 +138,7 @@
       (and (not got) (>= now-minute (+ open-minute 30))) "no-data"
       :else "market")))
 
+; JSON boundary wrapper for market lifecycle classification.
 (defn market-phase-json [text]
   (let [input (js->clj (js/JSON.parse text) :keywordize-keys true)]
     (js/JSON.stringify (clj->js {:phase (market-phase input)}))))

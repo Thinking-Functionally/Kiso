@@ -1,15 +1,19 @@
 (ns scalp-watch.strategy)
 
+; Rejects invalid numeric fields before ORB calculations consume OHLCV input.
 (defn finite-number? [n]
   (and (number? n) (= n n) (not (= n js/Infinity)) (not (= n (- 0 js/Infinity)))))
 
+; Computes the arithmetic mean used for rolling-volume indicators.
 (defn mean [numbers]
   (let [n (count numbers)]
     (if (= n 0) 0 (/ (reduce + 0 numbers) n))))
 
+; Reads a numeric bar field with an explicit zero fallback.
 (defn bar-number [bar field]
   (get bar field 0))
 
+; Adds cumulative VWAP and the rolling ten-bar volume average without mutating input.
 (defn enrich-bars [bars]
   (loop [remaining bars
          cumulative-pv 0
@@ -35,6 +39,7 @@
                             :vol-ma10 (mean next-recent)))))
       output)))
 
+; Returns ORH/ORL only after the configured opening window is fully complete.
 (defn opening-range [bars options]
   (let [open-minute (get options :market-open 540)
         open-mins (get options :open-mins 15)
@@ -49,6 +54,7 @@
        :orl (reduce min (map #(get % :low 0) window))
        :window-end window-end})))
 
+; Checks finite OHLCV, bar ordering, and non-negative volume.
 (defn valid-bar? [bar]
   (let [high (get bar :high)
         low (get bar :low)
@@ -62,6 +68,7 @@
          (<= low close high)
          (>= volume 0))))
 
+; Applies price/VWAP/volume-confirmation rules and returns long, short, or nil.
 (defn signal-side [bar rng options]
   (let [price (get bar :close 0)
         vwap (get bar :vwap price)
@@ -74,6 +81,7 @@
         (and (< price (:orl rng)) (<= price vwap)) "short"
         :else nil))))
 
+; Builds entry, stop, target, risk, ORB, VWAP and volume-ratio signal data.
 (defn make-signal [bar rng side options]
   (let [price (get bar :close 0)
         midpoint (/ (+ (:orh rng) (:orl rng)) 2)
@@ -97,6 +105,7 @@
                  (- price (* (get options :target-r 2) risk)))
        :risk risk})))
 
+; Calculates direction-adjusted R and percentage return for a simulated exit.
 (defn exit-result [signal bar reason]
   (let [direction (if (= (:side signal) "long") 1 -1)
         price (get bar :price (:price signal))]
@@ -106,6 +115,7 @@
      :r (/ (* (- price (:price signal)) direction) (:risk signal))
      :pct (* (/ (* (- price (:price signal)) direction) (:price signal)) 100)}))
 
+; Scans bars after entry, checking stop before target and closing at the last bar.
 (defn simulate-exit [bars signal]
   (loop [remaining (filter (fn [bar] (> (get bar :minute 0) (:minute signal))) bars)]
     (if-let [bar (first remaining)]
@@ -126,6 +136,7 @@
                        {:time (:time signal) :price (:price signal)})
                      "close")))))
 
+; Scans one complete session and enforces first-per-direction or every-bar behavior.
 (defn scan [bars options]
   (if (and (every? valid-bar? bars) (seq bars))
     (let [enriched (enrich-bars bars)
@@ -147,6 +158,7 @@
         {:range nil :bars enriched :signals []}))
     {:range nil :bars [] :signals [] :error "invalid-bar-data"}))
 
+; Runs ORB scan plus exit simulation for one symbol/session and returns a stable result shape.
 (defn analyze [input]
   (let [bars (vec (get input :bars []))
         raw-options (get input :options {})
@@ -167,6 +179,7 @@
          :signals signals
          :positions (vec exits)}))))
 
+; Aggregates equal-strategy session analyses into win rate, R and exit statistics.
 (defn backtest [input]
   (let [days (get input :days [])
         options (get input :options {})
@@ -192,6 +205,7 @@
      :closes (count (filter #(= (:reason %) "close") positions))
      :positions positions}))
 
+; Parses and validates ORB options crossing a JSON host boundary.
 (defn validate-options-json [text]
   (let [options (js->clj (js/JSON.parse text) :keywordize-keys true)
         open-mins (get options :open-mins 15)
@@ -201,10 +215,12 @@
               (finite-number? factor) (>= factor 0.1) (<= factor 20)
               (finite-number? target-r) (>= target-r 0.1) (<= target-r 20))}))
 
+; JSON wrapper for one-session ORB analysis.
 (defn analyze-json [text]
   (js/JSON.stringify
    (clj->js (analyze (js->clj (js/JSON.parse text) :keywordize-keys true)))))
 
+; JSON wrapper for multi-session backtest analysis.
 (defn backtest-json [text]
   (js/JSON.stringify
    (clj->js (backtest (js->clj (js/JSON.parse text) :keywordize-keys true)))))

@@ -62,23 +62,29 @@ import './style.css';")
 (def ansi-dim "\u001b[2m")
 (def ansi-bold "\u001b[1m")
 
+; Strips unsafe control characters before untrusted data is written to xterm.
 (defn safe-terminal-text [value]
   (.replace (str value) (js/RegExp. "[\\x00-\\x08\\x0B-\\x1A\\x1C-\\x1F\\x7F-\\x9F]" "g") ""))
 
+; Writes one sanitized string to the terminal without adding a newline.
 (defn write! [value]
   (.write terminal (safe-terminal-text value)))
 
+; Concatenates values, sanitizes them, and writes one terminal line.
 (defn line! [& values]
   (.writeln terminal (safe-terminal-text (apply str values))))
 
+; Pads or clips plain text to a stable dashboard column width.
 (defn fixed [value width]
   (let [text (str value)
         clipped (if (> (count text) width) (subs text 0 width) text)]
     (.padEnd clipped width " ")))
 
+; Formats a number with fixed decimal precision and column width.
 (defn number-fixed [value digits width]
   (fixed (.toFixed (js/Number. value) digits) width))
 
+; Maps wizard field identifiers to config atom paths.
 (defn config-path [id]
   (case id
     :symbols [:symbols]
@@ -91,6 +97,7 @@ import './style.css';")
     :provider [:provider]
     nil))
 
+; Loads non-secret local preferences from browser localStorage with safe defaults.
 (defn load-config! []
   (try
     (let [saved (js/localStorage.getItem "scalp-watch-config")]
@@ -101,10 +108,12 @@ import './style.css';")
                       (js->clj (js/JSON.parse saved) :keywordize-keys true)))))
     (catch :default _ nil)))
 
+; Persists non-secret dashboard preferences to browser localStorage.
 (defn save-config! []
   (js/localStorage.setItem "scalp-watch-config"
                            (js/JSON.stringify (clj->js (:config @state)))))
 
+; Parses API JSON and raises a visible error for non-success responses.
 (defn parse-response [response]
   (-> (.text response)
       (.then (fn [body]
@@ -115,21 +124,26 @@ import './style.css';")
                    data
                    (throw (js/Error. (str (get data :error "request-failed"))))))))))
 
+; Executes a browser fetch request and returns parsed Clojure data.
 (defn request [path options]
   (-> (js/fetch path (or options #js {}))
       (.then parse-response)))
 
+; Posts Clojure data as JSON to a local/server API.
 (defn post-json [path body]
   (request path #js {:method "POST"
                      :headers #js {"content-type" "application/json"}
                      :body (js/JSON.stringify (clj->js body))}))
 
+; Displays an error in the terminal using sanitized error text.
 (defn show-error! [error]
   (line! ansi-red "ERROR " ansi-reset (.-message error)))
 
+; Renders the command prompt used by explicit terminal interactions.
 (defn with-prompt! []
   (write! (str ansi-cyan "scalp-watch> " ansi-reset)))
 
+; Converts UI preferences into the canonical Kiso strategy option map.
 (defn strategy-options [config]
   {:symbol ""
    :market-open 540
@@ -140,6 +154,7 @@ import './style.css';")
    :every-bar (:every-bar config)
    :max-signal-age (:max-signal-age config)})
 
+; Analyzes the currently visible prefix of one dataset for dashboard rendering.
 (defn row-analysis [dataset cursor config]
   (let [bars (vec (take cursor (:bars dataset)))
         symbol (:symbol dataset)
@@ -148,12 +163,15 @@ import './style.css';")
                        :market-open (if (.endsWith (str symbol) ".US") 570 540))]
     (strategy/analyze {:bars bars :options options})))
 
+; Returns the latest simulated position/signaled exit for one symbol.
 (defn latest-position [analysis]
   (last (:positions analysis)))
 
+; Returns green/red/dim based on signed market direction.
 (defn color-value [value]
   (cond (> value 0) ansi-green (< value 0) ansi-red :else ansi-dim))
 
+; Renders a compact ORL-to-ORH position marker or breakout percentage.
 (defn position-bar [price rng]
   (if-not rng
     "forming"
@@ -170,6 +188,7 @@ import './style.css';")
         :else (str "L" (apply str (repeat marker "─")) "●"
                    (apply str (repeat (- 9 marker) "─")) "H")))))
 
+; Appends a timestamped, typed event while retaining the most recent event window.
 (defn event! [text & {:keys [kind]}]
   (let [date (js/Date.)
         clock (str (.padStart (str (.getHours date)) 2 "0") ":"
@@ -179,6 +198,7 @@ import './style.css';")
            #(vec (take-last 12 (conj % {:text (str clock "  " text)
                                         :kind (or kind :dim)}))))))
 
+; Detects new OR range, breakout and completed trade result events for one row.
 (defn track-row-events! [dataset cursor config]
   (let [analysis (row-analysis dataset cursor config)
         rng (:range analysis)
@@ -211,11 +231,13 @@ import './style.css';")
                         (.toFixed (js/Number. (:r position)) 2) "R")
                     :kind (keyword (:side signal)))))))))
 
+; Tracks lifecycle and result events across every visible dataset.
 (defn track-events! []
   (let [{:keys [datasets cursor config]} @state]
     (doseq [dataset datasets]
       (track-row-events! dataset cursor config))))
 
+; Maps event type to long-green, short-red, success, error or dim ANSI color.
 (defn event-color [kind]
   (case kind
     :long ansi-green
@@ -224,15 +246,18 @@ import './style.css';")
     :error ansi-red
     ansi-dim))
 
+; Returns provider previous close, or falls back to the first available bar.
 (defn previous-close [dataset]
   (or (get dataset :prev-close) (get (first (:bars dataset)) :close)))
 
+; Formats the local dashboard wall clock as a display string.
 (defn terminal-clock []
   (.toLocaleString (js/Date.) "en-CA"
                    #js {:hour12 false
                         :year "numeric" :month "2-digit" :day "2-digit"
                         :hour "2-digit" :minute "2-digit" :second "2-digit"}))
 
+; Builds one fixed-width dashboard row with price, ORB, VWAP, volume and P&L.
 (defn render-row [dataset cursor config]
   (let [analysis (row-analysis dataset cursor config)
         latest (:latest analysis)
@@ -277,6 +302,7 @@ import './style.css';")
          (if (= side "long") ansi-green (if (= side "short") ansi-red ansi-dim))
          signal-text ansi-reset)))
 
+; Repaints the complete xterm TUI dashboard and event panel.
 (defn render-board! []
   (let [{:keys [datasets cursor config mode events]} @state
         max-cursor (apply max 1 (map #(count (:bars %)) datasets))
@@ -308,6 +334,7 @@ import './style.css';")
            "Synthetic data is fabricated; Yahoo may be delayed. No orders; fees/tax/slippage excluded."
            ansi-reset)))
 
+; Deduplicates and sends a newly observed simulated signal to configured channels.
 (defn notify-position! [position]
   (let [signal (:signal position)
         key (str (:symbol signal) "/" (:side signal) "/" (:minute signal))]
@@ -325,18 +352,21 @@ import './style.css';")
             (.catch (fn [error]
                       (line! ansi-red "Notification failed: " (.-message error) ansi-reset))))))))
 
+; Visits all visible positions and requests required notifications.
 (defn notify-current-signals! []
   (let [{:keys [datasets cursor config]} @state]
     (doseq [dataset datasets]
       (doseq [position (:positions (row-analysis dataset cursor config))]
         (notify-position! position)))))
 
+; Collects the latest simulated positions for the active replay/live session.
 (defn session-positions []
   (let [{:keys [datasets cursor config]} @state]
     (mapcat (fn [dataset]
               (:positions (row-analysis dataset cursor config)))
             datasets)))
 
+; Sends an end-of-session aggregate R/trade summary when channels are configured.
 (defn notify-summary! []
   (when (seq (:channels @state))
     (let [positions (session-positions)
@@ -350,6 +380,7 @@ import './style.css';")
           (.catch (fn [error]
                     (line! ansi-red "Summary failed: " (.-message error) ansi-reset)))))))
 
+; Appends end-of-day close exits so unclosed positions appear in Events.
 (defn finish-close-results! []
   (doseq [position (session-positions)]
     (when (= (:reason position) "close")
@@ -364,6 +395,7 @@ import './style.css';")
                       (.toFixed (js/Number. (:r position)) 2) "R")
                   :kind (keyword (:side signal))))))))
 
+; Finalizes replay state, EOD events, summary and terminal rendering.
 (defn finish-replay! []
   (swap! state assoc :running false :timer nil :mode "complete")
   (finish-close-results!)
@@ -379,10 +411,12 @@ import './style.css';")
 
 (declare advance-replay!)
 
+; Schedules the next accelerated demo/fake replay step.
 (defn schedule-replay! []
   (let [timer (js/setTimeout advance-replay! (get-in @state [:config :speed] 35))]
     (swap! state assoc :timer timer)))
 
+; Advances one replay cursor, emits events, refreshes the board, and schedules again.
 (defn advance-replay! []
   (let [{:keys [datasets cursor running mode]} @state
         max-cursor (apply max 0 (map #(count (:bars %)) datasets))]
@@ -396,11 +430,13 @@ import './style.css';")
           (schedule-replay!))
         (finish-replay!)))))
 
+; Cancels the active replay/live timer without destroying dashboard state.
 (defn stop-timer! []
   (when-let [timer (:timer @state)]
     (js/clearTimeout timer))
   (swap! state assoc :timer nil))
 
+; Loads deterministic synthetic data and starts notification-free demo replay.
 (defn start-demo! []
   (stop-timer!)
   (swap! state assoc :sent [] :events [] :monitor {}
@@ -418,6 +454,7 @@ import './style.css';")
                 (event! (str "Demo feed failed: " (.-message error)))
                 (show-error! error)))))
 
+; Loads scenario-based fake data and starts full-session replay with fake labels.
 (defn start-fake! []
   (stop-timer!)
   (swap! state assoc :sent [] :events [] :monitor {}
@@ -437,11 +474,13 @@ import './style.css';")
 
 (declare poll-live!)
 
+; Schedules the next 30-second provider poll while monitoring remains active.
 (defn schedule-live-poll! []
   (when (:running @state)
     (let [timer (js/setTimeout poll-live! 30000)]
       (swap! state assoc :timer timer))))
 
+; Returns the active provider market timezone day and minute-of-day.
 (defn market-clock []
   (let [symbols (get-in @state [:config :symbols])
         us? (some #(.endsWith (str %) ".US") symbols)
@@ -460,6 +499,7 @@ import './style.css';")
      :minute (+ (* 60 (js/parseInt (part "hour") 10))
                 (js/parseInt (part "minute") 10))}))
 
+; Sends one monitor transition and reports only channels that failed.
 (defn deliver-monitor-notification [item]
   (-> (post-json "/api/notify" (:payload item))
       (.then (fn [result]
@@ -468,6 +508,7 @@ import './style.css';")
       (.catch (fn [_]
                 {:key (:key item) :failed (:channels item)}))))
 
+; Applies per-channel delivery results back into the persistent monitor state.
 (defn acknowledge! [tick]
   (if (and (seq (:channels @state)) (seq (:notifications tick)))
     (-> (js/Promise.all (clj->js (vec (map deliver-monitor-notification
@@ -484,6 +525,7 @@ import './style.css';")
                  (swap! state assoc :monitor (:state payload)))))
     (swap! state assoc :monitor (:state tick))))
 
+; Runs Worker monitor transition logic for closed bars and records new signals.
 (defn process-monitor-tick! [payload]
   (let [clock (market-clock)]
     (-> (post-json "/api/monitor/tick"
@@ -502,6 +544,7 @@ import './style.css';")
                   (event! (str "Monitor tick failed: " (.-message error)))
                   (show-error! error))))))
 
+; Fetches live/provider data, updates state, runs monitor logic and reschedules.
 (defn poll-live! []
   (let [config (:config @state)
         provider (:provider config)]
@@ -523,6 +566,7 @@ import './style.css';")
                   (show-error! error)
                   (schedule-live-poll!))))))
 
+; Starts demo/fake replay or live provider polling according to configuration.
 (defn start-live! []
   (stop-timer!)
   (let [provider (get-in @state [:config :provider])]
@@ -538,12 +582,14 @@ import './style.css';")
         (swap! state assoc :running true :sent [] :monitor {})
         (poll-live!)))))
 
+; Stops timers, marks the dashboard paused, records an event and repaint state.
 (defn pause! []
   (stop-timer!)
   (swap! state assoc :running false :mode "paused")
   (event! "Monitor paused")
   (when (seq (:datasets @state)) (render-board!)))
 
+; Queries public provider/channel capabilities without exposing secrets.
 (defn check! []
   (-> (request "/api/config" nil)
       (.then (fn [payload]
@@ -560,6 +606,7 @@ import './style.css';")
                (event! "Configuration check complete")))
       (.catch show-error!)))
 
+; Runs the selected Yahoo/Hyperliquid/fake backtest and renders source/cache statistics.
 (defn backtest! []
   (let [config (:config @state)
         source (case (:provider config)
@@ -598,6 +645,7 @@ import './style.css';")
                  (with-prompt!)))
         (.catch show-error!))))
 
+; Sends a synthetic notification connectivity test to configured server channels.
 (defn notify-test! []
   (-> (post-json "/api/notify" {:title "Scalp Watch test"
                                  :message "Synthetic connectivity test. No market signal was sent."
@@ -621,9 +669,11 @@ import './style.css';")
    {:id :every-bar :prompt "Every matching bar? (true|false)"}
    {:id :provider :prompt "Provider (yahoo|hyperliquid|futu|fake|demo)"}])
 
+; Returns the current configuration wizard field, if any.
 (defn current-wizard! []
   (get wizard-fields (get (:wizard @state) :index 0)))
 
+; Prompts for the current field or saves configuration at wizard completion.
 (defn ask-wizard! []
   (if-let [field (current-wizard!)]
     (write! (str ansi-yellow (:prompt field) ansi-reset " ["
@@ -634,6 +684,7 @@ import './style.css';")
       (line! ansi-green "Configuration saved locally. Notification credentials remain server-side." ansi-reset)
       (with-prompt!))))
 
+; Resets and starts the interactive non-secret settings wizard.
 (defn start-wizard! []
   (swap! state assoc :wizard {:index 0})
   (line!)
@@ -641,6 +692,7 @@ import './style.css';")
   (line! ansi-dim "Press Enter to keep the current value." ansi-reset)
   (ask-wizard!))
 
+; Parses and type-converts one wizard answer while preserving blank defaults.
 (defn parse-wizard-value [id raw]
   (let [trimmed (string/trim raw)]
     (if (= trimmed "")
@@ -656,6 +708,7 @@ import './style.css';")
         :provider (string/lower-case trimmed)
         trimmed))))
 
+; Validates one field through the backtest API before advancing and saving it.
 (defn wizard-input! [raw]
   (let [field (current-wizard!)
         value (parse-wizard-value (:id field) raw)
@@ -674,6 +727,7 @@ import './style.css';")
                   (line! ansi-red (.-message error) ansi-reset)
                   (ask-wizard!))))))
 
+; Dispatches explicit dashboard commands such as demo, fake, run, config and backtest.
 (defn command! [raw]
   (let [trimmed (string/trim raw)
         command (first (string/split trimmed #"\s+"))]
@@ -701,6 +755,7 @@ import './style.css';")
               (line! ansi-red "Unknown command: " command ansi-reset)
               (with-prompt!)))))
 
+; Submits current terminal input to either wizard or command handling.
 (defn submit-input! []
   (let [raw (:input @state)]
     (swap! state assoc :input "")
@@ -709,6 +764,7 @@ import './style.css';")
       (wizard-input! raw)
       (command! raw))))
 
+; Handles Enter, backspace and printable input with a bounded sanitized buffer.
 (defn terminal-data! [data]
   (cond
     (= data "\r") (submit-input!)
@@ -722,6 +778,7 @@ import './style.css';")
       (swap! state update :input str data)
       (write! data))))
 
+; Creates xterm, wires resize/buttons, loads config and auto-starts the demo dashboard.
 (defn install-ui! []
   (.open terminal (js/document.getElementById "terminal"))
   (.loadAddon terminal fit-addon)
