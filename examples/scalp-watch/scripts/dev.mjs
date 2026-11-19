@@ -252,6 +252,7 @@ async function fetchHyperliquidUniverse() {
       maxLeverage: Number(asset.maxLeverage),
     });
   }
+
   const candidates = rows
     .filter((row) => Number.isFinite(row.dayNotionalVolume) && row.dayNotionalVolume >= 100_000)
     .sort((a, b) => b.dayNotionalVolume - a.dayNotionalVolume)
@@ -284,6 +285,81 @@ async function fetchHyperliquidUniverse() {
     total: finalRows.length,
     eligible: ranked.length,
     top20: ranked.slice(0, 20),
+  };
+}
+
+async function fetchAllHyperliquidAssets() {
+  const [dexes, core, spot] = await Promise.all([
+    hyperliquidInfo({ type: 'perpDexs' }),
+    hyperliquidInfo({ type: 'metaAndAssetCtxs' }),
+    hyperliquidInfo({ type: 'spotMetaAndAssetCtxs' }),
+  ]);
+  const rows = [];
+  const addPerps = (meta, contexts, dex) => {
+    for (let index = 0; index < meta.universe.length; index += 1) {
+      const asset = meta.universe[index];
+      const context = contexts[index] ?? {};
+      const providerSymbol = dex ? `${dex}:${asset.name.replace(`${dex}:`, '')}` : asset.name;
+      const display = dex ? asset.name.replace(`${dex}:`, '') : asset.name;
+      rows.push({
+        symbol: dex === 'xyz' ? `${display}.US` : providerSymbol,
+        providerSymbol,
+        name: asset.name,
+        dex: dex || 'core',
+        marketKind: dex ? 'hip3-perp' : 'perp',
+        assetClass: dex === 'xyz' ? hyperliquidAssetClass(asset) : 'crypto-perp',
+        dayNotionalVolume: Number(context.dayNtlVlm),
+        dayBaseVolume: Number(context.dayBaseVlm),
+        openInterest: Number(context.openInterest),
+        funding: Number(context.funding),
+        markPx: Number(context.markPx),
+        oraclePx: Number(context.oraclePx),
+        midPx: Number(context.midPx),
+        maxLeverage: Number(asset.maxLeverage),
+        eligible: false,
+        rank: null,
+      });
+    }
+  };
+  addPerps(core[0], core[1], '');
+  for (const dex of dexes) {
+    if (!dex) continue;
+    const response = await hyperliquidInfo({ type: 'metaAndAssetCtxs', dex: dex.name });
+    addPerps(response[0], response[1], dex.name);
+  }
+  const [spotMeta, spotContexts] = spot;
+  for (let index = 0; index < spotMeta.universe.length; index += 1) {
+    const asset = spotMeta.universe[index];
+    const context = spotContexts[index] ?? {};
+    rows.push({
+      symbol: asset.name,
+      providerSymbol: asset.name,
+      name: asset.name,
+      dex: 'spot',
+      marketKind: 'spot',
+      assetClass: 'spot',
+      dayNotionalVolume: Number(context.dayNtlVlm),
+      dayBaseVolume: Number(context.dayBaseVlm),
+      openInterest: null,
+      funding: null,
+      markPx: Number(context.markPx),
+      oraclePx: null,
+      midPx: Number(context.midPx),
+      maxLeverage: null,
+      eligible: false,
+      rank: null,
+    });
+  }
+  const unique = [...new Map(rows.map((row) => [`${row.dex}:${row.providerSymbol}`, row])).values()];
+  const day = marketParts(Date.now(), 'UTC').day;
+  cache.storeUniverse(day, unique);
+  return {
+    day,
+    total: unique.length,
+    perps: unique.filter((row) => row.marketKind === 'perp').length,
+    hip3Perps: unique.filter((row) => row.marketKind === 'hip3-perp').length,
+    spot: unique.filter((row) => row.marketKind === 'spot').length,
+    dexes: [...new Set(unique.map((row) => row.dex))],
   };
 }
 
@@ -419,6 +495,13 @@ const api = createHttpServer(async (request, response) => {
       }
     }
     if (request.url === '/api/universe/hyperliquid' && request.method === 'GET') {
+      return responseJson(await fetchHyperliquidUniverse(), response);
+    }
+    if (request.url.startsWith('/api/universe/hyperliquid?') && request.method === 'GET') {
+      const query = new URL(request.url, 'http://127.0.0.1');
+      if (query.searchParams.get('scope') === 'all') {
+        return responseJson(await fetchAllHyperliquidAssets(), response);
+      }
       return responseJson(await fetchHyperliquidUniverse(), response);
     }
     const result = await dispatch(`http://127.0.0.1:8787${request.url}`, init);

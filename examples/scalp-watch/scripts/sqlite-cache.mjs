@@ -65,6 +65,8 @@ export class ScalpWatchCache {
         provider_symbol TEXT NOT NULL,
         name TEXT,
         asset_class TEXT NOT NULL DEFAULT 'unknown',
+        dex TEXT NOT NULL DEFAULT 'xyz',
+        market_kind TEXT NOT NULL DEFAULT 'hip3-perp',
         latest REAL,
         change_pct REAL,
         day_notional_volume REAL,
@@ -81,7 +83,7 @@ export class ScalpWatchCache {
         max_leverage REAL,
         eligible INTEGER NOT NULL DEFAULT 0,
         rank INTEGER,
-        PRIMARY KEY (symbol, source, snapshot_day)
+        PRIMARY KEY (symbol, source, snapshot_day, dex, market_kind)
       );
     `);
     // In-place migration for databases created before liquidity columns existed.
@@ -100,6 +102,43 @@ export class ScalpWatchCache {
     );
     if (!universeColumns.has('asset_class')) {
       this.db.exec("ALTER TABLE market_universe ADD COLUMN asset_class TEXT NOT NULL DEFAULT 'unknown'");
+    }
+    if (!universeColumns.has('dex')) this.db.exec("ALTER TABLE market_universe ADD COLUMN dex TEXT NOT NULL DEFAULT 'xyz'");
+    if (!universeColumns.has('market_kind')) this.db.exec("ALTER TABLE market_universe ADD COLUMN market_kind TEXT NOT NULL DEFAULT 'hip3-perp'");
+    const universePrimaryKey = this.db.prepare('PRAGMA table_info(market_universe)').all()
+      .filter((row) => row.pk)
+      .map((row) => row.name);
+    if (!universePrimaryKey.includes('dex') || !universePrimaryKey.includes('market_kind')) {
+      this.db.exec('DROP TABLE market_universe');
+      this.db.exec(`
+        CREATE TABLE market_universe (
+          symbol TEXT NOT NULL,
+          source TEXT NOT NULL,
+          snapshot_day TEXT NOT NULL,
+          provider_symbol TEXT NOT NULL,
+          name TEXT,
+          asset_class TEXT NOT NULL DEFAULT 'unknown',
+          dex TEXT NOT NULL DEFAULT 'xyz',
+          market_kind TEXT NOT NULL DEFAULT 'hip3-perp',
+          latest REAL,
+          change_pct REAL,
+          day_notional_volume REAL,
+          day_base_volume REAL,
+          open_interest REAL,
+          funding REAL,
+          mark_px REAL,
+          oracle_px REAL,
+          mid_px REAL,
+          spread REAL,
+          spread_bps REAL,
+          depth_qty REAL,
+          depth_notional REAL,
+          max_leverage REAL,
+          eligible INTEGER NOT NULL DEFAULT 0,
+          rank INTEGER,
+          PRIMARY KEY (symbol, source, snapshot_day, dex, market_kind)
+        )
+      `);
     }
     this.upsert = this.db.prepare(`
       INSERT INTO market_bars
@@ -243,11 +282,11 @@ export class ScalpWatchCache {
   storeUniverse(snapshotDay, rows, source = 'hyperliquid') {
     const insert = this.db.prepare(`
       INSERT OR REPLACE INTO market_universe
-        (symbol, source, snapshot_day, provider_symbol, name, asset_class, latest, change_pct,
+        (symbol, source, snapshot_day, provider_symbol, name, asset_class, dex, market_kind, latest, change_pct,
          day_notional_volume, day_base_volume, open_interest, funding, mark_px,
          oracle_px, mid_px, spread, spread_bps, depth_qty, depth_notional,
          max_leverage, eligible, rank)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     this.db.exec('BEGIN');
     try {
@@ -259,6 +298,8 @@ export class ScalpWatchCache {
           row.providerSymbol,
           row.name ?? null,
           row.assetClass ?? 'unknown',
+          row.dex ?? 'xyz',
+          row.marketKind ?? 'hip3-perp',
           row.latest ?? null,
           row.changePct ?? null,
           row.dayNotionalVolume ?? null,
@@ -286,7 +327,7 @@ export class ScalpWatchCache {
 
   universe(day, limit = 20) {
     return this.db.prepare(`
-      SELECT symbol, provider_symbol, name, asset_class, latest, change_pct,
+      SELECT symbol, provider_symbol, name, asset_class, dex, market_kind, latest, change_pct,
              day_notional_volume, day_base_volume, open_interest, funding,
              mark_px, oracle_px, mid_px, spread, spread_bps, depth_qty,
              depth_notional, max_leverage, eligible, rank
