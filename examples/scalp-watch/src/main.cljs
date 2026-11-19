@@ -556,7 +556,10 @@ import './style.css';")
                           :cursor (apply max 0 (map #(count (:bars %)) datasets))
                           :running true
                           :mode (str "live / " provider
-                                     (if (:delayed payload) " / delayed" "")))
+                                     (cond
+                                       (= provider "hyperliquid") " / perp / paper-only"
+                                       (:delayed payload) " / delayed"
+                                       :else "")))
                    (event! (str provider " updated " (count datasets) " symbols"))
                    (process-monitor-tick! payload)
                    (render-board!)

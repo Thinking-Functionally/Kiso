@@ -159,6 +159,12 @@ must be interpreted with funding, oracle/deployer risk, USDC margin, leverage,
 liquidation and 24/7 trading in mind. Historical bid/ask spread cannot be
 reconstructed from candles; the snapshot is point-in-time only.
 
+The local `/api/universe/hyperliquid` endpoint stores a daily complete XYZ metadata
+snapshot, computes L2 spread/depth for the top-40 volume candidates, and ranks an
+eligible Top 20. It intentionally does not download 1-minute history for every
+market. Use the ranked universe to choose research symbols; full candle/L2 history
+is retained only for the selected symbols.
+
 ### CSV backtest
 
 `POST /api/backtest` accepts `{ "source": "csv", "datasets": [...] }` with each

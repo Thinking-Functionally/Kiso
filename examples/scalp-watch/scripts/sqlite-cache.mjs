@@ -58,6 +58,30 @@ export class ScalpWatchCache {
         book_json TEXT,
         PRIMARY KEY (symbol, source, captured_at)
       );
+      CREATE TABLE IF NOT EXISTS market_universe (
+        symbol TEXT NOT NULL,
+        source TEXT NOT NULL,
+        snapshot_day TEXT NOT NULL,
+        provider_symbol TEXT NOT NULL,
+        name TEXT,
+        latest REAL,
+        change_pct REAL,
+        day_notional_volume REAL,
+        day_base_volume REAL,
+        open_interest REAL,
+        funding REAL,
+        mark_px REAL,
+        oracle_px REAL,
+        mid_px REAL,
+        spread REAL,
+        spread_bps REAL,
+        depth_qty REAL,
+        depth_notional REAL,
+        max_leverage REAL,
+        eligible INTEGER NOT NULL DEFAULT 0,
+        rank INTEGER,
+        PRIMARY KEY (symbol, source, snapshot_day)
+      );
     `);
     // In-place migration for databases created before liquidity columns existed.
     // Adding nullable columns preserves cached history and avoids destructive rebuilds.
@@ -207,6 +231,62 @@ export class ScalpWatchCache {
       snapshot.depthNotional ?? null,
       JSON.stringify(snapshot.book ?? null),
     );
+  }
+
+  storeUniverse(snapshotDay, rows, source = 'hyperliquid') {
+    const insert = this.db.prepare(`
+      INSERT OR REPLACE INTO market_universe
+        (symbol, source, snapshot_day, provider_symbol, name, latest, change_pct,
+         day_notional_volume, day_base_volume, open_interest, funding, mark_px,
+         oracle_px, mid_px, spread, spread_bps, depth_qty, depth_notional,
+         max_leverage, eligible, rank)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    this.db.exec('BEGIN');
+    try {
+      for (const row of rows) {
+        insert.run(
+          row.symbol,
+          source,
+          snapshotDay,
+          row.providerSymbol,
+          row.name ?? null,
+          row.latest ?? null,
+          row.changePct ?? null,
+          row.dayNotionalVolume ?? null,
+          row.dayBaseVolume ?? null,
+          row.openInterest ?? null,
+          row.funding ?? null,
+          row.markPx ?? null,
+          row.oraclePx ?? null,
+          row.midPx ?? null,
+          row.spread ?? null,
+          row.spreadBps ?? null,
+          row.depthQty ?? null,
+          row.depthNotional ?? null,
+          row.maxLeverage ?? null,
+          row.eligible ? 1 : 0,
+          row.rank ?? null,
+        );
+      }
+      this.db.exec('COMMIT');
+    } catch (error) {
+      this.db.exec('ROLLBACK');
+      throw error;
+    }
+  }
+
+  universe(day, limit = 20) {
+    return this.db.prepare(`
+      SELECT symbol, provider_symbol, name, latest, change_pct,
+             day_notional_volume, day_base_volume, open_interest, funding,
+             mark_px, oracle_px, mid_px, spread, spread_bps, depth_qty,
+             depth_notional, max_leverage, eligible, rank
+      FROM market_universe
+      WHERE snapshot_day = ? AND source = 'hyperliquid'
+      ORDER BY eligible DESC, rank ASC, day_notional_volume DESC
+      LIMIT ?
+    `).all(day, limit);
   }
 
   close() {

@@ -51,6 +51,16 @@ test('SQLite cache upserts bars, groups sessions, and records backtest runs', as
       book: { bids: [], asks: [] },
     });
     assert.equal(cache.db.prepare('SELECT COUNT(*) AS n FROM market_snapshots').get().n, 1);
+    cache.storeUniverse('2026-11-19', [{
+      symbol: 'AAPL.US',
+      providerSymbol: 'xyz:AAPL',
+      dayNotionalVolume: 35_000_000,
+      depthNotional: 100_000,
+      spreadBps: 0.6,
+      eligible: true,
+      rank: 1,
+    }]);
+    assert.equal(cache.universe('2026-11-19', 20)[0].symbol, 'AAPL.US');
   } finally {
     cache.close();
     await rm(directory, { recursive: true, force: true });

@@ -219,6 +219,115 @@ async function fetchHyperliquidSnapshot(symbol) {
   });
 }
 
+async function fetchHyperliquidUniverse() {
+  const [meta, contexts] = await hyperliquidInfo({ type: 'metaAndAssetCtxs', dex: 'xyz' });
+  const rows = [];
+  for (let index = 0; index < meta.universe.length; index += 1) {
+    const asset = meta.universe[index];
+    const context = contexts[index] ?? {};
+    if (!asset.name.startsWith('xyz:')) continue;
+    const symbol = `${asset.name.slice(4)}.US`;
+    const mid = Number(context.midPx) || Number(context.markPx);
+    rows.push({
+      symbol,
+      providerSymbol: asset.name,
+      name: asset.name,
+      latest: mid,
+      changePct: Number(context.prevDayPx) > 0
+        ? ((mid - Number(context.prevDayPx)) / Number(context.prevDayPx)) * 100
+        : null,
+      dayNotionalVolume: Number(context.dayNtlVlm),
+      dayBaseVolume: Number(context.dayBaseVlm),
+      openInterest: Number(context.openInterest),
+      funding: Number(context.funding),
+      markPx: Number(context.markPx),
+      oraclePx: Number(context.oraclePx),
+      midPx: mid,
+      spread: null,
+      spreadBps: null,
+      depthQty: null,
+      depthNotional: null,
+      maxLeverage: Number(asset.maxLeverage),
+    });
+  }
+  const candidates = rows
+    .filter((row) => Number.isFinite(row.dayNotionalVolume) && row.dayNotionalVolume >= 100_000)
+    .sort((a, b) => b.dayNotionalVolume - a.dayNotionalVolume)
+    .slice(0, 40);
+  for (const row of candidates) {
+    const book = await hyperliquidInfo({ type: 'l2Book', coin: row.providerSymbol });
+    const bids = book?.levels?.[0] ?? [];
+    const asks = book?.levels?.[1] ?? [];
+    const bid = Number(bids[0]?.px);
+    const ask = Number(asks[0]?.px);
+    const depth = [...bids.slice(0, 10), ...asks.slice(0, 10)];
+    row.spread = Number.isFinite(bid) && Number.isFinite(ask) ? ask - bid : null;
+    row.spreadBps = row.spread !== null && row.midPx > 0 ? (row.spread / row.midPx) * 10_000 : null;
+    row.depthQty = depth.reduce((sum, level) => sum + Number(level.sz || 0), 0);
+    row.depthNotional = depth.reduce((sum, level) => sum + Number(level.sz || 0) * Number(level.px || 0), 0);
+  }
+  const ranked = candidates
+    .filter((row) =>
+      Number.isFinite(row.spreadBps)
+      && row.depthNotional >= 10_000
+      && row.spreadBps <= 25,
+    )
+    .map((row, index) => ({ ...row, eligible: true, rank: index + 1 }));
+  const rankBySymbol = new Map(ranked.map((row) => [row.symbol, row]));
+  const finalRows = rows.map((row) => rankBySymbol.get(row.symbol) ?? { ...row, eligible: false, rank: null });
+  const day = marketParts(Date.now(), 'America/New_York').day;
+  cache.storeUniverse(day, finalRows);
+  return {
+    day,
+    total: finalRows.length,
+    eligible: ranked.length,
+    top20: ranked.slice(0, 20),
+  };
+}
+
+async function fetchHyperliquidLive(symbol) {
+  const coin = hyperliquidCoin(symbol);
+  const end = Date.now();
+  const start = end - 12 * 3600_000;
+  const candles = await hyperliquidInfo({
+    type: 'candleSnapshot',
+    req: { coin, interval: '1m', startTime: start, endTime: end },
+  });
+  const rows = candles.map((candle) => {
+    const local = marketParts(Number(candle.t), 'America/New_York');
+    return {
+      time: new Date(Number(candle.t)).toISOString(),
+      minute: local.minute,
+      open: Number(candle.o),
+      high: Number(candle.h),
+      low: Number(candle.l),
+      close: Number(candle.c),
+      volume: Number(candle.v),
+      tradeCount: Number(candle.n),
+      notional: Number(candle.v) * Number(candle.c),
+    };
+  });
+  const snapshot = await fetchHyperliquidSnapshot(symbol);
+  cache.storeSnapshot(snapshot);
+  const latest = rows.at(-1);
+  return canonicalDataset({
+    provider: 'hyperliquid',
+    symbol,
+    providerSymbol: coin,
+    day: latest?.time.slice(0, 10) ?? '',
+    bars: rows,
+    metadata: {
+      markPx: snapshot.markPx,
+      midPx: snapshot.midPx,
+      spread: snapshot.spread,
+      spreadBps: snapshot.spreadBps,
+      funding: snapshot.funding,
+      openInterest: snapshot.openInterest,
+      note: '24/7 HIP-3 perpetual; not exchange equity tape',
+    },
+  });
+}
+
 const adapters = createAdapterRegistry([
   {
     name: 'yahoo',
@@ -290,6 +399,25 @@ const api = createHttpServer(async (request, response) => {
       if (adapters.list().includes(input.source)) {
         return responseJson(await cachedBacktest(input), response);
       }
+    }
+    if (request.url === '/api/market' && request.method === 'POST') {
+      const input = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+      if (input.provider === 'hyperliquid') {
+        const symbols = (input.symbols ?? ['NVDA.US', 'TSLA.US', 'AAPL.US'])
+          .map((symbol) => normalizeProviderSymbol(symbol, 'hyperliquid').symbol)
+          .filter(Boolean);
+        const datasets = await Promise.all(symbols.map(fetchHyperliquidLive));
+        return responseJson({
+          ok: true,
+          source: 'hyperliquid',
+          delayed: false,
+          paperOnly: true,
+          datasets,
+        }, response);
+      }
+    }
+    if (request.url === '/api/universe/hyperliquid' && request.method === 'GET') {
+      return responseJson(await fetchHyperliquidUniverse(), response);
     }
     const result = await dispatch(`http://127.0.0.1:8787${request.url}`, init);
     response.statusCode = result.status;
