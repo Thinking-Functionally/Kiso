@@ -165,6 +165,19 @@ eligible Top 20. It intentionally does not download 1-minute history for every
 market. Use the ranked universe to choose research symbols; full candle/L2 history
 is retained only for the selected symbols.
 
+Phase-1 US market history batch:
+
+```text
+POST /api/history/hyperliquid/us-equities
+{"days":7}
+```
+
+This selects every available `asset_class=equity-perp|index-perp` /
+`market_kind=hip3-perp` market from the latest universe snapshot. It resumes via SQLite freshness,
+downloads each candidate sequentially, and records successes/failures without
+turning one provider failure into a global success. It intentionally excludes
+index, commodity, FX, spot, synthetic-private and core-crypto products.
+
 `POST /api/backtest/universe` has no hidden Top-N candidate cap. Omit `limit` (or
 set it to `0`) to backtest every currently eligible market for the selected asset
 class and liquidity gates. Symbols are processed sequentially to respect provider
