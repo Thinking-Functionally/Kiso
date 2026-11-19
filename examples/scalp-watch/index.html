@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; object-src 'none'; base-uri 'none'"
+    />
+    <title>Scalp Watch — ORB monitor</title>
+  </head>
+  <body>
+    <main>
+      <header class="masthead">
+        <div>
+          <p class="eyebrow">KISO / XTERM / MINIFLARE</p>
+          <h1>Scalp Watch</h1>
+          <p class="subtitle">Opening-range breakout monitoring, replayed at terminal speed.</p>
+        </div>
+        <div id="connection" class="connection">local worker</div>
+      </header>
+
+      <section class="toolbar" aria-label="Monitor commands">
+        <button data-command="demo">Demo replay</button>
+        <button data-command="fake">Fake session</button>
+        <button data-command="run">Live poll</button>
+        <button data-command="pause">Pause</button>
+        <button data-command="check">Check</button>
+        <button data-command="backtest">Backtest</button>
+        <button data-command="config">Configure</button>
+        <button data-command="notify-test">Test alert</button>
+      </section>
+
+      <section class="terminal-frame">
+        <div class="window-bar"><span></span><span></span><span></span><p>scalp-watch · shell</p></div>
+        <div id="terminal" aria-label="Scalp Watch terminal"></div>
+      </section>
+
+      <footer>
+        <span>Research demo only. No orders. No investment advice.</span>
+        <span>Inspired by the MIT-licensed OpenBell / orb-ntfy reference design.</span>
+      </footer>
+    </main>
+    <script type="module" src="/src/main.cljs"></script>
+  </body>
+</html>

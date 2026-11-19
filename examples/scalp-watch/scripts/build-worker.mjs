@@ -1,0 +1,36 @@
+import { build } from 'esbuild';
+import { compile } from '@clojurewasm/kiso/compiler';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { dirname, resolve } from 'node:path';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const output = resolve(root, '.worker');
+await mkdir(output, { recursive: true });
+
+const source = await readFile(resolve(root, 'src/strategy.cljs'), 'utf8');
+await writeFile(
+  resolve(output, 'strategy.mjs'),
+  compile(source, { filename: 'scalp-watch/strategy.cljs', target: 'js' }).code,
+);
+
+const monitorSource = await readFile(resolve(root, 'src/monitor.cljs'), 'utf8');
+await writeFile(
+  resolve(output, 'monitor.mjs'),
+  compile(monitorSource, { filename: 'scalp-watch/monitor.cljs', target: 'js' }).code,
+);
+
+await build({
+  entryPoints: [resolve(root, 'worker/worker.mjs')],
+  outfile: resolve(output, 'worker.mjs'),
+  bundle: true,
+  format: 'esm',
+  platform: 'neutral',
+  target: 'es2022',
+  alias: {
+    'scalp-watch-strategy': resolve(output, 'strategy.mjs'),
+    'scalp-watch-monitor': resolve(output, 'monitor.mjs'),
+  },
+});
+
+console.log('Built .worker/worker.mjs');

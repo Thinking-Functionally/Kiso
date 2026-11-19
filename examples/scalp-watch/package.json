@@ -1,0 +1,27 @@
+{
+  "name": "scalp-watch",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "vite build && node scripts/build-worker.mjs",
+    "build:worker": "node scripts/build-worker.mjs",
+    "test": "node --test --test-concurrency=1 test/*.test.mjs && python3 test/futu_bridge.test.py",
+    "futu": "python3 futu_bridge/server.py",
+    "test:worker": "node --test --test-concurrency=1 test/worker.test.mjs"
+  },
+  "dependencies": {
+    "@clojurewasm/kiso": "file:../../packages/kiso",
+    "@xterm/addon-fit": "^0.10.0",
+    "@xterm/xterm": "^5.5.0",
+    "esbuild": "^0.25.12",
+    "miniflare": "4.20260730.0"
+  },
+  "devDependencies": {
+    "vite": "^6.0.0"
+  },
+  "overrides": {
+    "sharp": "^0.35.5",
+    "undici": "^7.30.1"
+  }
+}

@@ -1,0 +1,237 @@
+# Scalp Watch
+
+An independently implemented OpenBell / `orb-ntfy`-style opening-range-breakout
+monitor built with:
+
+- **Kiso** for the ClojureScript strategy and browser application;
+- **xterm.js** for the interactive terminal UI;
+- **Miniflare / workerd** for local Worker-runtime integration tests and development;
+- **Vite** for the browser.
+
+Scalp Watch is an original implementation and non-official clone. It does not copy
+OpenBell source code, GIFs, screenshots, notification text, or reference CSV files.
+Its synthetic market data is generated locally and deterministically.
+
+## Quick start
+
+```sh
+cd examples/scalp-watch
+npm install
+npm run dev
+```
+
+Open `http://127.0.0.1:5173`. It starts directly in the Python `orb.py demo`-style
+dashboard: title/status, ORB table, positions, VWAP, volume ratio, P&L, and event
+panel. The dev command starts Vite and an HTTP adapter around Miniflare at
+`127.0.0.1:8787`.
+
+Use the toolbar or type:
+
+```text
+help
+demo
+fake
+run
+pause
+check
+config
+backtest
+notify-test
+clear
+```
+
+`demo` always uses synthetic data and does not require internet access beyond the
+local Worker. The default replay is 271 one-minute bars for three symbols and does
+not send notifications. `fake` replays full-session scenarios including successful
+breakout/breakdown, failed breakout, and range; fake alerts are prefixed `[Fake data]`.
+
+To test the ORB algorithm against recent Yahoo history, choose the `yahoo` provider
+in `config` and run `backtest`. Scalp Watch requests up to 29 days of 1-minute bars,
+downloads them in Yahoo-compatible seven-day chunks, groups them by Taipei trading
+day, and runs the same Kiso strategy used for live monitoring. Yahoo's intraday
+retention and entitlement can change, so the returned history may be shorter.
+
+Local development caches downloaded Yahoo bars in `.data/scalp-watch.sqlite` using
+Node's built-in SQLite. The cache is refreshed after six hours and reused between
+runs. Backtest runs and results are recorded in `backtest_runs`; the database is
+gitignored and never sent to the browser. The UI reports whether data was
+refreshed or reused.
+
+Taiwan symbols use `2330.TW` / `6488.TWO`. US symbols can be entered as `AAPL`
+or `AAPL.US`; Scalp Watch normalizes them to `AAPL.US`, uses a 09:30 America/New_York
+opening range and sends plain `AAPL` to Yahoo. Futu receives `US.AAPL`.
+
+## Features
+
+- opening range high/low after a complete configurable window;
+- volume-confirmed long/short breakout;
+- `(high + low + close) / 3` volume-weighted VWAP;
+- rolling 10-bar mean volume;
+- range-end or midpoint stop modes;
+- target-R calculation;
+- conservative stop-first handling when a bar touches both exits;
+- per-symbol/per-side notification deduplication and closing summary;
+- synthetic replay, 20-session-per-symbol synthetic backtest, and delayed Yahoo polling;
+- fake replay, Yahoo/fake/CSV-dataset backtesting, and delayed Yahoo polling;
+- xterm settings wizard with non-secret preferences in browser `localStorage`;
+- Kiso monitor state for completed bars, maximum signal age, per-day deduplication,
+  failed-channel-only retry, and three-attempt abandonment;
+- ntfy, Telegram, Discord, Slack, LINE, Pushover, email upstream, and allowlisted
+  custom-webhook delivery;
+- a server-side authenticated Futu OpenD bridge for licensed real-time data.
+
+This project does not submit orders, track positions, account for taxes/fees/slippage,
+or provide investment advice.
+
+## Providers
+
+### Synthetic (`demo`)
+
+Default and safe for demos, tests, screenshots and strategy development. Every bar
+is fabricated and no performance number is a real-world claim.
+
+### Yahoo (`yahoo`)
+
+The Worker queries Yahoo chart endpoints server-side. The UI marks this data as
+delayed. The reference documentation reports approximately 20-minute Taiwan
+equity delay, but users must verify the current Yahoo/exchange terms, availability,
+and permission for their use. Do not redistribute provider data.
+
+### Futu OpenD bridge (`futu`)
+
+A browser or Cloudflare Worker does not directly speak to a private Futu OpenD
+connection. Configure a separate licensed service running Futu OpenD and return:
+
+```json
+{
+  "datasets": [
+    {
+      "symbol": "2330.TW",
+      "bars": [
+        {
+          "time": "2026-01-05T09:00:00+08:00",
+          "minute": 540,
+          "open": 100.0,
+          "high": 100.5,
+          "low": 99.8,
+          "close": 100.2,
+          "volume": 1200
+        }
+      ]
+    }
+  ]
+}
+```
+
+Set `FUTU_UPSTREAM_URL` to the service's exact HTTPS URL and
+`FUTU_UPSTREAM_TOKEN` to its bearer token. Redirects are rejected. The Futu bridge
+owns the OpenD connection and credentials and must implement authentication, rate
+limits, symbol allowlist, entitlement and provider-license checks.
+
+This repository includes the bridge:
+
+```sh
+pip install -r futu_bridge/requirements.txt
+export FUTU_BRIDGE_TOKEN='replace-with-a-long-random-token'
+export FUTU_OPEND_HOST=127.0.0.1
+export FUTU_OPEND_PORT=11111
+npm run futu
+```
+
+For local development set the same bearer token as `FUTU_UPSTREAM_TOKEN`,
+`FUTU_UPSTREAM_URL=http://127.0.0.1:8799/v1/bars`, and
+`FUTU_ALLOW_LOCAL_HTTP=true`. HTTP is accepted only for loopback with that explicit
+flag. Production must use HTTPS through a properly secured reverse proxy or private
+service. Futu/OpenD login credentials remain in the bridge machine and never enter
+the browser or Worker.
+
+### CSV backtest
+
+`POST /api/backtest` accepts `{ "source": "csv", "datasets": [...] }` with each
+dataset containing a symbol and OHLCV bars. Filenames/sessions are grouped by the
+client before submission. The same ClojureScript strategy handles CSV, Yahoo and
+synthetic input.
+
+## Configuration and secrets
+
+Copy `.env.example` to `.dev.vars` for local development:
+
+```sh
+cp .env.example .dev.vars
+```
+
+The dev server loads `.dev.vars` into Miniflare bindings. It is gitignored. Never
+paste credentials into the terminal wizard or browser code.
+
+Notification variables:
+
+- `NTFY_TOPIC`, optional `NTFY_TOKEN`
+- `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`
+- `DISCORD_WEBHOOK_URL`
+- `SLACK_WEBHOOK_URL`
+- `LINE_CHANNEL_ACCESS_TOKEN`, `LINE_TO`
+- `EMAIL_UPSTREAM_URL`, `EMAIL_UPSTREAM_TOKEN`, `EMAIL_TO`
+- `PUSHOVER_TOKEN`, `PUSHOVER_USER`
+- `WEBHOOK_URL`, `WEBHOOK_ALLOWLIST`
+
+`WEBHOOK_ALLOWLIST` is a comma-separated list of exact HTTPS origins. User requests
+cannot submit webhook or market URLs. If `ADMIN_TOKEN` is configured,
+`POST /api/notify` requires `Authorization: Bearer <ADMIN_TOKEN>`. Keep this token
+out of browser storage and use trusted server-side automation for production alerts.
+
+## Verification
+
+```sh
+npm run build
+npm test
+npm audit --omit=dev --audit-level=high
+```
+
+The tests compile the Kiso strategy, run it through the JavaScript backend, bundle
+the Worker, and execute it inside real Miniflare/workerd. They verify strategy edge
+cases, body and symbol validation, secret redaction, admin notification auth,
+synthetic feeds, and the authenticated market bridge.
+
+The scoped Miniflare dependency is pinned and its known vulnerable transitive
+`sharp`/`undici` versions are overridden in `package.json`. Do not replace this with
+unbounded `npm audit fix --force`.
+
+## API
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/health` | Runtime health |
+| `GET` | `/api/config` | Public provider/channel capability list; never secrets |
+| `GET` | `/api/demo?seed=42` | Deterministic synthetic datasets |
+| `POST` | `/api/analyze` | Validate and analyze OHLCV bars with Kiso strategy |
+| `POST` | `/api/backtest` | Synthetic backtest |
+| `POST` | `/api/backtest` | fake, Yahoo, or CSV-dataset backtest |
+| `POST` | `/api/monitor/tick` | Clojure monitor transition for completed bars |
+| `POST` | `/api/monitor/ack` | Persist per-channel delivery results in monitor state |
+| `POST` | `/api/monitor/summary` | Clojure close summary |
+| `POST` | `/api/market` | Yahoo or authenticated Futu fetch |
+| `POST` | `/api/notify` | Server-side notification dispatch |
+
+Workers do not provide SMTP sockets. Email parity therefore uses an authenticated
+HTTPS email-upstream service with the SMTP host, port, TLS, login, and recipients
+kept server-side.
+
+Requests use stable JSON errors. Unknown errors never include stack traces or
+credentials.
+
+## Production boundary
+
+Miniflare validates workerd-compatible behavior, not Cloudflare account policy,
+provider entitlement, availability, load, or production secret storage. Before a
+real deployment:
+
+1. configure Cloudflare secrets/bindings and `ALLOWED_ORIGIN`;
+2. set and use `ADMIN_TOKEN` from trusted automation;
+3. restrict egress and custom webhook origins;
+4. persist monitor state in a Durable Object or external transactional store; the
+   included in-memory Miniflare state adapter is intentionally not a production queue;
+5. add platform rate limits and request authentication for public routes;
+6. confirm Yahoo, Futu, exchange, and notification-provider terms;
+7. test on Cloudflare staging and monitor provider failures.
+
+See [SECURITY.md](./SECURITY.md) and [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).

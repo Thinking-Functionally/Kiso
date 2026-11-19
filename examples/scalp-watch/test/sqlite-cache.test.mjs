@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { test } from 'node:test';
+import { ScalpWatchCache } from '../scripts/sqlite-cache.mjs';
+
+test('SQLite cache upserts bars, groups sessions, and records backtest runs', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'scalp-watch-cache-'));
+  const cache = new ScalpWatchCache(join(directory, 'market.sqlite'));
+  try {
+    const dataset = {
+      symbol: 'AAPL.US',
+      day: '2026-11-18',
+      bars: [{
+        time: '2026-11-18T09:30:00-05:00',
+        minute: 570,
+        open: 270,
+        high: 271,
+        low: 269,
+        close: 270.5,
+        volume: 1000,
+      }],
+    };
+    cache.upsertDatasets([dataset], 'yahoo');
+    cache.upsertDatasets([{ ...dataset, bars: [{ ...dataset.bars[0], close: 270.75 }] }], 'yahoo');
+    assert.equal(cache.isFresh('AAPL.US', 'yahoo'), true);
+    const stored = cache.datasets(['AAPL.US'], 'yahoo', '2026-11-01');
+    assert.equal(stored.length, 1);
+    assert.equal(stored[0].bars.length, 1);
+    assert.equal(stored[0].bars[0].close, 270.75);
+    cache.recordRun(
+      { source: 'yahoo', symbols: ['AAPL.US'], options: { volFactor: 1.5 } },
+      { days: 1, signals: 1, winRate: 100, totalR: 2, averageR: 2 },
+    );
+    assert.equal(cache.db.prepare('SELECT COUNT(*) AS n FROM backtest_runs').get().n, 1);
+  } finally {
+    cache.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+});

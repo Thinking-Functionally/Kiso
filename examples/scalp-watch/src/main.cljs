@@ -1,0 +1,747 @@
+(ns scalp-watch.main
+  (:require [clojure.string :as string]
+            [scalp-watch.strategy :as strategy]))
+
+(js* "import { Terminal } from '@xterm/xterm';
+import { FitAddon } from '@xterm/addon-fit';
+import '@xterm/xterm/css/xterm.css';
+import './style.css';")
+
+(def default-config
+  {:symbols ["2330.TW" "2317.TW" "6488.TWO"]
+   :open-mins 15
+   :vol-factor 1.5
+   :stop-mode "range"
+   :target-r 2
+   :max-signal-age 5
+   :every-bar false
+   :provider "demo"
+   :speed 35})
+
+(def state (atom {:config default-config
+                  :monitor {}
+                  :event-seen {:ranges #{} :signals #{} :results #{}}
+                  :channels []
+                  :events []
+                  :sent []
+                  :datasets []
+                  :cursor 15
+                  :running false
+                  :timer nil
+                  :input ""
+                  :wizard nil
+                  :mode "idle"}))
+
+(def terminal
+  (js/Terminal.
+   #js {:cursorBlink true
+        :fontFamily "SFMono-Regular, Cascadia Code, monospace"
+        :fontSize 13
+        :lineHeight 1.25
+        :scrollback 1000
+        :theme #js {:background "#090c0a"
+                    :foreground "#dce7df"
+                    :cursor "#79d5a4"
+                    :selectionBackground "#2b5e45"
+                    :black "#101512"
+                    :red "#f1786d"
+                    :green "#62c98f"
+                    :yellow "#e2c56e"
+                    :blue "#77a9e8"
+                    :magenta "#c19be3"
+                    :cyan "#6cc8c8"
+                    :white "#dce7df"}}))
+
+(def fit-addon (js/FitAddon.))
+
+(def ansi-reset "\u001b[0m")
+(def ansi-green "\u001b[32m")
+(def ansi-red "\u001b[31m")
+(def ansi-yellow "\u001b[33m")
+(def ansi-cyan "\u001b[36m")
+(def ansi-dim "\u001b[2m")
+(def ansi-bold "\u001b[1m")
+
+(defn safe-terminal-text [value]
+  (.replace (str value) (js/RegExp. "[\\x00-\\x08\\x0B-\\x1A\\x1C-\\x1F\\x7F-\\x9F]" "g") ""))
+
+(defn write! [value]
+  (.write terminal (safe-terminal-text value)))
+
+(defn line! [& values]
+  (.writeln terminal (safe-terminal-text (apply str values))))
+
+(defn fixed [value width]
+  (let [text (str value)
+        clipped (if (> (count text) width) (subs text 0 width) text)]
+    (.padEnd clipped width " ")))
+
+(defn number-fixed [value digits width]
+  (fixed (.toFixed (js/Number. value) digits) width))
+
+(defn config-path [id]
+  (case id
+    :symbols [:symbols]
+    :open-mins [:open-mins]
+    :vol-factor [:vol-factor]
+    :stop-mode [:stop-mode]
+    :target-r [:target-r]
+    :max-signal-age [:max-signal-age]
+    :every-bar [:every-bar]
+    :provider [:provider]
+    nil))
+
+(defn load-config! []
+  (try
+    (let [saved (js/localStorage.getItem "scalp-watch-config")]
+      (when saved
+        (swap! state assoc
+               :config
+               (merge default-config
+                      (js->clj (js/JSON.parse saved) :keywordize-keys true)))))
+    (catch :default _ nil)))
+
+(defn save-config! []
+  (js/localStorage.setItem "scalp-watch-config"
+                           (js/JSON.stringify (clj->js (:config @state)))))
+
+(defn parse-response [response]
+  (-> (.text response)
+      (.then (fn [body]
+               (let [data (if (= body "")
+                            {}
+                            (js->clj (js/JSON.parse body) :keywordize-keys true))]
+                 (if (.-ok response)
+                   data
+                   (throw (js/Error. (str (get data :error "request-failed"))))))))))
+
+(defn request [path options]
+  (-> (js/fetch path (or options #js {}))
+      (.then parse-response)))
+
+(defn post-json [path body]
+  (request path #js {:method "POST"
+                     :headers #js {"content-type" "application/json"}
+                     :body (js/JSON.stringify (clj->js body))}))
+
+(defn show-error! [error]
+  (line! ansi-red "ERROR " ansi-reset (.-message error)))
+
+(defn with-prompt! []
+  (write! (str ansi-cyan "scalp-watch> " ansi-reset)))
+
+(defn strategy-options [config]
+  {:symbol ""
+   :market-open 540
+   :open-mins (:open-mins config)
+   :vol-factor (:vol-factor config)
+   :stop-mode (:stop-mode config)
+   :target-r (:target-r config)
+   :every-bar (:every-bar config)
+   :max-signal-age (:max-signal-age config)})
+
+(defn row-analysis [dataset cursor config]
+  (let [bars (vec (take cursor (:bars dataset)))
+        symbol (:symbol dataset)
+        options (assoc (strategy-options config)
+                       :symbol symbol
+                       :market-open (if (.endsWith (str symbol) ".US") 570 540))]
+    (strategy/analyze {:bars bars :options options})))
+
+(defn latest-position [analysis]
+  (last (:positions analysis)))
+
+(defn color-value [value]
+  (cond (> value 0) ansi-green (< value 0) ansi-red :else ansi-dim))
+
+(defn position-bar [price rng]
+  (if-not rng
+    "forming"
+    (let [orh (:orh rng)
+          orl (:orl rng)
+          pct (if (> price orh)
+                (* 100 (/ (- price orh) orh))
+                (if (< price orl) (* 100 (/ (- price orl) orl)) 0))
+          fraction (if (= orh orl) 0.5 (/ (- price orl) (- orh orl)))
+          marker (min 9 (max 0 (js/Math.round (* 9 fraction))))]
+      (cond
+        (> price orh) (str "▲ " (.toFixed (js/Number. pct) 2) "%")
+        (< price orl) (str "▼ " (.toFixed (js/Number. pct) 2) "%")
+        :else (str "L" (apply str (repeat marker "─")) "●"
+                   (apply str (repeat (- 9 marker) "─")) "H")))))
+
+(defn event! [text & {:keys [kind]}]
+  (let [date (js/Date.)
+        clock (str (.padStart (str (.getHours date)) 2 "0") ":"
+                   (.padStart (str (.getMinutes date)) 2 "0") ":"
+                   (.padStart (str (.getSeconds date)) 2 "0"))]
+    (swap! state update :events
+           #(vec (take-last 12 (conj % {:text (str clock "  " text)
+                                        :kind (or kind :dim)}))))))
+
+(defn track-row-events! [dataset cursor config]
+  (let [analysis (row-analysis dataset cursor config)
+        rng (:range analysis)
+        symbol (:symbol dataset)]
+    (when (and rng (not (contains? (get-in @state [:event-seen :ranges]) symbol)))
+      (swap! state update-in [:event-seen :ranges] conj symbol)
+      (event! (str symbol " opening range set ORH "
+                  (.toFixed (js/Number. (:orh rng)) 2) " / ORL "
+                  (.toFixed (js/Number. (:orl rng)) 2))))
+    (doseq [signal (:signals analysis)]
+      (let [key (str symbol "/" (:side signal) "/" (:minute signal))]
+        (when (not (contains? (get-in @state [:event-seen :signals]) key))
+          (swap! state update-in [:event-seen :signals] conj key)
+          (event! (str symbol " "
+                      (if (= (:side signal) "long") "long breakout" "short breakdown")
+                      " " (.toFixed (js/Number. (:price signal)) 2)
+                      " at " (:time signal))
+                  :kind (keyword (:side signal))))))
+    (doseq [position (:positions analysis)]
+      (when (not= (:reason position) "close")
+        (let [signal (:signal position)
+              key (str symbol "/" (:side signal) "/" (:minute signal) "/" (:reason position))]
+          (when (not (contains? (get-in @state [:event-seen :results]) key))
+            (swap! state update-in [:event-seen :results] conj key)
+            (event! (str symbol " result "
+                        (.toFixed (js/Number. (:price signal)) 2) " -> "
+                        (.toFixed (js/Number. (:price position)) 2) " "
+                        (:reason position) " "
+                        (if (>= (:r position) 0) "+" "")
+                        (.toFixed (js/Number. (:r position)) 2) "R")
+                    :kind (keyword (:side signal)))))))))
+
+(defn track-events! []
+  (let [{:keys [datasets cursor config]} @state]
+    (doseq [dataset datasets]
+      (track-row-events! dataset cursor config))))
+
+(defn event-color [kind]
+  (case kind
+    :long ansi-green
+    :short ansi-red
+    :success ansi-green
+    :error ansi-red
+    ansi-dim))
+
+(defn previous-close [dataset]
+  (or (get dataset :prev-close) (get (first (:bars dataset)) :close)))
+
+(defn terminal-clock []
+  (.toLocaleString (js/Date.) "en-CA"
+                   #js {:hour12 false
+                        :year "numeric" :month "2-digit" :day "2-digit"
+                        :hour "2-digit" :minute "2-digit" :second "2-digit"}))
+
+(defn render-row [dataset cursor config]
+  (let [analysis (row-analysis dataset cursor config)
+        latest (:latest analysis)
+        rng (:range analysis)
+        position (latest-position analysis)
+        close (get latest :close 0)
+        previous (previous-close dataset)
+        change (if (and previous (not= previous 0))
+                 (* 100 (/ (- close previous) previous)) 0)
+        vwap (get latest :vwap 0)
+        volume-ratio (let [ma (get latest :vol-ma10 0)]
+                       (if (> ma 0) (/ (get latest :volume 0) ma) 0))
+        signal (:signal position)
+        side (:side signal)
+        r (get position :r 0)
+        reason (get position :reason "close")
+        range-text (if rng
+                     (str "H " (.toFixed (js/Number. (:orh rng)) 2)
+                          "/L " (.toFixed (js/Number. (:orl rng)) 2))
+                     "forming")
+        position-text (position-bar close rng)
+        position-color (if-not rng ansi-yellow
+                         (if (> close (:orh rng)) ansi-green
+                           (if (< close (:orl rng)) ansi-red ansi-yellow)))
+        signal-text (if signal
+                      (str (if (= side "long") "▲ LONG " "▼ SHORT ")
+                           (.toFixed (js/Number. (:price signal)) 2) " "
+                           (if (= reason "close") "" (str reason " "))
+                           (.toFixed (js/Number. r) 2) "R")
+                      "waiting")]
+    (str (fixed (:symbol dataset) 10)
+         (color-value change) (fixed (.toFixed (js/Number. close) 2) 10) ansi-reset
+         (color-value change)
+         (fixed (str (if (>= change 0) "+" "")
+                     (.toFixed (js/Number. change) 2) "%") 10)
+         ansi-reset
+         (fixed range-text 22)
+         position-color (fixed position-text 16) ansi-reset
+         (fixed (str (.toFixed (js/Number. vwap) 2) (if (>= close vwap) " ↑" " ↓")) 12)
+         (if (>= volume-ratio (:vol-factor config)) ansi-yellow ansi-dim)
+         (fixed (str (.toFixed (js/Number. volume-ratio) 1) "x") 8) ansi-reset
+         (if (= side "long") ansi-green (if (= side "short") ansi-red ansi-dim))
+         signal-text ansi-reset)))
+
+(defn render-board! []
+  (let [{:keys [datasets cursor config mode events]} @state
+        max-cursor (apply max 1 (map #(count (:bars %)) datasets))
+        progress (min 100 (* 100 (/ cursor max-cursor)))]
+    (.clear terminal)
+    (write! "\u001b[2J\u001b[H")
+    (line! ansi-bold ansi-green " ORB OPENING RANGE BREAKOUT MONITOR " ansi-reset
+           ansi-bold " " (terminal-clock) " " ansi-reset ansi-yellow mode ansi-reset)
+    (line! ansi-dim
+           " range " (:open-mins config) "m | volume >= " (:vol-factor config)
+           "x | stop " (:stop-mode config) " | target " (:target-r config)
+           "R | poll 30s | " (:provider config) " | progress "
+           (.toFixed progress 0) "%" ansi-reset)
+    (line!)
+    (line! ansi-bold ansi-cyan
+           (fixed "SYMBOL" 10) (fixed "LAST" 10) (fixed "CHANGE" 10)
+           (fixed "OPEN RANGE" 22) (fixed "POSITION" 16) (fixed "VWAP" 12)
+           (fixed "VOL" 8) "SIGNAL / P&L" ansi-reset)
+    (line! ansi-dim (apply str (repeat 116 "━")) ansi-reset)
+    (doseq [dataset datasets] (line! (render-row dataset cursor config)))
+    (line!)
+    (line! ansi-cyan "┌─ EVENTS " (apply str (repeat 96 "─")) ansi-reset)
+    (if (seq events)
+      (doseq [item (take-last 12 events)]
+        (line! "│ " (event-color (:kind item)) (:text item) ansi-reset))
+      (line! "│ " ansi-dim "No events" ansi-reset))
+    (line! ansi-cyan "└" (apply str (repeat 105 "─")) ansi-reset)
+    (line! ansi-dim
+           "Synthetic data is fabricated; Yahoo may be delayed. No orders; fees/tax/slippage excluded."
+           ansi-reset)))
+
+(defn notify-position! [position]
+  (let [signal (:signal position)
+        key (str (:symbol signal) "/" (:side signal) "/" (:minute signal))]
+    (when (and (some? signal)
+               (seq (:channels @state))
+               (not (some #(= % key) (:sent @state))))
+      (swap! state update :sent conj key)
+      (let [direction (if (= (:side signal) "long") "LONG" "SHORT")
+            prefix (if (= (:mode @state) "[fake data] full session") "[Fake data] " "")
+            title (str prefix (:symbol signal) " " direction " " (:price signal))
+            message (str "Stop " (:stop signal) " | Target " (:target signal)
+                         " | VWAP " (.toFixed (js/Number. (:vwap signal)) 2)
+                         " | Volume " (.toFixed (js/Number. (:vol-ratio signal)) 1) "x")]
+        (-> (post-json "/api/notify" {:title title :message message :tags [direction]})
+            (.catch (fn [error]
+                      (line! ansi-red "Notification failed: " (.-message error) ansi-reset))))))))
+
+(defn notify-current-signals! []
+  (let [{:keys [datasets cursor config]} @state]
+    (doseq [dataset datasets]
+      (doseq [position (:positions (row-analysis dataset cursor config))]
+        (notify-position! position)))))
+
+(defn session-positions []
+  (let [{:keys [datasets cursor config]} @state]
+    (mapcat (fn [dataset]
+              (:positions (row-analysis dataset cursor config)))
+            datasets)))
+
+(defn notify-summary! []
+  (when (seq (:channels @state))
+    (let [positions (session-positions)
+          total-r (reduce + 0 (map :r positions))]
+      (-> (post-json "/api/notify"
+                     {:title "Scalp Watch session summary"
+                      :message (str (count positions) " signals, total "
+                                    (.toFixed (js/Number. total-r) 2)
+                                    "R. Synthetic/research data; costs excluded.")
+                      :tags ["checkered_flag"]})
+          (.catch (fn [error]
+                    (line! ansi-red "Summary failed: " (.-message error) ansi-reset)))))))
+
+(defn finish-close-results! []
+  (doseq [position (session-positions)]
+    (when (= (:reason position) "close")
+      (let [signal (:signal position)
+            key (str (:symbol signal) "/" (:side signal) "/" (:minute signal) "/close")]
+        (when (not (contains? (get-in @state [:event-seen :results]) key))
+          (swap! state update-in [:event-seen :results] conj key)
+          (event! (str (:symbol signal) " result "
+                      (.toFixed (js/Number. (:price signal)) 2) " -> "
+                      (.toFixed (js/Number. (:price position)) 2) " close "
+                      (if (>= (:r position) 0) "+" "")
+                      (.toFixed (js/Number. (:r position)) 2) "R")
+                  :kind (keyword (:side signal))))))))
+
+(defn finish-replay! []
+  (swap! state assoc :running false :timer nil :mode "complete")
+  (finish-close-results!)
+  (let [positions (vec (session-positions))
+        total-r (reduce + 0 (map :r positions))]
+    (event! (str "EOD summary " (count positions) " trades / total "
+                 (if (>= total-r 0) "+" "")
+                 (.toFixed (js/Number. total-r) 2) "R")
+            :kind :success))
+  (event! "Replay complete; all bars processed")
+  (render-board!)
+  (notify-summary!))
+
+(declare advance-replay!)
+
+(defn schedule-replay! []
+  (let [timer (js/setTimeout advance-replay! (get-in @state [:config :speed] 35))]
+    (swap! state assoc :timer timer)))
+
+(defn advance-replay! []
+  (let [{:keys [datasets cursor running mode]} @state
+        max-cursor (apply max 0 (map #(count (:bars %)) datasets))]
+    (when running
+      (if (< cursor max-cursor)
+        (do
+          (swap! state update :cursor inc)
+          (track-events!)
+          (when (not= mode "demo replay") (notify-current-signals!))
+          (render-board!)
+          (schedule-replay!))
+        (finish-replay!)))))
+
+(defn stop-timer! []
+  (when-let [timer (:timer @state)]
+    (js/clearTimeout timer))
+  (swap! state assoc :timer nil))
+
+(defn start-demo! []
+  (stop-timer!)
+  (swap! state assoc :sent [] :events [] :monitor {}
+         :event-seen {:ranges #{} :signals #{} :results #{}})
+  (event! "Generating deterministic synthetic session")
+  (-> (request "/api/demo?seed=42" nil)
+      (.then (fn [payload]
+               (swap! state assoc :datasets (:datasets payload) :cursor 16
+                      :running true :mode "demo replay")
+               (event! (str "Loaded " (count (:datasets payload)) " symbols"))
+               (track-events!)
+               (render-board!)
+               (schedule-replay!)))
+      (.catch (fn [error]
+                (event! (str "Demo feed failed: " (.-message error)))
+                (show-error! error)))))
+
+(defn start-fake! []
+  (stop-timer!)
+  (swap! state assoc :sent [] :events [] :monitor {}
+         :event-seen {:ranges #{} :signals #{} :results #{}})
+  (event! "Generating fake scenario session")
+  (-> (request "/api/fake?seed=7" nil)
+      (.then (fn [payload]
+               (swap! state assoc :datasets (:datasets payload) :cursor 16
+                      :running true :mode "[fake data] full session")
+               (event! (str "Loaded " (count (:datasets payload)) " fake scenarios"))
+               (track-events!)
+               (render-board!)
+               (schedule-replay!)))
+      (.catch (fn [error]
+                (event! (str "Fake feed failed: " (.-message error)))
+                (show-error! error)))))
+
+(declare poll-live!)
+
+(defn schedule-live-poll! []
+  (when (:running @state)
+    (let [timer (js/setTimeout poll-live! 30000)]
+      (swap! state assoc :timer timer))))
+
+(defn market-clock []
+  (let [symbols (get-in @state [:config :symbols])
+        us? (some #(.endsWith (str %) ".US") symbols)
+        timezone (if us? "America/New_York" "Asia/Taipei")
+        parts (js/Array.from
+               (.formatToParts
+                (js/Intl.DateTimeFormat.
+                 "en-CA"
+                 #js {:timeZone timezone
+                      :year "numeric" :month "2-digit" :day "2-digit"
+                      :hour "2-digit" :minute "2-digit" :hourCycle "h23"})
+                (js/Date.)))
+        part (fn [type]
+               (.-value (first (filter #(= (.-type %) type) parts))))]
+    {:day (str (part "year") "-" (part "month") "-" (part "day"))
+     :minute (+ (* 60 (js/parseInt (part "hour") 10))
+                (js/parseInt (part "minute") 10))}))
+
+(defn deliver-monitor-notification [item]
+  (-> (post-json "/api/notify" (:payload item))
+      (.then (fn [result]
+               {:key (:key item)
+                :failed (vec (map :channel (filter #(not (:ok %)) (:results result))))}))
+      (.catch (fn [_]
+                {:key (:key item) :failed (:channels item)}))))
+
+(defn acknowledge! [tick]
+  (if (and (seq (:channels @state)) (seq (:notifications tick)))
+    (-> (js/Promise.all (clj->js (vec (map deliver-monitor-notification
+                                          (:notifications tick)))))
+        (.then (fn [deliveries]
+                 (let [results (js->clj deliveries :keywordize-keys true)]
+                   (doseq [result results]
+                     (when (seq (:failed result))
+                       (event! (str "Notification failed: " (:key result) " -> "
+                                    (string/join ", " (:failed result))))))
+                   (post-json "/api/monitor/ack"
+                              {:state (:state tick) :results results}))))
+        (.then (fn [payload]
+                 (swap! state assoc :monitor (:state payload)))))
+    (swap! state assoc :monitor (:state tick))))
+
+(defn process-monitor-tick! [payload]
+  (let [clock (market-clock)]
+    (-> (post-json "/api/monitor/tick"
+                   {:state (:monitor @state)
+                    :day (:day clock)
+                    :nowMinute (:minute clock)
+                    :datasets (:datasets payload)
+                    :channels (:channels @state)
+                    :options (strategy-options (:config @state))})
+        (.then (fn [result]
+                 (acknowledge! result)
+                 (doseq [item (:notifications result)]
+                   (event! (get-in item [:payload :title])))
+                 (track-events!)))
+        (.catch (fn [error]
+                  (event! (str "Monitor tick failed: " (.-message error)))
+                  (show-error! error))))))
+
+(defn poll-live! []
+  (let [config (:config @state)
+        provider (:provider config)]
+    (-> (post-json "/api/market" {:provider provider :symbols (:symbols config)})
+        (.then (fn [payload]
+                 (let [datasets (:datasets payload)]
+                   (swap! state assoc
+                          :datasets datasets
+                          :cursor (apply max 0 (map #(count (:bars %)) datasets))
+                          :running true
+                          :mode (str "live / " provider
+                                     (if (:delayed payload) " / delayed" "")))
+                   (event! (str provider " updated " (count datasets) " symbols"))
+                   (process-monitor-tick! payload)
+                   (render-board!)
+                   (schedule-live-poll!))))
+        (.catch (fn [error]
+                  (event! (str provider " fetch failed: " (.-message error)))
+                  (show-error! error)
+                  (schedule-live-poll!))))))
+
+(defn start-live! []
+  (stop-timer!)
+  (let [provider (get-in @state [:config :provider])]
+    (cond
+      (= provider "demo") (start-demo!)
+      (= provider "fake") (start-fake!)
+      :else
+      (do
+        (write! (str ansi-yellow
+                     "Polling " provider
+                     " every 30 seconds; provider entitlement and terms still apply..."
+                     ansi-reset "\r\n"))
+        (swap! state assoc :running true :sent [] :monitor {})
+        (poll-live!)))))
+
+(defn pause! []
+  (stop-timer!)
+  (swap! state assoc :running false :mode "paused")
+  (event! "Monitor paused")
+  (when (seq (:datasets @state)) (render-board!)))
+
+(defn check! []
+  (-> (request "/api/config" nil)
+      (.then (fn [payload]
+               (line!)
+               (line! ansi-green "Worker OK" ansi-reset
+                      "  runtime providers: " (string/join ", " (:providers payload)))
+               (line! "Configured notifications: "
+                      (if (seq (:notify-channels payload))
+                        (string/join ", " (:notify-channels payload))
+                        "none (secrets stay in .dev.vars)"))
+               (line! "Yahoo is delayed; Futu OpenD credentials remain in the authenticated bridge.")
+               (line! "Email upstream: "
+                      (if (get-in payload [:email :available]) "configured" "not configured"))
+               (event! "Configuration check complete")))
+      (.catch show-error!)))
+
+(defn backtest! []
+  (let [config (:config @state)
+        source (if (= (:provider config) "yahoo") "yahoo" "fake")
+        days (if (= source "yahoo") 29 20)]
+    (line!)
+    (line! ansi-dim
+           (if (= source "yahoo")
+             "Downloading recent Yahoo 1-minute history (Yahoo may cap this to about 30 days)..."
+             "Running 20 independent fake sessions per symbol...")
+           ansi-reset)
+    (-> (post-json "/api/backtest" {:days days
+                                    :source source
+                                    :symbols (:symbols config)
+                                    :options (strategy-options config)})
+        (.then (fn [result]
+                 (line!)
+                 (line! ansi-bold
+                        (if (= source "yahoo") "BACKTEST / YAHOO HISTORY" "BACKTEST / FAKE DATA")
+                        ansi-reset)
+                 (line! "Source     " (:source result))
+                 (line! "Cache      " (if (get-in result [:cache :database])
+                                      (str (get-in result [:cache :database])
+                                           (if (get-in result [:cache :refreshed]) " / refreshed" " / reused"))
+                                      "none"))
+                 (line! "Sessions   " (:days result))
+                 (line! "Signals    " (:signals result))
+                 (line! "Win rate   " (.toFixed (js/Number. (:win-rate result)) 1) "%")
+                 (line! "Total R    " (.toFixed (js/Number. (:total-r result)) 2))
+                 (line! "Average R  " (.toFixed (js/Number. (:average-r result)) 2))
+                 (line! ansi-dim
+                        (if (= source "yahoo")
+                          "Yahoo history is limited/delayed research data; excludes fees, tax, slippage and position sizing."
+                          "Synthetic research only; excludes fees, tax, slippage and position sizing.")
+                        ansi-reset)
+                 (with-prompt!)))
+        (.catch show-error!))))
+
+(defn notify-test! []
+  (-> (post-json "/api/notify" {:title "Scalp Watch test"
+                                 :message "Synthetic connectivity test. No market signal was sent."
+                                 :tags ["white_check_mark"]})
+      (.then (fn [result]
+               (doseq [item (:results result)]
+                 (line! (if (:ok item) ansi-green ansi-red)
+                        (:channel item) " "
+                        (if (:ok item) "OK" (:error item))
+                        ansi-reset))
+               (with-prompt!)))
+      (.catch show-error!)))
+
+(def wizard-fields
+  [{:id :symbols :prompt "Symbols, comma separated"}
+   {:id :open-mins :prompt "Opening range minutes (1-60)"}
+   {:id :vol-factor :prompt "Volume factor (0.1-20)"}
+   {:id :stop-mode :prompt "Stop mode (range|mid)"}
+   {:id :target-r :prompt "Target R (0.1-20)"}
+   {:id :max-signal-age :prompt "Maximum signal age in minutes (0-1440)"}
+   {:id :every-bar :prompt "Every matching bar? (true|false)"}
+   {:id :provider :prompt "Provider (yahoo|futu|fake|demo)"}])
+
+(defn current-wizard! []
+  (get wizard-fields (get (:wizard @state) :index 0)))
+
+(defn ask-wizard! []
+  (if-let [field (current-wizard!)]
+    (write! (str ansi-yellow (:prompt field) ansi-reset " ["
+                 (get-in @state (into [:config] (config-path (:id field)))) "]: "))
+    (do
+      (save-config!)
+      (swap! state assoc :wizard nil)
+      (line! ansi-green "Configuration saved locally. Notification credentials remain server-side." ansi-reset)
+      (with-prompt!))))
+
+(defn start-wizard! []
+  (swap! state assoc :wizard {:index 0})
+  (line!)
+  (line! ansi-bold "CONFIGURATION WIZARD" ansi-reset)
+  (line! ansi-dim "Press Enter to keep the current value." ansi-reset)
+  (ask-wizard!))
+
+(defn parse-wizard-value [id raw]
+  (let [trimmed (string/trim raw)]
+    (if (= trimmed "")
+      (get-in @state (into [:config] (config-path id)))
+      (case id
+        :symbols (vec (filter #(not= % "") (map string/trim (string/split trimmed #","))))
+        :open-mins (js/parseInt trimmed 10)
+        :vol-factor (js/parseFloat trimmed)
+        :stop-mode (string/lower-case trimmed)
+        :target-r (js/parseFloat trimmed)
+        :max-signal-age (js/parseInt trimmed 10)
+        :every-bar (= (string/lower-case trimmed) "true")
+        :provider (string/lower-case trimmed)
+        trimmed))))
+
+(defn wizard-input! [raw]
+  (let [field (current-wizard!)
+        value (parse-wizard-value (:id field) raw)
+        config (assoc-in (:config @state) (config-path (:id field)) value)
+        validation (post-json "/api/backtest"
+                              {:days 1
+                               :symbols ["2330.TW"]
+                               :options (strategy-options config)})]
+    (-> validation
+        (.then (fn [_]
+                 (swap! state assoc
+                        :config config
+                        :wizard {:index (inc (get-in @state [:wizard :index] 0))})
+                 (ask-wizard!)))
+        (.catch (fn [error]
+                  (line! ansi-red (.-message error) ansi-reset)
+                  (ask-wizard!))))))
+
+(defn command! [raw]
+  (let [trimmed (string/trim raw)
+        command (first (string/split trimmed #"\s+"))]
+    (cond
+      (= command "") (with-prompt!)
+      (= command "help")
+      (do
+        (line!)
+        (line! "demo | fake | run | pause | check | config | backtest | notify-test | clear | help")
+        (line! ansi-dim
+               "No credentials enter this terminal. Put notification secrets in .dev.vars."
+               ansi-reset)
+        (with-prompt!))
+      (= command "demo") (start-demo!)
+      (= command "fake") (start-fake!)
+      (= command "run") (start-live!)
+      (= command "pause") (pause!)
+      (= command "stop") (pause!)
+      (= command "check") (check!)
+      (= command "config") (start-wizard!)
+      (= command "backtest") (backtest!)
+      (= command "notify-test") (notify-test!)
+      (= command "clear") (do (.clear terminal) (with-prompt!))
+      :else (do
+              (line! ansi-red "Unknown command: " command ansi-reset)
+              (with-prompt!)))))
+
+(defn submit-input! []
+  (let [raw (:input @state)]
+    (swap! state assoc :input "")
+    (write! "\r\n")
+    (if (:wizard @state)
+      (wizard-input! raw)
+      (command! raw))))
+
+(defn terminal-data! [data]
+  (cond
+    (= data "\r") (submit-input!)
+    (= data "\u007f")
+    (when (seq (:input @state))
+      (swap! state update :input #(subs % 0 (dec (count %))))
+      (write! "\b \b"))
+    (and (not (re-find #"[\\x00-\\x1F\\x7F]" data))
+         (< (count (:input @state)) 400))
+    (do
+      (swap! state update :input str data)
+      (write! data))))
+
+(defn install-ui! []
+  (.open terminal (js/document.getElementById "terminal"))
+  (.loadAddon terminal fit-addon)
+  (.fit fit-addon)
+  (.onData terminal terminal-data!)
+  (js/window.addEventListener "resize" (fn [_] (.fit fit-addon)))
+  (doseq [button (js/Array.from (js/document.querySelectorAll "[data-command]"))]
+    (.addEventListener button "click"
+                       (fn [_]
+                         (swap! state assoc :input "")
+                         (command! (.. button -dataset -command)))))
+  (load-config!)
+  (-> (request "/api/config" nil)
+      (.then (fn [payload]
+               (swap! state assoc :channels (:notify-channels payload))
+               (set! (.-textContent (js/document.getElementById "connection"))
+                     "workerd online")
+               (start-demo!)))
+      (.catch (fn [_]
+                (let [element (js/document.getElementById "connection")]
+                  (set! (.-textContent element) "worker offline")
+                  (.add (.-classList element) "offline"))))))
+
+(install-ui!)
