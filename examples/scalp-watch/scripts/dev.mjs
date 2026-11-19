@@ -433,7 +433,9 @@ function paperTradesForPayload(payload) {
     if (!latest) continue;
     for (const trade of cache.openPaperTrades(day)) {
       if (trade.symbol !== dataset.symbol) continue;
-      if (trade.side === 'long' && latest.low <= trade.stop) {
+      if (latest.minute >= 960) {
+        cache.closePaperTrade(trade.id, { price: latest.close, minute: latest.minute, reason: 'close' });
+      } else if (trade.side === 'long' && latest.low <= trade.stop) {
         cache.closePaperTrade(trade.id, { price: trade.stop, minute: latest.minute, reason: 'stop' });
       } else if (trade.side === 'short' && latest.high >= trade.stop) {
         cache.closePaperTrade(trade.id, { price: trade.stop, minute: latest.minute, reason: 'stop' });
@@ -455,6 +457,21 @@ function paperTradesForPayload(payload) {
     }
   }
   return results;
+}
+
+function settleCachedPaperTrades() {
+  for (const trade of cache.openPaperTrades()) {
+    const sessions = cache.datasets([trade.symbol], 'hyperliquid', trade.day)
+      .filter((session) => session.day === trade.day);
+    const last = sessions.flatMap((session) => session.bars).at(-1);
+    if (last && last.minute >= 960) {
+      cache.closePaperTrade(trade.id, {
+        price: last.close,
+        minute: last.minute,
+        reason: 'close',
+      });
+    }
+  }
 }
 
 const adapters = createAdapterRegistry([
@@ -687,13 +704,24 @@ const api = createHttpServer(async (request, response) => {
           .map((symbol) => normalizeProviderSymbol(symbol, 'hyperliquid').symbol)
           .filter(Boolean);
         const datasets = [];
-        for (const symbol of symbols) datasets.push(await fetchHyperliquidLive(symbol));
+        const failedSymbols = [];
+        for (const symbol of symbols) {
+          try {
+            datasets.push(await fetchHyperliquidLive(symbol));
+          } catch (error) {
+            failedSymbols.push({
+              symbol,
+              error: error instanceof Error ? error.message : 'market-fetch-failed',
+            });
+          }
+        }
         const payload = {
-          ok: true,
+          ok: datasets.length > 0,
           source: 'hyperliquid',
           delayed: false,
           paperOnly: true,
           datasets,
+          failedSymbols,
         };
         payload.paper = {
           open: paperTradesForPayload(payload),
@@ -708,6 +736,7 @@ const api = createHttpServer(async (request, response) => {
       return responseJson({ ok: true, open: cache.openPaperTrades(input.day), summary: cache.paperSummary(input.day) }, response);
     }
     if (request.url === '/api/paper' && request.method === 'GET') {
+      settleCachedPaperTrades();
       return responseJson({ ok: true, open: cache.openPaperTrades(), summary: cache.paperSummary() }, response);
     }
     if (request.url === '/api/universe/hyperliquid' && request.method === 'GET') {

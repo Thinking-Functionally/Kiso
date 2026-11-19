@@ -20,6 +20,8 @@ import './style.css';")
 
 (def state (atom {:config default-config
                   :event-offset 0
+                  :candidate-symbols []
+                  :live-index 0
                   :monitor {}
                   :event-seen {:ranges #{} :signals #{} :results #{}}
                   :channels []
@@ -571,25 +573,32 @@ import './style.css';")
 ; Fetches live/provider data, updates state, runs monitor logic and reschedules.
 (defn poll-live! []
   (let [config (:config @state)
-        provider (:provider config)]
-    (-> (post-json "/api/market" {:provider provider :symbols (:symbols config)})
+        provider (:provider config)
+        all-symbols (if (seq (:candidate-symbols @state))
+                      (:candidate-symbols @state)
+                      (:symbols config))
+        live-index (:live-index @state)
+        batch-size 8
+        batch (vec (take batch-size (drop live-index (cycle all-symbols))))]
+    (-> (post-json "/api/market" {:provider provider :symbols batch})
         (.then (fn [payload]
-                 (let [datasets (:datasets payload)]
+                 (let [datasets (:datasets payload)
+                       next-index (if (seq all-symbols)
+                                    (mod (+ live-index batch-size) (count all-symbols))
+                                    0)]
                    (swap! state assoc
                           :datasets datasets
                           :cursor (apply max 0 (map #(count (:bars %)) datasets))
                           :running true
-                          :mode (str "live / " provider
-                                     (cond
-                                       (= provider "hyperliquid") " / perp / paper-only"
-                                       (:delayed payload) " / delayed"
-                                       :else "")))
-                   (event! (str provider " updated " (count datasets) " symbols"))
-                   (when (:paper payload)
-                     (event! (str "Paper: "
-                                  (count (get-in payload [:paper :open])) " open / "
-                                  (.toFixed (js/Number. (get-in payload [:paper :summary :total-r] 0)) 2)
-                                  "R total") :kind :success))
+                          :live-index next-index
+                          :mode (str "live / " provider " / batch "
+                                     (if (seq all-symbols)
+                                       (str (inc live-index) "-" (+ live-index (count batch)) "/" (count all-symbols))
+                                       "0")
+                                     " / paper-only"))
+                   (event! (str provider " updated " (count datasets) " of " (count all-symbols) " candidates"))
+                   (doseq [failure (:failed-symbols payload)]
+                     (event! (str "Fetch failed: " (:symbol failure) " " (:error failure)) :kind :error))
                    (process-monitor-tick! payload)
                    (render-board!)
                    (schedule-live-poll!))))
@@ -609,10 +618,10 @@ import './style.css';")
       (-> (request "/api/candidates/live" nil)
           (.then (fn [payload]
                    (let [symbols (vec (:symbols payload))]
-                     (swap! state assoc-in [:config :symbols]
-                            (if (seq symbols) symbols ["NVDA.US" "TSLA.US" "AAPL.US"]))
-                     (event! (str "Live candidate universe: " (count symbols) " symbols"))
-                     (swap! state assoc :running true :sent [] :monitor {} :event-seen {:ranges #{} :signals #{} :results #{}})
+                     (swap! state assoc :candidate-symbols symbols :live-index 0
+                            :running true :sent [] :monitor {}
+                            :event-seen {:ranges #{} :signals #{} :results #{}})
+                     (event! (str "Live candidate universe: " (count symbols) " symbols; 8-symbol rotating batches"))
                      (poll-live!))))
           (.catch show-error!))
       :else
