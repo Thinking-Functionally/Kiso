@@ -66,6 +66,7 @@ test('SQLite cache upserts bars, groups sessions, and records backtest runs', as
       marketKind: 'hip3-perp',
     });
     assert.equal(candidates.length, 0);
+    assert.equal(cache.candidateUniverse('2026-11-19', { limit: 0 }).length, 0);
   } finally {
     cache.close();
     await rm(directory, { recursive: true, force: true });

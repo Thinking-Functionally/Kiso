@@ -341,12 +341,13 @@ export class ScalpWatchCache {
   candidateUniverse(day, {
     assetClass = 'equity-perp',
     marketKind = 'hip3-perp',
-    limit = 40,
+    limit = null,
     minVolume = 100_000,
     maxSpreadBps = 25,
     minDepthNotional = 10_000,
   } = {}) {
-    return this.db.prepare(`
+    const bounded = limit !== null && Number(limit) > 0;
+    const sql = `
       SELECT symbol, provider_symbol, dex, market_kind, asset_class,
              day_notional_volume, open_interest, spread_bps, depth_notional,
              mark_px, oracle_px, rank
@@ -359,8 +360,11 @@ export class ScalpWatchCache {
         AND (spread_bps IS NULL OR spread_bps <= ?)
         AND (depth_notional IS NULL OR depth_notional >= ?)
       ORDER BY day_notional_volume DESC
-      LIMIT ?
-    `).all(day, assetClass, marketKind, minVolume, maxSpreadBps, minDepthNotional, limit);
+      ${bounded ? 'LIMIT ?' : ''}
+    `;
+    const values = [day, assetClass, marketKind, minVolume, maxSpreadBps, minDepthNotional];
+    if (bounded) values.push(Number(limit));
+    return this.db.prepare(sql).all(...values);
   }
 
   close() {

@@ -265,8 +265,7 @@ async function fetchHyperliquidUniverse() {
 
   const candidates = rows
     .filter((row) => Number.isFinite(row.dayNotionalVolume) && row.dayNotionalVolume >= 100_000)
-    .sort((a, b) => b.dayNotionalVolume - a.dayNotionalVolume)
-    .slice(0, 40);
+    .sort((a, b) => b.dayNotionalVolume - a.dayNotionalVolume);
   for (const row of candidates) {
     const book = await hyperliquidInfo({ type: 'l2Book', coin: row.providerSymbol });
     const bids = book?.levels?.[0] ?? [];
@@ -489,7 +488,9 @@ async function universeBacktest(input) {
   const query = {
     assetClass: input.assetClass ?? 'equity-perp',
     marketKind: input.marketKind ?? 'hip3-perp',
-    limit: Math.max(1, Math.min(Number(input.limit) || 40, 80)),
+    limit: input.limit == null || Number(input.limit) === 0
+      ? null
+      : Math.max(1, Math.min(Number(input.limit), 920)),
     minVolume: Number(input.minVolume) || 100_000,
     maxSpreadBps: Number(input.maxSpreadBps) || 25,
     minDepthNotional: Number(input.minDepthNotional) || 10_000,

@@ -165,6 +165,16 @@ eligible Top 20. It intentionally does not download 1-minute history for every
 market. Use the ranked universe to choose research symbols; full candle/L2 history
 is retained only for the selected symbols.
 
+`POST /api/backtest/universe` has no hidden Top-N candidate cap. Omit `limit` (or
+set it to `0`) to backtest every currently eligible market for the selected asset
+class and liquidity gates. Symbols are processed sequentially to respect provider
+rate limits and produce per-symbol progress/results. An explicit `limit` remains
+available for fast diagnostics only.
+
+Universe discovery and backtesting are deliberately sequential for provider
+requests. This is slower than a parallel fan-out but avoids Hyperliquid 429 bursts
+and makes partial retry/provenance reporting deterministic.
+
 ### CSV backtest
 
 `POST /api/backtest` accepts `{ "source": "csv", "datasets": [...] }` with each
