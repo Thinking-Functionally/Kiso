@@ -107,16 +107,25 @@ function hyperliquidCoin(symbol) {
 }
 
 async function hyperliquidInfo(body) {
-  const result = await execFileAsync('curl', [
-    '--silent',
-    '--show-error',
-    '--fail',
-    '--max-time', '20',
-    '--header', 'content-type: application/json',
-    '--data', JSON.stringify(body),
-    'https://api.hyperliquid.xyz/info',
-  ], { maxBuffer: 24 * 1024 * 1024 });
-  return JSON.parse(result.stdout);
+  let lastError;
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    try {
+      const result = await execFileAsync('curl', [
+        '--silent',
+        '--show-error',
+        '--fail',
+        '--max-time', '20',
+        '--header', 'content-type: application/json',
+        '--data', JSON.stringify(body),
+        'https://api.hyperliquid.xyz/info',
+      ], { maxBuffer: 24 * 1024 * 1024 });
+      return JSON.parse(result.stdout);
+    } catch (error) {
+      lastError = error;
+      if (attempt < 4) await new Promise((resolve) => setTimeout(resolve, 1000 * (2 ** attempt)));
+    }
+  }
+  throw lastError;
 }
 
 async function downloadHyperliquidHistory(symbol, days) {
@@ -149,6 +158,7 @@ async function downloadHyperliquidHistory(symbol, days) {
         notional: Number(candle.v) * Number(candle.c),
       });
     }
+    await new Promise((resolve) => setTimeout(resolve, 150));
   }
   const unique = [...new Map(rows.map((row) => [row.timestamp, row])).values()]
     .sort((a, b) => a.timestamp - b.timestamp);
@@ -437,11 +447,13 @@ async function cachedBacktest(input) {
     .filter(Boolean);
   const stale = symbols.filter((symbol) => !cache.isFresh(symbol, input.source));
   if (stale.length) {
-    const datasets = (await Promise.all(
-      stale.map((symbol) => adapter.history(symbol, Math.min(input.days ?? 29, 29))),
-    )).flat();
+    const datasets = [];
+    for (const symbol of stale) {
+      datasets.push(...await adapter.history(symbol, Math.min(input.days ?? 29, 29)));
+    }
     cache.upsertDatasets(datasets, input.source);
   }
+
   if (adapter.snapshot) {
     for (const symbol of symbols) cache.storeSnapshot(await adapter.snapshot(symbol));
   }
@@ -454,12 +466,87 @@ async function cachedBacktest(input) {
     body: JSON.stringify({ ...input, source: 'csv', datasets }),
   });
   const payload = await result.json();
-  if (!result.ok || !payload.ok) throw new Error(payload.error || 'backtest-failed');
+  if (!result.ok || !payload.ok) {
+    console.error('[scalp-watch backtest]', result.status, JSON.stringify({
+      error: payload.error,
+      source: input.source,
+      symbols: symbols.slice(0, 3),
+      datasetCount: datasets.length,
+      bars: datasets.reduce((sum, dataset) => sum + dataset.bars.length, 0),
+    }));
+    throw new Error(payload.error || 'backtest-failed');
+  }
   cache.recordRun(input, payload);
   return {
     ...payload,
     source: input.source,
     cache: { database: '.data/scalp-watch.sqlite', refreshed: stale.length > 0 },
+  };
+}
+
+async function universeBacktest(input) {
+  const asOfDay = String(input.asOfDay || new Date().toISOString().slice(0, 10));
+  const query = {
+    assetClass: input.assetClass ?? 'equity-perp',
+    marketKind: input.marketKind ?? 'hip3-perp',
+    limit: Math.max(1, Math.min(Number(input.limit) || 40, 80)),
+    minVolume: Number(input.minVolume) || 100_000,
+    maxSpreadBps: Number(input.maxSpreadBps) || 25,
+    minDepthNotional: Number(input.minDepthNotional) || 10_000,
+  };
+  let candidates = cache.candidateUniverse(asOfDay, query);
+  if (!candidates.length) {
+    await fetchHyperliquidUniverse();
+    candidates = cache.candidateUniverse(asOfDay, query);
+  }
+  const runs = [];
+  for (const candidate of candidates) {
+    const run = await cachedBacktest({
+      ...input,
+      source: 'hyperliquid',
+      symbols: [candidate.symbol],
+    });
+    runs.push(run);
+  }
+  const positions = runs.flatMap((run) => run.positions ?? []);
+  const totalR = runs.reduce((sum, run) => sum + Number(run.totalR ?? run['total-r'] ?? 0), 0);
+  const signals = runs.reduce((sum, run) => sum + Number(run.signals ?? 0), 0);
+  const result = {
+    ok: runs.every((run) => run.ok),
+    positions,
+    days: Math.max(0, ...runs.map((run) => Number(run.days ?? 0))),
+    signals,
+    totalR,
+    averageR: signals ? totalR / signals : 0,
+    wins: runs.reduce((sum, run) => sum + Number(run.wins ?? 0), 0),
+    winRate: signals
+      ? (runs.reduce((sum, run) => sum + Number(run.wins ?? 0), 0) / signals) * 100
+      : 0,
+    cache: { database: '.data/scalp-watch.sqlite', refreshed: runs.some((run) => run.cache?.refreshed) },
+    source: 'hyperliquid',
+  };
+  const bySymbol = new Map();
+  for (const position of result.positions ?? []) {
+    const symbol = position.signal?.symbol;
+    if (!symbol) continue;
+    if (!bySymbol.has(symbol)) bySymbol.set(symbol, []);
+    bySymbol.get(symbol).push(position);
+  }
+  return {
+    ...result,
+    asOfDay,
+    researchOnly: true,
+    note: 'Current universe eligibility is applied to retained history; production use requires frozen prior-day membership.',
+    universe: {
+      assetClass: query.assetClass,
+      marketKind: query.marketKind,
+      candidates: candidates.map((candidate) => ({
+        ...candidate,
+        signals: bySymbol.get(candidate.symbol)?.length ?? 0,
+      })),
+      candidateCount: candidates.length,
+      signalCount: bySymbol.size,
+    },
   };
 }
 
@@ -477,6 +564,10 @@ const api = createHttpServer(async (request, response) => {
       if (adapters.list().includes(input.source)) {
         return responseJson(await cachedBacktest(input), response);
       }
+    }
+    if (request.url === '/api/backtest/universe' && request.method === 'POST') {
+      const input = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+      return responseJson(await universeBacktest(input), response);
     }
     if (request.url === '/api/market' && request.method === 'POST') {
       const input = JSON.parse(Buffer.concat(chunks).toString('utf8'));

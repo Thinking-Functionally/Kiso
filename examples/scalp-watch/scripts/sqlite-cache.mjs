@@ -338,6 +338,31 @@ export class ScalpWatchCache {
     `).all(day, limit);
   }
 
+  candidateUniverse(day, {
+    assetClass = 'equity-perp',
+    marketKind = 'hip3-perp',
+    limit = 40,
+    minVolume = 100_000,
+    maxSpreadBps = 25,
+    minDepthNotional = 10_000,
+  } = {}) {
+    return this.db.prepare(`
+      SELECT symbol, provider_symbol, dex, market_kind, asset_class,
+             day_notional_volume, open_interest, spread_bps, depth_notional,
+             mark_px, oracle_px, rank
+      FROM market_universe
+      WHERE snapshot_day = ?
+        AND source = 'hyperliquid'
+        AND asset_class = ?
+        AND market_kind = ?
+        AND day_notional_volume >= ?
+        AND (spread_bps IS NULL OR spread_bps <= ?)
+        AND (depth_notional IS NULL OR depth_notional >= ?)
+      ORDER BY day_notional_volume DESC
+      LIMIT ?
+    `).all(day, assetClass, marketKind, minVolume, maxSpreadBps, minDepthNotional, limit);
+  }
+
   close() {
     this.db.close();
   }

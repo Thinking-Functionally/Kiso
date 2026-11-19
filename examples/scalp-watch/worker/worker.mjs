@@ -61,7 +61,7 @@ function yahooSymbol(symbol) {
 }
 
 function marketOpenMinute(symbol) {
-  return symbol.endsWith('.US') ? 570 : 540;
+  return String(symbol ?? '').endsWith('.US') ? 570 : 540;
 }
 
 function allowedOrigin(request, env) {

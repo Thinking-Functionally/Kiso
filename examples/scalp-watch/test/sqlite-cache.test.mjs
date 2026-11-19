@@ -61,6 +61,11 @@ test('SQLite cache upserts bars, groups sessions, and records backtest runs', as
       rank: 1,
     }]);
     assert.equal(cache.universe('2026-11-19', 20)[0].symbol, 'AAPL.US');
+    const candidates = cache.candidateUniverse('2026-11-19', {
+      assetClass: 'equity-perp',
+      marketKind: 'hip3-perp',
+    });
+    assert.equal(candidates.length, 0);
   } finally {
     cache.close();
     await rm(directory, { recursive: true, force: true });

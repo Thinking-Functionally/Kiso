@@ -134,6 +134,17 @@ test('market API accepts US symbols for Yahoo and Futu normalization', async () 
     const config = await (await runtime.dispatch('http://x/api/config')).json();
     assert.ok(config.providers.includes('hyperliquid'));
   });
+
+  test('analyze allows symbol-less options and defaults to the Taiwan session clock', async () => {
+    const demo = await (await runtime.dispatch('http://x/api/demo?seed=42')).json();
+    const response = await runtime.dispatch('http://x/api/analyze', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ bars: demo.datasets[0].bars, options: {} }),
+    });
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).ok, true);
+  });
   assert.equal(response.status, 200);
   assert.equal((await response.json()).datasets[0].symbol, 'AAPL.US');
   assert.equal(JSON.parse(outbound.at(-1).body).symbols[0], 'AAPL.US');
