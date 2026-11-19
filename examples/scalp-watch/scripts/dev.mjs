@@ -511,62 +511,6 @@ async function universeBacktest(input) {
     candidates = cache.candidateUniverse(asOfDay, query);
   }
 
-  async function downloadUsEquityUniverse(input = {}) {
-    const asOfDay = String(input.asOfDay || new Date().toISOString().slice(0, 10));
-    const days = Math.max(1, Math.min(Number(input.days) || 7, 29));
-    const classes = input.assetClasses ?? ['equity-perp', 'index-perp'];
-    const candidates = classes.flatMap((assetClass) => cache.candidateUniverse(asOfDay, {
-      assetClass,
-      marketKind: 'hip3-perp',
-      limit: null,
-      minVolume: Number(input.minVolume) || 0,
-      maxSpreadBps: Number(input.maxSpreadBps) || 10_000,
-      minDepthNotional: Number(input.minDepthNotional) || 0,
-    }));
-    const results = [];
-    for (const candidate of candidates) {
-      try {
-        const cached = cache.isFresh(candidate.symbol, 'hyperliquid');
-        if (!cached) {
-          const datasets = await downloadHyperliquidHistory(candidate.symbol, days);
-          cache.upsertDatasets(datasets, 'hyperliquid');
-        }
-        const stored = cache.datasets([candidate.symbol], 'hyperliquid',
-          new Date(Date.now() - days * 86400_000).toISOString().slice(0, 10));
-        results.push({
-          symbol: candidate.symbol,
-          ok: stored.length > 0,
-          cached,
-          sessions: stored.length,
-          bars: stored.reduce((sum, item) => sum + item.bars.length, 0),
-        });
-      } catch (error) {
-        results.push({
-          symbol: candidate.symbol,
-          ok: false,
-          cached: false,
-          error: error instanceof Error ? error.message : 'download-failed',
-        });
-      }
-      await new Promise((resolve) => setTimeout(resolve, 250));
-    }
-    return {
-      ok: true,
-      asOfDay,
-      days,
-      candidates: candidates.length,
-      downloaded: results.filter((item) => item.ok).length,
-      failed: results.filter((item) => !item.ok).length,
-      classes,
-      candidatesByClass: Object.fromEntries(
-        classes.map((assetClass) => [
-          assetClass,
-          candidates.filter((candidate) => candidate.asset_class === assetClass).length,
-        ]),
-      ),
-      results,
-    };
-  }
   const runs = [];
   for (const candidate of candidates) {
     const run = await cachedBacktest({
@@ -615,6 +559,69 @@ async function universeBacktest(input) {
       candidateCount: candidates.length,
       signalCount: bySymbol.size,
     },
+  };
+}
+
+async function downloadUsEquityUniverse(input = {}) {
+  const asOfDay = String(input.asOfDay || new Date().toISOString().slice(0, 10));
+  const days = Math.max(1, Math.min(Number(input.days) || 7, 29));
+  const classes = input.assetClasses ?? ['equity-perp', 'index-perp'];
+  const candidates = classes.flatMap((assetClass) => cache.candidateUniverse(asOfDay, {
+    assetClass,
+    marketKind: 'hip3-perp',
+    limit: null,
+    minVolume: Number(input.minVolume) || 0,
+    maxSpreadBps: Number(input.maxSpreadBps) || 10_000,
+    minDepthNotional: Number(input.minDepthNotional) || 0,
+  }));
+  const results = [];
+  const workers = 2;
+  let cursor = 0;
+  async function worker() {
+    while (cursor < candidates.length) {
+      const candidate = candidates[cursor++];
+      try {
+        const cached = cache.isFresh(candidate.symbol, 'hyperliquid');
+        if (!cached) {
+          const datasets = await downloadHyperliquidHistory(candidate.symbol, days);
+          cache.upsertDatasets(datasets, 'hyperliquid');
+        }
+        const stored = cache.datasets([candidate.symbol], 'hyperliquid',
+          new Date(Date.now() - days * 86400_000).toISOString().slice(0, 10));
+        results.push({
+          symbol: candidate.symbol,
+          ok: stored.length > 0,
+          cached,
+          sessions: stored.length,
+          bars: stored.reduce((sum, item) => sum + item.bars.length, 0),
+        });
+      } catch (error) {
+        results.push({
+          symbol: candidate.symbol,
+          ok: false,
+          cached: false,
+          error: error instanceof Error ? error.message : 'download-failed',
+        });
+      }
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+  }
+  await Promise.all(Array.from({ length: workers }, worker));
+  return {
+    ok: true,
+    asOfDay,
+    days,
+    candidates: candidates.length,
+    downloaded: results.filter((item) => item.ok).length,
+    failed: results.filter((item) => !item.ok).length,
+    classes,
+    candidatesByClass: Object.fromEntries(
+      classes.map((assetClass) => [
+        assetClass,
+        candidates.filter((candidate) => candidate.asset_class === assetClass).length,
+      ]),
+    ),
+    results,
   };
 }
 
