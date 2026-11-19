@@ -380,9 +380,10 @@ async function fetchHyperliquidLive(symbol) {
     type: 'candleSnapshot',
     req: { coin, interval: '1m', startTime: start, endTime: end },
   });
-  const rows = candles.map((candle) => {
+  const allRows = candles.map((candle) => {
     const local = marketParts(Number(candle.t), 'America/New_York');
     return {
+      day: local.day,
       time: new Date(Number(candle.t)).toISOString(),
       minute: local.minute,
       open: Number(candle.o),
@@ -394,6 +395,13 @@ async function fetchHyperliquidLive(symbol) {
       notional: Number(candle.v) * Number(candle.c),
     };
   });
+  const sessionDay = allRows.at(-1)?.day ?? marketParts(Date.now(), 'America/New_York').day;
+  const context = tradingContextWindow('hyperliquid', true);
+  const rows = allRows
+    .filter((bar) => bar.day === sessionDay
+      && bar.minute >= context.start
+      && bar.minute <= context.end)
+    .map(({ day, ...bar }) => bar);
   const snapshot = await fetchHyperliquidSnapshot(symbol);
   cache.storeSnapshot(snapshot);
   const latest = rows.at(-1);
@@ -401,7 +409,7 @@ async function fetchHyperliquidLive(symbol) {
     provider: 'hyperliquid',
     symbol,
     providerSymbol: coin,
-    day: latest?.time.slice(0, 10) ?? '',
+    day: sessionDay,
     bars: rows,
     metadata: {
       markPx: snapshot.markPx,
@@ -411,6 +419,8 @@ async function fetchHyperliquidLive(symbol) {
       funding: snapshot.funding,
       openInterest: snapshot.openInterest,
       note: '24/7 HIP-3 perpetual; not exchange equity tape',
+      session: 'New York 09:00-16:30; OR starts 09:30; closed bars only',
+      execution: 'paper-only',
     },
   });
 }

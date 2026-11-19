@@ -36,7 +36,7 @@ import './style.css';")
   (js/Terminal.
    #js {:cursorBlink true
         :fontFamily "SFMono-Regular, Cascadia Code, monospace"
-        :fontSize 13
+        :fontSize 11.5
         :lineHeight 1.25
         :scrollback 1000
         :theme #js {:background "#090c0a"
@@ -321,15 +321,15 @@ import './style.css';")
            (fixed "SYMBOL" 10) (fixed "LAST" 10) (fixed "CHANGE" 10)
            (fixed "OPEN RANGE" 22) (fixed "POSITION" 16) (fixed "VWAP" 12)
            (fixed "VOL" 8) "SIGNAL / P&L" ansi-reset)
-    (line! ansi-dim (apply str (repeat 116 "━")) ansi-reset)
+    (line! ansi-dim (apply str (repeat 104 "━")) ansi-reset)
     (doseq [dataset datasets] (line! (render-row dataset cursor config)))
     (line!)
-    (line! ansi-cyan "┌─ EVENTS " (apply str (repeat 96 "─")) ansi-reset)
+    (line! ansi-cyan "┌─ EVENTS " (apply str (repeat 88 "─")) ansi-reset)
     (if (seq events)
       (doseq [item (take-last 12 events)]
         (line! "│ " (event-color (:kind item)) (:text item) ansi-reset))
       (line! "│ " ansi-dim "No events" ansi-reset))
-    (line! ansi-cyan "└" (apply str (repeat 105 "─")) ansi-reset)
+    (line! ansi-cyan "└" (apply str (repeat 97 "─")) ansi-reset)
     (line! ansi-dim
            "Synthetic data is fabricated; Yahoo may be delayed. No orders; fees/tax/slippage excluded."
            ansi-reset)))
@@ -799,7 +799,7 @@ import './style.css';")
                (swap! state assoc :channels (:notify-channels payload))
                (set! (.-textContent (js/document.getElementById "connection"))
                      "workerd online")
-               (start-demo!)))
+               (start-live!)))
       (.catch (fn [_]
                 (let [element (js/document.getElementById "connection")]
                   (set! (.-textContent element) "worker offline")

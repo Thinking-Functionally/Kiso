@@ -61,6 +61,8 @@ test('provider catalog keeps exchange-specific session metadata separate', () =>
   assert.equal(hyperliquidAssetClass('xyz:GOLD'), 'commodity-perp');
   assert.equal(hyperliquidAssetClass('xyz:SP500'), 'index-perp');
   assert.equal(hyperliquidAssetClass('xyz:EUR'), 'fx-perp');
+  assert.equal(providerCatalog.hyperliquid.marketOpen, 570);
+  assert.equal(providerCatalog.hyperliquid.marketClose, 960);
   assert.deepEqual(normalizeProviderSymbol('AAPL.US', 'hyperliquid'), {
     symbol: 'AAPL.US',
     providerSymbol: 'xyz:AAPL',

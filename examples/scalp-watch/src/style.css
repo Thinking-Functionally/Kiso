@@ -136,6 +136,10 @@ button:focus-visible {
   padding: 10px 12px 6px;
 }
 
+.xterm {
+  overflow: hidden;
+}
+
 footer {
   margin-top: 8px;
   color: #65766d;
