@@ -5,4 +5,5 @@ dist/
 .env
 .wrangler/
 __pycache__/
+.debug-*.mjs
 .data/
