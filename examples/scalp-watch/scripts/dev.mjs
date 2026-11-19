@@ -686,7 +686,8 @@ const api = createHttpServer(async (request, response) => {
         const symbols = (input.symbols ?? ['NVDA.US', 'TSLA.US', 'AAPL.US'])
           .map((symbol) => normalizeProviderSymbol(symbol, 'hyperliquid').symbol)
           .filter(Boolean);
-        const datasets = await Promise.all(symbols.map(fetchHyperliquidLive));
+        const datasets = [];
+        for (const symbol of symbols) datasets.push(await fetchHyperliquidLive(symbol));
         const payload = {
           ok: true,
           source: 'hyperliquid',
@@ -718,6 +719,25 @@ const api = createHttpServer(async (request, response) => {
         return responseJson(await fetchAllHyperliquidAssets(), response);
       }
       return responseJson(await fetchHyperliquidUniverse(), response);
+    }
+    if (request.url === '/api/candidates/live' && request.method === 'GET') {
+      const day = marketParts(Date.now(), 'America/New_York').day;
+      const candidates = ['equity-perp', 'index-perp'].flatMap((assetClass) =>
+        cache.candidateUniverse(day, {
+          assetClass,
+          marketKind: 'hip3-perp',
+          limit: null,
+          minVolume: 100_000,
+          maxSpreadBps: 25,
+          minDepthNotional: 10_000,
+        }),
+      );
+      return responseJson({
+        ok: true,
+        day,
+        symbols: candidates.map((candidate) => candidate.symbol),
+        candidates,
+      }, response);
     }
     const result = await dispatch(`http://127.0.0.1:8787${request.url}`, init);
     response.statusCode = result.status;

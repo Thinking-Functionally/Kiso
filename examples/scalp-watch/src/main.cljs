@@ -557,8 +557,12 @@ import './style.css';")
         (.then (fn [result]
                  (acknowledge! result)
                  (doseq [item (:notifications result)]
-                   (event! (get-in item [:payload :title]) :kind (keyword (get-in item [:position :signal :side])))
-                   (open-paper-trade! item))
+                   (event! (get-in item [:payload :title])
+                           :kind (keyword (get-in item [:position :signal :side]))))
+                 (doseq [analysis (:analyses result)]
+                   (doseq [position (:positions analysis)]
+                     (when (:signal position)
+                       (open-paper-trade! {:position position}))))
                  (track-events!)))
         (.catch (fn [error]
                   (event! (str "Monitor tick failed: " (.-message error)))
@@ -601,12 +605,19 @@ import './style.css';")
     (cond
       (= provider "demo") (start-demo!)
       (= provider "fake") (start-fake!)
+      (= provider "hyperliquid")
+      (-> (request "/api/candidates/live" nil)
+          (.then (fn [payload]
+                   (let [symbols (vec (:symbols payload))]
+                     (swap! state assoc-in [:config :symbols]
+                            (if (seq symbols) symbols ["NVDA.US" "TSLA.US" "AAPL.US"]))
+                     (event! (str "Live candidate universe: " (count symbols) " symbols"))
+                     (swap! state assoc :running true :sent [] :monitor {} :event-seen {:ranges #{} :signals #{} :results #{}})
+                     (poll-live!))))
+          (.catch show-error!))
       :else
       (do
-        (write! (str ansi-yellow
-                     "Polling " provider
-                     " every 30 seconds; provider entitlement and terms still apply..."
-                     ansi-reset "\r\n"))
+        (write! (str ansi-yellow "Polling " provider " every 30 seconds..." ansi-reset "\r\n"))
         (swap! state assoc :running true :sent [] :monitor {})
         (poll-live!)))))
 
