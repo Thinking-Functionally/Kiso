@@ -41,8 +41,8 @@ clear
 ```
 
 `demo` always uses synthetic data and does not require internet access beyond the
-local Worker. The default replay is 271 one-minute bars for three symbols and does
-not send notifications. `fake` replays full-session scenarios including successful
+local Worker. The default replay is 271 one-minute bars for `NVDA.US`, `TSLA.US`,
+and `AAPL.US` and does not send notifications. `fake` replays full-session scenarios including successful
 breakout/breakdown, failed breakout, and range; fake alerts are prefixed `[Fake data]`.
 
 To test the ORB algorithm against recent Yahoo history, choose the `yahoo` provider

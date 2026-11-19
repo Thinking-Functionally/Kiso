@@ -52,7 +52,10 @@ test('demo data is synthetic and independent of copied reference fixtures', asyn
   const payload = await response.json();
   assert.equal(payload.source, 'synthetic');
   assert.equal(payload.datasets.length, 3);
+  assert.deepEqual(payload.datasets.map((item) => item.symbol), ['NVDA.US', 'TSLA.US', 'AAPL.US']);
   assert.equal(payload.datasets[0].bars.length, 271);
+  assert.equal(payload.datasets[0].bars[0].minute, 570);
+  assert.equal(payload.datasets[0].bars[0].time, '09:30');
 });
 
 test('analyze validates request bodies and still executes Kiso strategy code', async () => {

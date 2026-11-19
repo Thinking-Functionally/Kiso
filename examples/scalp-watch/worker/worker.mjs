@@ -180,11 +180,12 @@ export function syntheticDay(symbol, seed = 1, options = {}) {
   const direction = ['breakdown', 'fake_down'].includes(scenario) ? -1 : 1;
   const breakoutAt = 18 + Math.floor(rng() * 42);
   const openMins = options.openMins ?? 15;
+  const marketOpen = symbol.endsWith('.US') ? 570 : 540;
   const bars = [];
   let close = center;
 
   for (let index = 0; index < 271; index += 1) {
-    const minute = 540 + index;
+    const minute = marketOpen + index;
     const open = close;
     let target = center + band * 0.65 * Math.sin(index / 5 + seed);
     if (scenario !== 'range' && index >= breakoutAt) {
@@ -211,7 +212,7 @@ export function syntheticDay(symbol, seed = 1, options = {}) {
     let volume = volumeBase * (0.75 + 1.5 * (1 - index / 270) ** 7 + 0.8 * (index / 270) ** 8);
     if (index === breakoutAt && scenario !== 'range') volume *= 4.5 + rng() * 1.5;
     bars.push({
-      time: `09:${String(index).padStart(3, '0')}`,
+      time: `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`,
       minute,
       open: Number(open.toFixed(2)),
       high: Number((Math.max(open, close) + wick).toFixed(2)),
@@ -223,7 +224,7 @@ export function syntheticDay(symbol, seed = 1, options = {}) {
   return bars;
 }
 
-function syntheticDataset(seed = 42, symbols = ['2330.TW', '2317.TW', '6488.TWO'], options = {}) {
+function syntheticDataset(seed = 42, symbols = ['NVDA.US', 'TSLA.US', 'AAPL.US'], options = {}) {
   return symbols.map((symbol) => {
     const bars = syntheticDay(symbol, seed, options);
     return {
@@ -658,7 +659,7 @@ async function handle(request, env) {
     if (requested && !scenarios.includes(requested)) return fail('invalid-scenario', 422);
     const datasets = scenarios.slice(0, 3).map((scenario, index) => {
       const chosen = requested || scenario;
-      return syntheticDataset(seed + index, ['2330.TW', '2317.TW', '6488.TWO'].slice(index, index + 1), { scenario: chosen })[0];
+      return syntheticDataset(seed + index, ['NVDA.US', 'TSLA.US', 'AAPL.US'].slice(index, index + 1), { scenario: chosen })[0];
     });
     return json({ ok: true, source: 'fake', datasets });
   }
@@ -682,7 +683,7 @@ async function handle(request, env) {
     const days = Number.isInteger(input.days) ? Math.max(1, Math.min(60, input.days)) : 20;
     const symbols = Array.isArray(input.symbols) && input.symbols.length
       ? input.symbols.slice(0, MAX_SYMBOLS).map(normalizeSymbol).filter(Boolean)
-      : ['2330.TW', '2317.TW'];
+      : ['NVDA.US', 'TSLA.US', 'AAPL.US'];
     if (!symbols.length) return fail('invalid-symbols', 422);
     const source = input.source || 'fake';
     let dataset;

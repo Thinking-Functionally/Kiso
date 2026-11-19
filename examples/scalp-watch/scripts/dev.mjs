@@ -239,7 +239,7 @@ async function cachedBacktest(input) {
   // functions are selected through capabilities; the strategy always receives the
   // same canonical CSV-like dataset contract.
   const adapter = adapters.get(input.source);
-  const fallbackSymbols = input.source === 'hyperliquid' ? ['AAPL.US'] : ['2330.TW', '2317.TW'];
+  const fallbackSymbols = ['NVDA.US', 'TSLA.US', 'AAPL.US'];
   const symbols = (input.symbols ?? fallbackSymbols)
     .map((symbol) => normalizeProviderSymbol(symbol, input.source).symbol)
     .filter(Boolean);

@@ -8,14 +8,14 @@ import '@xterm/xterm/css/xterm.css';
 import './style.css';")
 
 (def default-config
-  {:symbols ["2330.TW" "2317.TW" "6488.TWO"]
+  {:symbols ["NVDA.US" "TSLA.US" "AAPL.US"]
    :open-mins 15
    :vol-factor 1.5
    :stop-mode "range"
    :target-r 2
    :max-signal-age 5
    :every-bar false
-   :provider "demo"
+   :provider "hyperliquid"
    :speed 35})
 
 (def state (atom {:config default-config
@@ -660,7 +660,7 @@ import './style.css';")
       (.catch show-error!)))
 
 (def wizard-fields
-  [{:id :symbols :prompt "Symbols, comma separated (2330.TW or AAPL.US)"}
+  [{:id :symbols :prompt "Symbols, comma separated (NVDA.US, TSLA.US, AAPL.US)"}
    {:id :open-mins :prompt "Opening range minutes (1-60)"}
    {:id :vol-factor :prompt "Volume factor (0.1-20)"}
    {:id :stop-mode :prompt "Stop mode (range|mid)"}
@@ -715,7 +715,7 @@ import './style.css';")
         config (assoc-in (:config @state) (config-path (:id field)) value)
         validation (post-json "/api/backtest"
                               {:days 1
-                               :symbols ["2330.TW"]
+                               :symbols ["NVDA.US"]
                                :options (strategy-options config)})]
     (-> validation
         (.then (fn [_]
