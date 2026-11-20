@@ -21,6 +21,7 @@ const bindings = await loadDevBindings();
 const execFileAsync = promisify(execFile);
 const { dispatch, close } = await startMiniflare({ bindings });
 const cache = new ScalpWatchCache(resolve('.data/scalp-watch.sqlite'));
+const universeRefreshAttempts = new Map();
 
 async function downloadYahooHistory(symbol, days) {
   const yahooSymbol = symbol.endsWith('.US') ? symbol.slice(0, -3) : symbol;
@@ -431,10 +432,13 @@ function paperTradesForPayload(payload) {
     const day = dataset.day;
     const latest = dataset.bars.at(-1);
     if (!latest) continue;
+    const closeBar = latest.minute >= 960
+      ? [...dataset.bars].reverse().find((bar) => bar.minute < 960)
+      : null;
     for (const trade of cache.openPaperTrades(day)) {
       if (trade.symbol !== dataset.symbol) continue;
-      if (latest.minute >= 960) {
-        cache.closePaperTrade(trade.id, { price: latest.close, minute: latest.minute, reason: 'close' });
+      if (closeBar) {
+        cache.closePaperTrade(trade.id, { price: closeBar.close, minute: closeBar.minute, reason: 'close' });
       } else if (trade.side === 'long' && latest.low <= trade.stop) {
         cache.closePaperTrade(trade.id, { price: trade.stop, minute: latest.minute, reason: 'stop' });
       } else if (trade.side === 'short' && latest.high >= trade.stop) {
@@ -461,10 +465,8 @@ function paperTradesForPayload(payload) {
 
 function settleCachedPaperTrades() {
   for (const trade of cache.openPaperTrades()) {
-    const sessions = cache.datasets([trade.symbol], 'hyperliquid', trade.day)
-      .filter((session) => session.day === trade.day);
-    const last = sessions.flatMap((session) => session.bars).at(-1);
-    if (last && last.minute >= 960) {
+    const last = cache.closingCachedBar(trade.symbol, 'hyperliquid', trade.day);
+    if (last) {
       cache.closePaperTrade(trade.id, {
         price: last.close,
         minute: last.minute,
@@ -725,7 +727,8 @@ const api = createHttpServer(async (request, response) => {
         };
         payload.paper = {
           open: paperTradesForPayload(payload),
-          summary: cache.paperSummary(),
+          closed: cache.closedPaperTrades(payload.datasets.at(0)?.day),
+          summary: cache.paperSummary(payload.datasets.at(0)?.day),
         };
         return responseJson(payload, response);
       }
@@ -750,9 +753,10 @@ const api = createHttpServer(async (request, response) => {
       return responseJson(await fetchHyperliquidUniverse(), response);
     }
     if (request.url === '/api/candidates/live' && request.method === 'GET') {
-      const day = marketParts(Date.now(), 'America/New_York').day;
-      const candidates = ['equity-perp', 'index-perp'].flatMap((assetClass) =>
-        cache.candidateUniverse(day, {
+      const clock = marketParts(Date.now(), 'America/New_York');
+      const day = clock.day;
+      const queryCandidates = (snapshotDay) => ['equity-perp', 'index-perp'].flatMap((assetClass) =>
+        cache.candidateUniverse(snapshotDay, {
           assetClass,
           marketKind: 'hip3-perp',
           limit: null,
@@ -761,11 +765,40 @@ const api = createHttpServer(async (request, response) => {
           minDepthNotional: 10_000,
         }),
       );
+      let snapshotDay = day;
+      let candidates = queryCandidates(day);
+      let refreshed = false;
+      const attempts = universeRefreshAttempts.get(day) ?? [];
+      const shouldRefresh = clock.minute >= 545
+        && (attempts.length === 0 || (clock.minute >= 565 && attempts.length < 2));
+      if (!candidates.length && shouldRefresh) {
+        universeRefreshAttempts.set(day, [...attempts, clock.minute]);
+        try {
+          await fetchHyperliquidUniverse();
+          candidates = queryCandidates(day);
+          refreshed = candidates.length > 0;
+        } catch (error) {
+          console.warn('[scalp-watch universe]', error);
+        }
+      }
+      if (!candidates.length) {
+        snapshotDay = new Date(`${day}T12:00:00Z`).getTime() - 86400_000;
+        snapshotDay = new Date(snapshotDay).toISOString().slice(0, 10);
+        candidates = queryCandidates(snapshotDay);
+      }
+      const cutoff = new Date(Date.now() - 7 * 86400_000).toISOString().slice(0, 10);
+      const cached = candidates.map(({ symbol }) => {
+        const sessions = cache.datasets([symbol], 'hyperliquid', cutoff);
+        return sessions.at(-1) ?? { symbol, day, bars: [] };
+      });
       return responseJson({
         ok: true,
         day,
+        snapshotDay,
+        refreshed,
         symbols: candidates.map((candidate) => candidate.symbol),
         candidates,
+        datasets: cached,
       }, response);
     }
     const result = await dispatch(`http://127.0.0.1:8787${request.url}`, init);

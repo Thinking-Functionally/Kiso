@@ -310,6 +310,12 @@ export class ScalpWatchCache {
       : this.db.prepare("SELECT * FROM paper_trades WHERE status = 'open' ORDER BY id").all();
   }
 
+  closedPaperTrades(day = null) {
+    return day
+      ? this.db.prepare("SELECT * FROM paper_trades WHERE status = 'closed' AND day = ? ORDER BY id").all(day)
+      : this.db.prepare("SELECT * FROM paper_trades WHERE status = 'closed' ORDER BY id").all();
+  }
+
   paperSummary(day = null) {
     const where = day ? 'WHERE day = ?' : '';
     const values = day ? [day] : [];
@@ -321,6 +327,28 @@ export class ScalpWatchCache {
              COALESCE(SUM(CASE WHEN r > 0 THEN 1 ELSE 0 END), 0) AS wins
       FROM paper_trades ${where}
     `).get(...values);
+  }
+
+  latestCachedBar(symbol, source, day) {
+    return this.db.prepare(`
+      SELECT close, minute
+      FROM market_bars
+      WHERE symbol = ? AND source = ? AND day = ?
+      ORDER BY minute DESC
+      LIMIT 1
+    `).get(symbol, source, day);
+  }
+
+  closingCachedBar(symbol, source, day) {
+    const latest = this.latestCachedBar(symbol, source, day);
+    if (!latest || latest.minute < 960) return null;
+    return this.db.prepare(`
+      SELECT close, minute
+      FROM market_bars
+      WHERE symbol = ? AND source = ? AND day = ? AND minute < 960
+      ORDER BY minute DESC
+      LIMIT 1
+    `).get(symbol, source, day);
   }
 
   storeSnapshot(snapshot) {

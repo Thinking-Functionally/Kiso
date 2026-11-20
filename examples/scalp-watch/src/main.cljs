@@ -19,11 +19,14 @@ import './style.css';")
    :speed 35})
 
 (def state (atom {:config default-config
+                  :asset-offset 0
+                  :sort-key :symbol
                   :event-offset 0
                   :candidate-symbols []
+                  :candidate-day nil
                   :live-index 0
                   :monitor {}
-                  :event-seen {:ranges #{} :signals #{} :results #{}}
+                  :event-seen {:ranges #{} :signals #{} :results #{} :paper #{}}
                   :channels []
                   :events []
                   :sent []
@@ -56,6 +59,9 @@ import './style.css';")
                     :white "#dce7df"}}))
 
 (def fit-addon (js/FitAddon.))
+(def analysis-cache (atom {}))
+
+(def render-buffer (atom nil))
 
 (def ansi-reset "\u001b[0m")
 (def ansi-green "\u001b[32m")
@@ -75,7 +81,10 @@ import './style.css';")
 
 ; Concatenates values, sanitizes them, and writes one terminal line.
 (defn line! [& values]
-  (.writeln terminal (safe-terminal-text (apply str values))))
+  (let [text (safe-terminal-text (apply str values))]
+    (if (some? @render-buffer)
+      (swap! render-buffer conj text)
+      (.writeln terminal text))))
 
 ; Pads or clips plain text to a stable dashboard column width.
 (defn fixed [value width]
@@ -159,12 +168,17 @@ import './style.css';")
 
 ; Analyzes the currently visible prefix of one dataset for dashboard rendering.
 (defn row-analysis [dataset cursor config]
-  (let [bars (vec (take cursor (:bars dataset)))
-        symbol (:symbol dataset)
-        options (assoc (strategy-options config)
-                       :symbol symbol
-                       :market-open (if (.endsWith (str symbol) ".US") 570 540))]
-    (strategy/analyze {:bars bars :options options})))
+  (let [bars (:bars dataset)
+        cache-key [(:symbol dataset) cursor (count bars) (:time (last bars)) config]]
+    (or (get @analysis-cache cache-key)
+        (let [visible-bars (vec (take cursor bars))
+              symbol (:symbol dataset)
+              options (assoc (strategy-options config)
+                             :symbol symbol
+                             :market-open (if (.endsWith (str symbol) ".US") 570 540))
+              analysis (strategy/analyze {:bars visible-bars :options options})]
+          (swap! analysis-cache assoc cache-key analysis)
+          analysis))))
 
 ; Returns the latest simulated position/signaled exit for one symbol.
 (defn latest-position [analysis]
@@ -261,87 +275,133 @@ import './style.css';")
                         :hour "2-digit" :minute "2-digit" :second "2-digit"}))
 
 ; Builds one fixed-width dashboard row with price, ORB, VWAP, volume and P&L.
+(defn merge-datasets [existing incoming]
+  (let [by-symbol (into {} (map (juxt :symbol identity) existing))]
+    (-> (merge by-symbol (into {} (map (juxt :symbol identity) incoming)))
+        vals
+        vec)))
+
 (defn render-row [dataset cursor config]
-  (let [analysis (row-analysis dataset cursor config)
-        latest (:latest analysis)
-        rng (:range analysis)
-        position (latest-position analysis)
-        close (get latest :close 0)
-        previous (previous-close dataset)
-        change (if (and previous (not= previous 0))
-                 (* 100 (/ (- close previous) previous)) 0)
-        vwap (get latest :vwap 0)
-        volume-ratio (let [ma (get latest :vol-ma10 0)]
-                       (if (> ma 0) (/ (get latest :volume 0) ma) 0))
-        signal (:signal position)
-        side (:side signal)
-        r (get position :r 0)
-        reason (get position :reason "close")
-        range-text (if rng
-                     (str "H " (.toFixed (js/Number. (:orh rng)) 2)
-                          "/L " (.toFixed (js/Number. (:orl rng)) 2))
-                     "forming")
-        position-text (position-bar close rng)
-        position-color (if-not rng ansi-yellow
-                         (if (> close (:orh rng)) ansi-green
-                           (if (< close (:orl rng)) ansi-red ansi-yellow)))
-        signal-text (if signal
-                      (str (if (= side "long") "▲ LONG " "▼ SHORT ")
-                           (.toFixed (js/Number. (:price signal)) 2) " "
-                           (if (= reason "close") "" (str reason " "))
-                           (.toFixed (js/Number. r) 2) "R")
-                      "waiting")]
+  (if (empty? (:bars dataset))
     (str (fixed (:symbol dataset) 10)
-         (color-value change) (fixed (.toFixed (js/Number. close) 2) 10) ansi-reset
-         (color-value change)
-         (fixed (str (if (>= change 0) "+" "")
-                     (.toFixed (js/Number. change) 2) "%") 10)
-         ansi-reset
-         (fixed range-text 22)
-         position-color (fixed position-text 16) ansi-reset
-         (fixed (str (.toFixed (js/Number. vwap) 2) (if (>= close vwap) " ↑" " ↓")) 12)
-         (if (>= volume-ratio (:vol-factor config)) ansi-yellow ansi-dim)
-         (fixed (str (.toFixed (js/Number. volume-ratio) 1) "x") 8) ansi-reset
-         (if (= side "long") ansi-green (if (= side "short") ansi-red ansi-dim))
-         signal-text ansi-reset)))
+         ansi-dim (fixed "—" 10) (fixed "—" 10) (fixed "PENDING" 22)
+         (fixed "not polled" 16) (fixed "—" 12) (fixed "—" 8)
+         "awaiting batch" ansi-reset)
+    (let [analysis (row-analysis dataset cursor config)
+          latest (:latest analysis)
+          rng (:range analysis)
+          position (latest-position analysis)
+          close (get latest :close 0)
+          previous (previous-close dataset)
+          change (if (and previous (not= previous 0))
+                   (* 100 (/ (- close previous) previous)) 0)
+          vwap (get latest :vwap 0)
+          volume-ratio (let [ma (get latest :vol-ma10 0)]
+                         (if (> ma 0) (/ (get latest :volume 0) ma) 0))
+          signal (:signal position)
+          side (:side signal)
+          r (get position :r 0)
+          reason (get position :reason "close")
+          range-text (if rng
+                       (str "H " (.toFixed (js/Number. (:orh rng)) 2)
+                            "/L " (.toFixed (js/Number. (:orl rng)) 2))
+                       "forming")
+          position-text (position-bar close rng)
+          position-color (if-not rng ansi-yellow
+                           (if (> close (:orh rng)) ansi-green
+                             (if (< close (:orl rng)) ansi-red ansi-yellow)))
+          signal-text (if signal
+                        (str (if (= reason "close") "■ CLOSED " "")
+                             (if (= side "long") "LONG " "SHORT ")
+                             (.toFixed (js/Number. (:price signal)) 2) " "
+                             (if (= reason "close") "EOD " (str reason " "))
+                             (if (>= r 0) "+" "")
+                             (.toFixed (js/Number. r) 2) "R")
+                        "waiting")]
+      (str (fixed (:symbol dataset) 10)
+           (color-value change) (fixed (.toFixed (js/Number. close) 2) 10) ansi-reset
+           (color-value change)
+           (fixed (str (if (>= change 0) "+" "")
+                       (.toFixed (js/Number. change) 2) "%") 10)
+           ansi-reset
+           (fixed range-text 22)
+           position-color (fixed position-text 16) ansi-reset
+           (fixed (str (.toFixed (js/Number. vwap) 2) (if (>= close vwap) " ↑" " ↓")) 12)
+           (if (>= volume-ratio (:vol-factor config)) ansi-yellow ansi-dim)
+           (fixed (str (.toFixed (js/Number. volume-ratio) 1) "x") 8) ansi-reset
+           (if (= side "long") ansi-green (if (= side "short") ansi-red ansi-dim))
+           signal-text ansi-reset))))
 
 ; Repaints the complete xterm TUI dashboard and event panel.
+(defn render-events! []
+  (let [element (js/document.getElementById "events-log")
+        range-element (js/document.getElementById "events-range")
+        events (:events @state)
+        text (string/join "\n" (map :text events))
+        at-bottom (>= (+ (.-scrollTop element) (.-clientHeight element))
+                      (- (.-scrollHeight element) 8))
+        previous-top (.-scrollTop element)]
+    (when (not= (.-textContent element) text)
+      (set! (.-textContent element) text)
+      (set! (.-textContent range-element) (str (count events) " / 500 max"))
+      (if at-bottom
+        (set! (.-scrollTop element) (.-scrollHeight element))
+        (set! (.-scrollTop element) previous-top)))))
+
 (defn render-board! []
-  (let [{:keys [datasets cursor config mode events event-offset]} @state
+  (reset! render-buffer [])
+  (let [{:keys [datasets cursor config mode asset-offset sort-key]} @state
+        sort-value (fn [dataset]
+                     (let [analysis (row-analysis dataset cursor config)
+                           latest (:latest analysis)
+                           position (latest-position analysis)
+                           previous (previous-close dataset)]
+                       (case sort-key
+                         :last (get latest :close 0)
+                         :change (if (and previous (not= previous 0))
+                                   (* 100 (/ (- (get latest :close 0) previous) previous))
+                                   0)
+                         :volume (let [ma (get latest :vol-ma10 0)]
+                                   (if (> ma 0) (/ (get latest :volume 0) ma) 0))
+                         :signal (get position :r 0)
+                         (:symbol dataset))))
+        loaded (filter #(seq (:bars %)) datasets)
+        pending (filter #(empty? (:bars %)) datasets)
+        sorted-datasets (vec
+                          (concat
+                           (if (= sort-key :symbol)
+                             (sort-by :symbol loaded)
+                             (reverse (sort-by sort-value loaded)))
+                           (sort-by :symbol pending)))
         max-cursor (apply max 1 (map #(count (:bars %)) datasets))
         progress (min 100 (* 100 (/ cursor max-cursor)))
-        viewport-size 12
-        end (max viewport-size (- (count events) event-offset))
-        start (max 0 (- end viewport-size))
-        visible-events (subvec (vec events) start (min (count events) end))]
-    (.clear terminal)
-    (write! "\u001b[2J\u001b[H")
+        asset-limit 8
+        asset-start (min (max 0 asset-offset) (max 0 (- (count sorted-datasets) asset-limit)))
+        visible-datasets (vec (take asset-limit (drop asset-start sorted-datasets)))]
     (line! ansi-bold ansi-green " ORB OPENING RANGE BREAKOUT MONITOR " ansi-reset
            ansi-bold " " (terminal-clock) " " ansi-reset ansi-yellow mode ansi-reset)
     (line! ansi-dim
            " range " (:open-mins config) "m | volume >= " (:vol-factor config)
            "x | stop " (:stop-mode config) " | target " (:target-r config)
-           "R | poll 30s | context 09:00-16:30 NY | " (:provider config) " | progress "
-           (.toFixed progress 0) "%" ansi-reset)
+           "R | poll 30s | context 09:00-16:30 NY | sort " (name sort-key) " | " (:provider config)
+           " | progress " (.toFixed progress 0) "%" ansi-reset)
     (line!)
     (line! ansi-bold ansi-cyan
            (fixed "SYMBOL" 10) (fixed "LAST" 10) (fixed "CHANGE" 10)
            (fixed "OPEN RANGE" 22) (fixed "POSITION" 16) (fixed "VWAP" 12)
            (fixed "VOL" 8) "SIGNAL / P&L" ansi-reset)
     (line! ansi-dim (apply str (repeat 104 "━")) ansi-reset)
-    (doseq [dataset datasets] (line! (render-row dataset cursor config)))
-    (line!)
-    (line! ansi-cyan "┌─ EVENTS " (apply str (repeat 70 "─"))
-           " " (inc start) "-" (min (count events) end) "/" (count events) " ─" ansi-reset)
-    (if (seq visible-events)
-      (doseq [item visible-events]
-        (line! "│ " (event-color (:kind item)) (:text item) ansi-reset))
-      (line! "│ " ansi-dim "No events" ansi-reset))
-    (line! ansi-cyan "└" (apply str (repeat 88 "─"))
-           (if (> event-offset 0) (str " older " event-offset) " live") ansi-reset)
-    (line! ansi-dim
-           "Wheel / Up / Down / PgUp / PgDn scroll Events; newest view resumes at offset 0."
-           ansi-reset)))
+    (doseq [dataset visible-datasets] (line! (render-row dataset cursor config)))
+    (line! ansi-dim "ASSETS " (if (seq sorted-datasets) (inc asset-start) 0) "-"
+           (min (count sorted-datasets) (+ asset-start asset-limit)) "/" (count sorted-datasets)
+           " | loaded " (count loaded) ansi-reset)
+    (line! ansi-dim "Wheel / Up / Down scroll assets. Events have an independent scroll pane below."
+           ansi-reset)
+    (let [output (str "\u001b[2J\u001b[3J\u001b[H"
+                      (string/join "\r\n" @render-buffer) "\r\n")]
+      (reset! render-buffer nil)
+      (.write terminal output (fn [] (.scrollToTop terminal))))
+    (render-events!)))
 
 ; Deduplicates and sends a newly observed simulated signal to configured channels.
 (defn notify-position! [position]
@@ -548,30 +608,82 @@ import './style.css';")
 
 ; Runs Worker monitor transition logic for closed bars and records new signals.
 (defn process-monitor-tick! [payload]
-  (let [clock (market-clock)]
-    (-> (post-json "/api/monitor/tick"
-                   {:state (:monitor @state)
-                    :day (:day clock)
-                    :nowMinute (:minute clock)
-                    :datasets (:datasets payload)
-                    :channels (:channels @state)
-                    :options (strategy-options (:config @state))})
-        (.then (fn [result]
-                 (acknowledge! result)
-                 (doseq [item (:notifications result)]
-                   (event! (get-in item [:payload :title])
-                           :kind (keyword (get-in item [:position :signal :side]))))
-                 (doseq [analysis (:analyses result)]
-                   (doseq [position (:positions analysis)]
-                     (when (:signal position)
-                       (open-paper-trade! {:position position}))))
-                 (track-events!)))
-        (.catch (fn [error]
-                  (event! (str "Monitor tick failed: " (.-message error)))
-                  (show-error! error))))))
+  (let [clock (market-clock)
+        session-active? (and (>= (:minute clock) 570) (< (:minute clock) 960))]
+    (if-not session-active?
+      (event! "Market closed; paper trading disabled until next NY session" :kind :dim)
+      (-> (post-json "/api/monitor/tick"
+                     {:state (:monitor @state)
+                      :day (:day clock)
+                      :nowMinute (:minute clock)
+                      :datasets (:datasets payload)
+                      :channels (:channels @state)
+                      :options (strategy-options (:config @state))})
+          (.then (fn [result]
+                   (acknowledge! result)
+                   (doseq [item (:notifications result)]
+                     (event! (get-in item [:payload :title])
+                             :kind (keyword (get-in item [:position :signal :side]))))
+                   (doseq [analysis (:analyses result)]
+                     (doseq [position (:positions analysis)]
+                       (when (:signal position)
+                         (open-paper-trade! {:position position}))))
+                   (track-events!)))
+          (.catch (fn [error]
+                    (event! (str "Monitor tick failed: " (.-message error)))
+                    (show-error! error)))))))
 
 ; Fetches live/provider data, updates state, runs monitor logic and reschedules.
+(defn report-paper-results! [payload]
+  (let [paper (:paper payload)
+        clock (market-clock)
+        day (get (first (:datasets payload)) :day (:day clock))
+        session-complete? (or (not= day (:day clock)) (>= (:minute clock) 965))]
+    (doseq [trade (:closed paper)]
+      (let [key (str "paper/" (:id trade))]
+        (when (not (contains? (get-in @state [:event-seen :paper]) key))
+          (swap! state update-in [:event-seen :paper] conj key)
+          (event! (str "PAPER " (:symbol trade) " " (:side trade)
+                       " " (.toFixed (js/Number. (:entry trade)) 2)
+                       " -> " (.toFixed (js/Number. (:exit_price trade)) 2)
+                       " " (:reason trade) " "
+                       (if (>= (:r trade) 0) "+" "")
+                       (.toFixed (js/Number. (:r trade)) 2) "R")
+                  :kind (if (>= (:r trade) 0) :success :error)))))
+    (when (and session-complete? (some? (:summary paper)))
+      (let [summary (:summary paper)
+            key (str "paper-summary/" day)]
+        (when (not (contains? (get-in @state [:event-seen :paper]) key))
+          (swap! state update-in [:event-seen :paper] conj key)
+          (event! (str "PAPER EOD " day ": " (:trades summary)
+                       " trades, " (:open_trades summary) " open, total "
+                       (if (>= (:total_r summary) 0) "+" "")
+                       (.toFixed (js/Number. (:total_r summary)) 2) "R")
+                  :kind :success))))))
+
+(defn refresh-live-candidates! []
+  (let [day (:day (market-clock))]
+    (when (and (= (get-in @state [:config :provider]) "hyperliquid")
+               (not= (:candidate-day @state) day))
+      (-> (request "/api/candidates/live" nil)
+          (.then (fn [payload]
+                   (let [symbols (vec (:symbols payload))
+                         datasets (:datasets payload)]
+                     (swap! state assoc
+                            :candidate-day (:snapshot-day payload)
+                            :candidate-symbols symbols
+                            :live-index 0
+                            :asset-offset 0
+                            :datasets datasets
+                            :cursor (apply max 0 (map #(count (:bars %)) datasets)))
+                     (event! (str "Candidate universe snapshot " (:snapshot-day payload)
+                                  (if (:refreshed payload) " refreshed; " " reused; ")
+                                  ": " (count symbols) " symbols")))))
+          (.catch (fn [error]
+                    (event! (str "Candidate renewal failed: " (.-message error)) :kind :error)))))))
+
 (defn poll-live! []
+  (refresh-live-candidates!)
   (let [config (:config @state)
         provider (:provider config)
         all-symbols (if (seq (:candidate-symbols @state))
@@ -579,26 +691,37 @@ import './style.css';")
                       (:symbols config))
         live-index (:live-index @state)
         batch-size 8
-        batch (vec (take batch-size (drop live-index (cycle all-symbols))))]
+        batch (vec (take batch-size (drop live-index (cycle all-symbols))))
+        clock (market-clock)
+        session-status (if (and (>= (:minute clock) 570) (< (:minute clock) 960))
+                         "market open"
+                         "market closed")]
     (-> (post-json "/api/market" {:provider provider :symbols batch})
         (.then (fn [payload]
                  (let [datasets (:datasets payload)
                        next-index (if (seq all-symbols)
                                     (mod (+ live-index batch-size) (count all-symbols))
                                     0)]
-                   (swap! state assoc
-                          :datasets datasets
-                          :cursor (apply max 0 (map #(count (:bars %)) datasets))
-                          :running true
-                          :live-index next-index
-                          :mode (str "live / " provider " / batch "
-                                     (if (seq all-symbols)
-                                       (str (inc live-index) "-" (+ live-index (count batch)) "/" (count all-symbols))
-                                       "0")
-                                     " / paper-only"))
-                   (event! (str provider " updated " (count datasets) " of " (count all-symbols) " candidates"))
+                   (swap! state
+                          (fn [current]
+                            (let [combined (merge-datasets (:datasets current) datasets)]
+                              (assoc current
+                                     :datasets combined
+                                     :cursor (apply max 0 (map #(count (:bars %)) combined))
+                                     :running true
+                                     :live-index next-index
+                                     :mode (str session-status " / " provider " / batch "
+                                                (if (seq all-symbols)
+                                                  (str (inc live-index) "-"
+                                                       (+ live-index (count batch)) "/"
+                                                       (count all-symbols))
+                                                  "0")
+                                                " / paper-only")))))
+                   (event! (str provider " updated " (count datasets) " of "
+                                (count all-symbols) " candidates"))
                    (doseq [failure (:failed-symbols payload)]
                      (event! (str "Fetch failed: " (:symbol failure) " " (:error failure)) :kind :error))
+                   (report-paper-results! payload)
                    (process-monitor-tick! payload)
                    (render-board!)
                    (schedule-live-poll!))))
@@ -617,11 +740,24 @@ import './style.css';")
       (= provider "hyperliquid")
       (-> (request "/api/candidates/live" nil)
           (.then (fn [payload]
-                   (let [symbols (vec (:symbols payload))]
-                     (swap! state assoc :candidate-symbols symbols :live-index 0
-                            :running true :sent [] :monitor {}
-                            :event-seen {:ranges #{} :signals #{} :results #{}})
-                     (event! (str "Live candidate universe: " (count symbols) " symbols; 8-symbol rotating batches"))
+                   (let [symbols (vec (:symbols payload))
+                         placeholders (mapv (fn [symbol] {:symbol symbol :bars []}) symbols)
+                         datasets (merge-datasets placeholders (:datasets payload))]
+                     (swap! state assoc
+                            :candidate-symbols symbols
+                            :candidate-day (:snapshot-day payload)
+                            :live-index 0
+                            :datasets datasets
+                            :asset-offset 0
+                            :cursor (apply max 0 (map #(count (:bars %)) datasets))
+                            :running true
+                            :sent []
+                            :monitor {}
+                            :event-seen {:ranges #{} :signals #{} :results #{} :paper #{}})
+                     (event! (str "Live candidate universe: " (count symbols)
+                                  " symbols; " (count (filter #(seq (:bars %)) datasets))
+                                  " restored from cache"))
+                     (render-board!)
                      (poll-live!))))
           (.catch show-error!))
       :else
@@ -813,19 +949,23 @@ import './style.css';")
       (command! raw))))
 
 ; Handles Enter, backspace and printable input with a bounded sanitized buffer.
-(defn scroll-events! [amount]
-  (swap! state update :event-offset
+(defn scroll-assets! [amount]
+  (swap! state update :asset-offset
          (fn [offset]
-           (min (max 0 (- (count (:events @state)) 1))
-                (max 0 (+ offset amount)))))
+           (max 0 (min (max 0 (- (count (:datasets @state)) 8))
+                       (+ offset amount)))))
   (render-board!))
+
+(defn scroll-events! [amount]
+  (let [element (js/document.getElementById "events-log")]
+    (set! (.-scrollTop element) (+ (.-scrollTop element) (* amount 24)))))
 
 (defn terminal-data! [data]
   (cond
-    (= data "\u001b[A") (scroll-events! 1)
-    (= data "\u001b[B") (scroll-events! -1)
-    (= data "\u001b[5~") (scroll-events! 10)
-    (= data "\u001b[6~") (scroll-events! -10)
+    (= data "\u001b[A") (scroll-assets! -1)
+    (= data "\u001b[B") (scroll-assets! 1)
+    (= data "\u001b[5~") (scroll-events! -10)
+    (= data "\u001b[6~") (scroll-events! 10)
     (= data "\r") (submit-input!)
     (= data "\u007f")
     (when (seq (:input @state))
@@ -847,7 +987,18 @@ import './style.css';")
   (.addEventListener (js/document.getElementById "terminal") "wheel"
                      (fn [event]
                        (.preventDefault event)
-                       (scroll-events! (if (> (.-deltaY event) 0) -1 1))))
+                       (scroll-assets! (if (> (.-deltaY event) 0) 1 -1))))
+  (let [sort-control (js/document.getElementById "asset-sort")]
+    (.addEventListener sort-control "change"
+                       (fn [_]
+                         (swap! state assoc :sort-key (keyword (.-value sort-control)) :asset-offset 0)
+                         (when (seq (:datasets @state)) (render-board!)))))
+  (doseq [[id handler]
+          [["assets-up" #(scroll-assets! -1)]
+           ["assets-down" #(scroll-assets! 1)]
+           ["events-up" #(scroll-events! -10)]
+           ["events-down" #(scroll-events! 10)]]]
+    (.addEventListener (js/document.getElementById id) "click" handler))
   (doseq [button (js/Array.from (js/document.querySelectorAll "[data-command]"))]
     (.addEventListener button "click"
                        (fn [_]

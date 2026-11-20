@@ -74,6 +74,7 @@ test('SQLite cache upserts bars, groups sessions, and records backtest runs', as
     const open = cache.openPaperTrades('2026-11-19');
     assert.equal(open.length, 1);
     assert.equal(cache.closePaperTrade(open[0].id, { price: 104, minute: 575, reason: 'target' }), true);
+    assert.equal(cache.closedPaperTrades('2026-11-19').length, 1);
     assert.equal(cache.paperSummary('2026-11-19').total_r, 2);
     const candidates = cache.candidateUniverse('2026-11-19', {
       assetClass: 'equity-perp',

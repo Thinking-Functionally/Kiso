@@ -29,11 +29,32 @@
         <button data-command="backtest">Backtest</button>
         <button data-command="config">Configure</button>
         <button data-command="notify-test">Test alert</button>
+        <button id="assets-up" title="Scroll trading assets up">Assets ↑</button>
+        <button id="assets-down" title="Scroll trading assets down">Assets ↓</button>
+        <button id="events-up" title="Scroll events toward newer entries">Events ↑</button>
+        <button id="events-down" title="Scroll events toward older entries">Events ↓</button>
+        <label class="sort-control">Sort
+          <select id="asset-sort">
+            <option value="symbol">Symbol</option>
+            <option value="last">Last</option>
+            <option value="change">Change %</option>
+            <option value="volume">Volume ratio</option>
+            <option value="signal">Signal / P&amp;L</option>
+          </select>
+        </label>
       </section>
 
       <section class="terminal-frame">
         <div class="window-bar"><span></span><span></span><span></span><p>scalp-watch · shell</p></div>
         <div id="terminal" aria-label="Scalp Watch terminal"></div>
+        <section id="events-panel" aria-label="Events">
+          <div class="events-title">
+            <strong>EVENTS</strong>
+            <span id="events-range">0/0</span>
+            <span>Scrollable</span>
+          </div>
+          <div id="events-log" tabindex="0" aria-live="polite"></div>
+        </section>
       </section>
 
       <footer>
