@@ -252,6 +252,16 @@ export class ScalpWatchCache {
     });
   }
 
+  readyDatasetCount(symbols, source, day) {
+    if (!symbols.length) return 0;
+    const placeholders = symbols.map(() => '?').join(',');
+    return this.db.prepare(`
+      SELECT COUNT(DISTINCT symbol) AS ready
+      FROM market_bars
+      WHERE symbol IN (${placeholders}) AND source = ? AND day = ?
+    `).get(...symbols, source, day).ready;
+  }
+
   recordRun(input, result) {
     this.db.prepare(`
       INSERT INTO backtest_runs

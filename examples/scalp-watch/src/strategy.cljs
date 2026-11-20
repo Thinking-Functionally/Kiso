@@ -115,6 +115,22 @@
      :r (/ (* (- price (:price signal)) direction) (:risk signal))
      :pct (* (/ (* (- price (:price signal)) direction) (:price signal)) 100)}))
 
+(defn position-state [position dataset-day market-day market-minute]
+  (let [reason (get position :reason "open")]
+    (if (and (= reason "close")
+             (= dataset-day market-day)
+             (< market-minute 960))
+      "open"
+      reason)))
+
+(defn position-state-json [text]
+  (let [input (js->clj (js/JSON.parse text) :keywordize-keys true)]
+    (js/JSON.stringify
+     (position-state (:position input)
+                     (:dataset-day input)
+                     (:market-day input)
+                     (:market-minute input)))))
+
 ; Scans bars after entry, checking stop before target and closing at the last bar.
 (defn simulate-exit [bars signal]
   (loop [remaining (filter (fn [bar] (> (get bar :minute 0) (:minute signal))) bars)]

@@ -24,6 +24,7 @@ import './style.css';")
                   :event-offset 0
                   :candidate-symbols []
                   :candidate-day nil
+                  :candidate-ready 0
                   :live-index 0
                   :monitor {}
                   :event-seen {:ranges #{} :signals #{} :results #{} :paper #{}}
@@ -281,6 +282,8 @@ import './style.css';")
         vals
         vec)))
 
+(declare market-clock)
+
 (defn render-row [dataset cursor config]
   (if (empty? (:bars dataset))
     (str (fixed (:symbol dataset) 10)
@@ -301,7 +304,9 @@ import './style.css';")
           signal (:signal position)
           side (:side signal)
           r (get position :r 0)
-          reason (get position :reason "close")
+          clock (market-clock)
+          reason (strategy/position-state position (:day dataset) (:day clock) (:minute clock))
+          open? (= reason "open")
           range-text (if rng
                        (str "H " (.toFixed (js/Number. (:orh rng)) 2)
                             "/L " (.toFixed (js/Number. (:orl rng)) 2))
@@ -311,10 +316,13 @@ import './style.css';")
                            (if (> close (:orh rng)) ansi-green
                              (if (< close (:orl rng)) ansi-red ansi-yellow)))
           signal-text (if signal
-                        (str (if (= reason "close") "■ CLOSED " "")
+                        (str (cond
+                               open? "● OPEN "
+                               (= reason "close") "■ CLOSED EOD "
+                               :else "■ CLOSED ")
                              (if (= side "long") "LONG " "SHORT ")
                              (.toFixed (js/Number. (:price signal)) 2) " "
-                             (if (= reason "close") "EOD " (str reason " "))
+                             (when-not (or open? (= reason "close")) (str reason " "))
                              (if (>= r 0) "+" "")
                              (.toFixed (js/Number. r) 2) "R")
                         "waiting")]
@@ -394,7 +402,7 @@ import './style.css';")
     (doseq [dataset visible-datasets] (line! (render-row dataset cursor config)))
     (line! ansi-dim "ASSETS " (if (seq sorted-datasets) (inc asset-start) 0) "-"
            (min (count sorted-datasets) (+ asset-start asset-limit)) "/" (count sorted-datasets)
-           " | loaded " (count loaded) ansi-reset)
+           " | ready " (:candidate-ready @state) "/" (count (:candidate-symbols @state)) ansi-reset)
     (line! ansi-dim "Wheel / Up / Down scroll assets. Events have an independent scroll pane below."
            ansi-reset)
     (let [output (str "\u001b[2J\u001b[3J\u001b[H"
@@ -609,9 +617,15 @@ import './style.css';")
 ; Runs Worker monitor transition logic for closed bars and records new signals.
 (defn process-monitor-tick! [payload]
   (let [clock (market-clock)
+        candidate-ready (= (:candidate-ready @state) (count (:candidate-symbols @state)))
         session-active? (and (>= (:minute clock) 570) (< (:minute clock) 960))]
-    (if-not session-active?
+    (cond
+      (not candidate-ready)
+      (event! (str "NOT READY: " (:candidate-ready @state) "/"
+                   (count (:candidate-symbols @state)) " candidates have today's bars") :kind :error)
+      (not session-active?)
       (event! "Market closed; paper trading disabled until next NY session" :kind :dim)
+      :else
       (-> (post-json "/api/monitor/tick"
                      {:state (:monitor @state)
                       :day (:day clock)
@@ -672,6 +686,7 @@ import './style.css';")
                      (swap! state assoc
                             :candidate-day (:snapshot-day payload)
                             :candidate-symbols symbols
+                            :candidate-ready (get payload :ready (count datasets))
                             :live-index 0
                             :asset-offset 0
                             :datasets datasets
@@ -693,9 +708,11 @@ import './style.css';")
         batch-size 8
         batch (vec (take batch-size (drop live-index (cycle all-symbols))))
         clock (market-clock)
-        session-status (if (and (>= (:minute clock) 570) (< (:minute clock) 960))
-                         "market open"
-                         "market closed")]
+        ready? (= (:candidate-ready @state) (count all-symbols))
+        session-status (cond
+                         (not ready?) "NOT READY"
+                         (and (>= (:minute clock) 570) (< (:minute clock) 960)) "market open"
+                         :else "market closed")]
     (-> (post-json "/api/market" {:provider provider :symbols batch})
         (.then (fn [payload]
                  (let [datasets (:datasets payload)
@@ -746,6 +763,7 @@ import './style.css';")
                      (swap! state assoc
                             :candidate-symbols symbols
                             :candidate-day (:snapshot-day payload)
+                            :candidate-ready (get payload :ready (count datasets))
                             :live-index 0
                             :datasets datasets
                             :asset-offset 0

@@ -22,6 +22,7 @@ const execFileAsync = promisify(execFile);
 const { dispatch, close } = await startMiniflare({ bindings });
 const cache = new ScalpWatchCache(resolve('.data/scalp-watch.sqlite'));
 const universeRefreshAttempts = new Map();
+const universeWarmupAttempts = new Map();
 
 async function downloadYahooHistory(symbol, days) {
   const yahooSymbol = symbol.endsWith('.US') ? symbol.slice(0, -3) : symbol;
@@ -406,7 +407,7 @@ async function fetchHyperliquidLive(symbol) {
   const snapshot = await fetchHyperliquidSnapshot(symbol);
   cache.storeSnapshot(snapshot);
   const latest = rows.at(-1);
-  return canonicalDataset({
+  const dataset = canonicalDataset({
     provider: 'hyperliquid',
     symbol,
     providerSymbol: coin,
@@ -424,6 +425,27 @@ async function fetchHyperliquidLive(symbol) {
       execution: 'paper-only',
     },
   });
+  cache.upsertDatasets([dataset], 'hyperliquid');
+  return dataset;
+}
+
+async function warmHyperliquidCandidates(symbols, concurrency = 2) {
+  let index = 0;
+  const failed = [];
+  const worker = async () => {
+    while (index < symbols.length) {
+      const symbol = symbols[index];
+      index += 1;
+      try {
+        await fetchHyperliquidLive(symbol);
+      } catch (error) {
+        failed.push({ symbol, error: error instanceof Error ? error.message : 'warmup-failed' });
+      }
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(concurrency, symbols.length) }, worker));
+  return failed;
 }
 
 function paperTradesForPayload(payload) {
@@ -786,16 +808,37 @@ const api = createHttpServer(async (request, response) => {
         snapshotDay = new Date(snapshotDay).toISOString().slice(0, 10);
         candidates = queryCandidates(snapshotDay);
       }
+      const warmAttempts = universeWarmupAttempts.get(day) ?? [];
+      const readyBeforeWarmup = cache.readyDatasetCount(
+        candidates.map(({ symbol }) => symbol),
+        'hyperliquid',
+        day,
+      );
+      const shouldWarm = clock.minute >= 545
+        && readyBeforeWarmup < candidates.length
+        && (warmAttempts.length === 0 || (clock.minute >= 565 && warmAttempts.length < 2));
+      let warmupFailures = [];
+      if (shouldWarm) {
+        universeWarmupAttempts.set(day, [...warmAttempts, clock.minute]);
+        warmupFailures = await warmHyperliquidCandidates(candidates.map(({ symbol }) => symbol));
+      }
+      const ready = cache.readyDatasetCount(
+        candidates.map(({ symbol }) => symbol),
+        'hyperliquid',
+        day,
+      );
       const cutoff = new Date(Date.now() - 7 * 86400_000).toISOString().slice(0, 10);
       const cached = candidates.map(({ symbol }) => {
         const sessions = cache.datasets([symbol], 'hyperliquid', cutoff);
-        return sessions.at(-1) ?? { symbol, day, bars: [] };
+        return sessions.find((session) => session.day === day) ?? { symbol, day, bars: [] };
       });
       return responseJson({
         ok: true,
         day,
         snapshotDay,
         refreshed,
+        ready,
+        warmupFailures,
         symbols: candidates.map((candidate) => candidate.symbol),
         candidates,
         datasets: cached,

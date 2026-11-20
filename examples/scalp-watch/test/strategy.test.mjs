@@ -18,6 +18,17 @@ async function loadStrategy() {
 
 const strategy = await loadStrategy();
 
+test('live provisional close is open until the trading day ends', () => {
+  const state = (position, datasetDay, marketDay, marketMinute) =>
+    JSON.parse(strategy.position_state_json(JSON.stringify({
+      position, 'dataset-day': datasetDay, 'market-day': marketDay, 'market-minute': marketMinute,
+    })));
+  assert.equal(state({ reason: 'close' }, '2026-11-23', '2026-11-23', 945), 'open');
+  assert.equal(state({ reason: 'close' }, '2026-11-23', '2026-11-23', 960), 'close');
+  assert.equal(state({ reason: 'close' }, '2026-11-20', '2026-11-23', 945), 'close');
+  assert.equal(state({ reason: 'target' }, '2026-11-23', '2026-11-23', 945), 'target');
+});
+
 function bars({ closeAfter = 106, volume = 400 } = {}) {
   const out = [];
   for (let i = 0; i < 17; i += 1) {
