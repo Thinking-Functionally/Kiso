@@ -37,6 +37,18 @@ test('SQLite cache upserts bars, groups sessions, and records backtest runs', as
     assert.equal(stored[0].bars[0].minuteRole, 'regular');
     assert.equal(cache.readyDatasetCount(['AAPL.US'], 'yahoo', '2026-11-18'), 1);
     assert.equal(cache.readyDatasetCount(['AAPL.US'], 'yahoo', '2026-11-19'), 0);
+    assert.equal(cache.closingCachedBar('AAPL.US', 'yahoo', '2026-11-18'), null);
+    cache.upsertDatasets([{
+      ...dataset,
+      bars: [
+        ...dataset.bars,
+        { ...dataset.bars[0], minute: 959, close: 269.5 },
+        { ...dataset.bars[0], minute: 990, close: 272 },
+      ],
+    }], 'yahoo');
+    const closingBar = cache.closingCachedBar('AAPL.US', 'yahoo', '2026-11-18');
+    assert.equal(closingBar.close, 269.5);
+    assert.equal(closingBar.minute, 959);
     assert.equal(cache.db.prepare('PRAGMA table_info(market_bars)').all().some((row) => row.name === 'minute_role'), true);
     cache.recordRun(
       { source: 'yahoo', symbols: ['AAPL.US'], options: { volFactor: 1.5 } },

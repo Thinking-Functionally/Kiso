@@ -19,6 +19,7 @@ import './style.css';")
    :speed 35})
 
 (def state (atom {:config default-config
+                  :started-at (.getTime (js/Date.))
                   :asset-offset 0
                   :sort-key :symbol
                   :event-offset 0
@@ -27,7 +28,7 @@ import './style.css';")
                   :candidate-ready 0
                   :live-index 0
                   :monitor {}
-                  :event-seen {:ranges #{} :signals #{} :results #{} :paper #{}}
+                  :event-seen {:ranges #{} :signals #{} :results #{} :paper #{} :status #{}}
                   :channels []
                   :events []
                   :sent []
@@ -170,9 +171,10 @@ import './style.css';")
 ; Analyzes the currently visible prefix of one dataset for dashboard rendering.
 (defn row-analysis [dataset cursor config]
   (let [bars (:bars dataset)
-        cache-key [(:symbol dataset) cursor (count bars) (:time (last bars)) config]]
+        regular-bars (vec (filter #(< (:minute %) 960) bars))
+        cache-key [(:symbol dataset) cursor (count bars) (:time (last regular-bars)) config]]
     (or (get @analysis-cache cache-key)
-        (let [visible-bars (vec (take cursor bars))
+        (let [visible-bars (vec (take cursor regular-bars))
               symbol (:symbol dataset)
               options (assoc (strategy-options config)
                              :symbol symbol
@@ -207,6 +209,13 @@ import './style.css';")
                    (apply str (repeat (- 9 marker) "─")) "H")))))
 
 ; Appends a timestamped, typed event while retaining the most recent event window.
+(declare event!)
+
+(defn event-once! [key text & {:keys [kind]}]
+  (when-not (some #{key} (get-in @state [:event-seen :status]))
+    (swap! state update-in [:event-seen :status] (fnil conj []) key)
+    (event! text :kind kind)))
+
 (defn event! [text & {:keys [kind]}]
   (let [date (js/Date.)
         clock (str (.padStart (str (.getHours date)) 2 "0") ":"
@@ -621,10 +630,14 @@ import './style.css';")
         session-active? (and (>= (:minute clock) 570) (< (:minute clock) 960))]
     (cond
       (not candidate-ready)
-      (event! (str "NOT READY: " (:candidate-ready @state) "/"
-                   (count (:candidate-symbols @state)) " candidates have today's bars") :kind :error)
+      (event-once! (str "not-ready/" (:day clock) "/" (:candidate-ready @state))
+                   (str "NOT READY: " (:candidate-ready @state) "/"
+                        (count (:candidate-symbols @state)) " candidates have today's bars")
+                   :kind :error)
       (not session-active?)
-      (event! "Market closed; paper trading disabled until next NY session" :kind :dim)
+      (event-once! (str "market-closed/" (:day clock))
+                   "Market closed; paper trading disabled until next NY session"
+                   :kind :dim)
       :else
       (-> (post-json "/api/monitor/tick"
                      {:state (:monitor @state)
@@ -652,10 +665,13 @@ import './style.css';")
   (let [paper (:paper payload)
         clock (market-clock)
         day (get (first (:datasets payload)) :day (:day clock))
-        session-complete? (or (not= day (:day clock)) (>= (:minute clock) 965))]
+        session-complete? (or (not= day (:day clock)) (>= (:minute clock) 965))
+        started-at (:started-at @state)]
     (doseq [trade (:closed paper)]
-      (let [key (str "paper/" (:id trade))]
-        (when (not (contains? (get-in @state [:event-seen :paper]) key))
+      (let [key (str "paper/" (:id trade))
+            updated-at (.getTime (js/Date. (:updated_at trade)))]
+        (when (and (>= updated-at started-at)
+                   (not (contains? (get-in @state [:event-seen :paper]) key)))
           (swap! state update-in [:event-seen :paper] conj key)
           (event! (str "PAPER " (:symbol trade) " " (:side trade)
                        " " (.toFixed (js/Number. (:entry trade)) 2)
@@ -667,13 +683,12 @@ import './style.css';")
     (when (and session-complete? (some? (:summary paper)))
       (let [summary (:summary paper)
             key (str "paper-summary/" day)]
-        (when (not (contains? (get-in @state [:event-seen :paper]) key))
-          (swap! state update-in [:event-seen :paper] conj key)
-          (event! (str "PAPER EOD " day ": " (:trades summary)
-                       " trades, " (:open_trades summary) " open, total "
-                       (if (>= (:total_r summary) 0) "+" "")
-                       (.toFixed (js/Number. (:total_r summary)) 2) "R")
-                  :kind :success))))))
+        (event-once! key
+                     (str "PAPER EOD " day ": " (:trades summary)
+                          " trades, " (:open_trades summary) " open, total "
+                          (if (>= (:total_r summary) 0) "+" "")
+                          (.toFixed (js/Number. (:total_r summary)) 2) "R")
+                     :kind :success)))))
 
 (defn refresh-live-candidates! []
   (let [day (:day (market-clock))]
@@ -691,9 +706,9 @@ import './style.css';")
                             :asset-offset 0
                             :datasets datasets
                             :cursor (apply max 0 (map #(count (:bars %)) datasets)))
-                     (event! (str "Candidate universe snapshot " (:snapshot-day payload)
-                                  (if (:refreshed payload) " refreshed; " " reused; ")
-                                  ": " (count symbols) " symbols")))))
+                     (when (:refreshed payload)
+                       (event! (str "Candidate universe snapshot " (:snapshot-day payload)
+                                    " refreshed: " (count symbols) " symbols"))))))
           (.catch (fn [error]
                     (event! (str "Candidate renewal failed: " (.-message error)) :kind :error)))))))
 
@@ -709,9 +724,10 @@ import './style.css';")
         batch (vec (take batch-size (drop live-index (cycle all-symbols))))
         clock (market-clock)
         ready? (= (:candidate-ready @state) (count all-symbols))
+        session-active? (and (>= (:minute clock) 570) (< (:minute clock) 960))
         session-status (cond
                          (not ready?) "NOT READY"
-                         (and (>= (:minute clock) 570) (< (:minute clock) 960)) "market open"
+                         session-active? "market open"
                          :else "market closed")]
     (-> (post-json "/api/market" {:provider provider :symbols batch})
         (.then (fn [payload]
@@ -734,8 +750,9 @@ import './style.css';")
                                                        (count all-symbols))
                                                   "0")
                                                 " / paper-only")))))
-                   (event! (str provider " updated " (count datasets) " of "
-                                (count all-symbols) " candidates"))
+                   (when session-active?
+                     (event! (str provider " updated " (count datasets) " of "
+                                  (count all-symbols) " candidates")))
                    (doseq [failure (:failed-symbols payload)]
                      (event! (str "Fetch failed: " (:symbol failure) " " (:error failure)) :kind :error))
                    (report-paper-results! payload)
@@ -743,7 +760,8 @@ import './style.css';")
                    (render-board!)
                    (schedule-live-poll!))))
         (.catch (fn [error]
-                  (event! (str provider " fetch failed: " (.-message error)))
+                  (event-once! (str "fetch-failed/" (:day clock) "/" (.-message error))
+                               (str provider " fetch failed: " (.-message error)))
                   (show-error! error)
                   (schedule-live-poll!))))))
 
