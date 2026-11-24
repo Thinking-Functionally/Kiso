@@ -23,6 +23,7 @@ const { dispatch, close } = await startMiniflare({ bindings });
 const cache = new ScalpWatchCache(resolve('.data/scalp-watch.sqlite'));
 const universeRefreshAttempts = new Map();
 const universeWarmupAttempts = new Map();
+const paperSettlementAttempts = new Set();
 
 async function downloadYahooHistory(symbol, days) {
   const yahooSymbol = symbol.endsWith('.US') ? symbol.slice(0, -3) : symbol;
@@ -739,6 +740,14 @@ const api = createHttpServer(async (request, response) => {
             });
           }
         }
+        const clock = marketParts(Date.now(), 'America/New_York');
+        const settlementKey = clock.day;
+        if (clock.minute >= 965 && !paperSettlementAttempts.has(settlementKey)) {
+          paperSettlementAttempts.add(settlementKey);
+          const openSymbols = [...new Set(cache.openPaperTrades(clock.day).map((trade) => trade.symbol))];
+          await warmHyperliquidCandidates(openSymbols);
+          settleCachedPaperTrades();
+        }
         const payload = {
           ok: datasets.length > 0,
           source: 'hyperliquid',
@@ -749,8 +758,8 @@ const api = createHttpServer(async (request, response) => {
         };
         payload.paper = {
           open: paperTradesForPayload(payload),
-          closed: cache.closedPaperTrades(payload.datasets.at(0)?.day),
-          summary: cache.paperSummary(payload.datasets.at(0)?.day),
+          closed: cache.closedPaperTrades(clock.day),
+          summary: cache.paperSummary(clock.day),
         };
         return responseJson(payload, response);
       }

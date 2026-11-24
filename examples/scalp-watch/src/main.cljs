@@ -680,7 +680,9 @@ import './style.css';")
                        (if (>= (:r trade) 0) "+" "")
                        (.toFixed (js/Number. (:r trade)) 2) "R")
                   :kind (if (>= (:r trade) 0) :success :error)))))
-    (when (and session-complete? (some? (:summary paper)))
+    (when (and session-complete?
+               (some? (:summary paper))
+               (= (:open_trades (:summary paper)) 0))
       (let [summary (:summary paper)
             key (str "paper-summary/" day)]
         (event-once! key
