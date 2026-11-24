@@ -18,6 +18,20 @@ async function loadStrategy() {
 
 const strategy = await loadStrategy();
 
+test('post-market bars never change the session close', () => {
+  const session = bars().map((bar, index) => ({ ...bar, minute: 570 + index }));
+  session.unshift({ ...session[0], minute: 569, close: 1, high: 1, low: 1 });
+  session.push({ ...session.at(-1), minute: 990, close: 999, high: 999, low: 999 });
+  const result = JSON.parse(strategy.analyze_json(JSON.stringify({
+    symbol: 'AAPL.US',
+    bars: session,
+    options: { symbol: 'AAPL.US', 'market-open': 570 },
+  })));
+  assert.equal(result.latest.minute, session.at(-2).minute);
+  assert.notEqual(result.latest.close, 999);
+  assert.notEqual(result.range.orl, 1);
+});
+
 test('live provisional close is open until the trading day ends', () => {
   const state = (position, datasetDay, marketDay, marketMinute) =>
     JSON.parse(strategy.position_state_json(JSON.stringify({

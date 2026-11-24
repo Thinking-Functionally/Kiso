@@ -330,7 +330,7 @@ export class ScalpWatchCache {
     const where = day ? 'WHERE day = ?' : '';
     const values = day ? [day] : [];
     return this.db.prepare(`
-      SELECT COUNT(*) AS trades,
+      SELECT COUNT(CASE WHEN status != 'void' THEN 1 END) AS trades,
              COALESCE(SUM(CASE WHEN status = 'open' THEN 1 ELSE 0 END), 0) AS open_trades,
              COALESCE(SUM(r), 0) AS total_r,
              COALESCE(SUM(pnl), 0) AS total_pnl,

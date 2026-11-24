@@ -655,7 +655,7 @@ async function downloadUsEquityUniverse(input = {}) {
       const candidate = candidates[cursor++];
       try {
         const cached = cache.isFresh(candidate.symbol, 'hyperliquid');
-        if (!cached) {
+        if (!cached || input.force === true) {
           const datasets = await downloadHyperliquidHistory(candidate.symbol, days);
           cache.upsertDatasets(datasets, 'hyperliquid');
         }

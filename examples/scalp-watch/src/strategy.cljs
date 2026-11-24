@@ -176,12 +176,19 @@
 
 ; Runs ORB scan plus exit simulation for one symbol/session and returns a stable result shape.
 (defn analyze [input]
-  (let [bars (vec (get input :bars []))
+  (let [raw-bars (vec (get input :bars []))
         raw-options (get input :options {})
         symbol (get raw-options :symbol (get input :symbol ""))
-        market-open (if (.endsWith (str symbol) ".US") 570 540)
+        us? (.endsWith (str symbol) ".US")
+        market-open (if us? 570 540)
+        market-close (if us? 960 810)
         options (merge {:market-open market-open :open-mins 15 :vol-factor 1.5 :stop-mode "range" :target-r 2 :every-bar false}
                        raw-options)
+        bars (vec (filter (fn [bar]
+                            (let [minute (get bar :minute 0)]
+                              (and (>= minute market-open)
+                                   (< minute market-close))))
+                          raw-bars))
         result (scan bars options)]
     (if (:error result)
       {:ok false :error (:error result)}
