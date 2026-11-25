@@ -466,6 +466,8 @@ export class ScalpWatchCache {
         AND source = 'hyperliquid'
         AND asset_class = ?
         AND market_kind = ?
+        AND dex = 'xyz'
+        AND eligible = 1
         AND day_notional_volume >= ?
         AND (spread_bps IS NULL OR spread_bps <= ?)
         AND (depth_notional IS NULL OR depth_notional >= ?)

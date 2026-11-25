@@ -280,6 +280,7 @@ async function fetchHyperliquidUniverse() {
     row.spreadBps = row.spread !== null && row.midPx > 0 ? (row.spread / row.midPx) * 10_000 : null;
     row.depthQty = depth.reduce((sum, level) => sum + Number(level.sz || 0), 0);
     row.depthNotional = depth.reduce((sum, level) => sum + Number(level.sz || 0) * Number(level.px || 0), 0);
+    await new Promise((resolve) => setTimeout(resolve, 150));
   }
   const ranked = candidates
     .filter((row) =>
@@ -300,7 +301,7 @@ async function fetchHyperliquidUniverse() {
   };
 }
 
-async function fetchAllHyperliquidAssets() {
+async function fetchAllHyperliquidAssets(snapshotDay = marketParts(Date.now(), 'America/New_York').day) {
   const [dexes, core, spot] = await Promise.all([
     hyperliquidInfo({ type: 'perpDexs' }),
     hyperliquidInfo({ type: 'metaAndAssetCtxs' }),
@@ -363,7 +364,7 @@ async function fetchAllHyperliquidAssets() {
     });
   }
   const unique = [...new Map(rows.map((row) => [`${row.dex}:${row.providerSymbol}`, row])).values()];
-  const day = marketParts(Date.now(), 'UTC').day;
+  const day = snapshotDay;
   cache.storeUniverse(day, unique);
   return {
     day,
@@ -581,6 +582,7 @@ async function universeBacktest(input) {
   };
   let candidates = cache.candidateUniverse(asOfDay, query);
   if (!candidates.length) {
+    await fetchAllHyperliquidAssets(day);
     await fetchHyperliquidUniverse();
     candidates = cache.candidateUniverse(asOfDay, query);
   }
