@@ -854,7 +854,7 @@ const api = createHttpServer(async (request, response) => {
         universeWarmupAttempts.set(day, [...warmAttempts, clock.minute]);
         warmupFailures = await warmHyperliquidCandidates(candidates.map(({ symbol }) => symbol));
       }
-      const ready = cache.readyDatasetCount(
+      let ready = cache.readyDatasetCount(
         candidates.map(({ symbol }) => symbol),
         'hyperliquid',
         day,
@@ -864,6 +864,7 @@ const api = createHttpServer(async (request, response) => {
         const sessions = cache.datasets([symbol], 'hyperliquid', cutoff);
         return sessions.find((session) => session.day === day) ?? { symbol, day, bars: [] };
       });
+      if (shouldWarm || warmAttempts.length > 0) ready = candidates.length - warmupFailures.length;
       return responseJson({
         ok: true,
         day,
