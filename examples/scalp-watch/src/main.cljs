@@ -300,14 +300,14 @@ import './style.css';")
          (fixed "not polled" 16) (fixed "—" 12) (fixed "—" 8)
          "awaiting batch" ansi-reset)
     (let [analysis (row-analysis dataset cursor config)
-          latest (:latest analysis)
+          latest (or (:latest analysis) (last (:bars dataset)))
           rng (:range analysis)
           position (latest-position analysis)
           close (get latest :close 0)
           previous (previous-close dataset)
           change (if (and previous (not= previous 0))
                    (* 100 (/ (- close previous) previous)) 0)
-          vwap (get latest :vwap 0)
+          vwap (get latest :vwap close)
           volume-ratio (let [ma (get latest :vol-ma10 0)]
                          (if (> ma 0) (/ (get latest :volume 0) ma) 0))
           signal (:signal position)
@@ -635,9 +635,13 @@ import './style.css';")
                         (count (:candidate-symbols @state)) " candidates have today's bars")
                    :kind :error)
       (not session-active?)
-      (event-once! (str "market-closed/" (:day clock))
-                   "Market closed; paper trading disabled until next NY session"
-                   :kind :dim)
+      (if (< (:minute clock) 570)
+        (event-once! (str "pre-open/" (:day clock))
+                     "Pre-open: candidates ready; OR starts at 09:30 ET"
+                     :kind :dim)
+        (event-once! (str "market-closed/" (:day clock))
+                     "Market closed; paper trading disabled until next NY session"
+                     :kind :dim))
       :else
       (-> (post-json "/api/monitor/tick"
                      {:state (:monitor @state)
@@ -695,7 +699,8 @@ import './style.css';")
 (defn refresh-live-candidates! []
   (let [day (:day (market-clock))]
     (when (and (= (get-in @state [:config :provider]) "hyperliquid")
-               (not= (:candidate-day @state) day))
+               (or (not= (:candidate-day @state) day)
+                   (< (:candidate-ready @state) (count (:candidate-symbols @state)))))
       (-> (request "/api/candidates/live" nil)
           (.then (fn [payload]
                    (let [symbols (vec (:symbols payload))
@@ -729,6 +734,7 @@ import './style.css';")
         session-active? (and (>= (:minute clock) 570) (< (:minute clock) 960))
         session-status (cond
                          (not ready?) "NOT READY"
+                         (< (:minute clock) 570) "pre-open"
                          session-active? "market open"
                          :else "market closed")]
     (-> (post-json "/api/market" {:provider provider :symbols batch})
