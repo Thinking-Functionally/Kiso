@@ -308,3 +308,27 @@ them with synthetic prices. Stop it with:
 ```bash
 docker compose -f compose.collector.yaml down
 ```
+
+For the Hetzner production mount, apply the production override:
+
+```bash
+mkdir -p /app/data/scalp-watch
+docker compose \
+  -f compose.collector.yaml \
+  -f compose.collector.production.yaml \
+  up -d --build
+```
+
+Build an ARM64 image locally and deploy it without rebuilding on Hetzner:
+
+```bash
+scripts/build-collector-arm64.sh
+COLLECTOR_HOST=root@188.245.149.147 \
+COLLECTOR_SSH_KEY="$HOME/.ssh/hetzner_derivpricer" \
+scripts/deploy-collector-hetzner.sh
+```
+
+The build uses OrbStack Buildx and exports
+`.artifacts/scalp-watch-collector-arm64.tar`. Deployment loads that image on
+Hetzner and starts Compose with `--no-build`. Production concurrency defaults to
+one request worker to reduce Hyperliquid 429 responses on the shared server IP.

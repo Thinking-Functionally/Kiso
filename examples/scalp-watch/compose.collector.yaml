@@ -1,5 +1,6 @@
 services:
   collector:
+    image: scalp-watch-collector:arm64
     build:
       context: .
       dockerfile: collector/Dockerfile

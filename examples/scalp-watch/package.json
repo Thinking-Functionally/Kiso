@@ -8,7 +8,9 @@
     "build:worker": "node scripts/build-worker.mjs",
     "test": "node --test --test-concurrency=1 test/*.test.mjs && python3 test/futu_bridge.test.py",
     "futu": "python3 futu_bridge/server.py",
-    "test:worker": "node --test --test-concurrency=1 test/worker.test.mjs"
+    "test:worker": "node --test --test-concurrency=1 test/worker.test.mjs",
+    "collector:build-arm64": "scripts/build-collector-arm64.sh",
+    "collector:deploy": "scripts/deploy-collector-hetzner.sh"
   },
   "dependencies": {
     "@clojurewasm/kiso": "file:../../packages/kiso",
