@@ -431,6 +431,45 @@ async function fetchHyperliquidLive(symbol) {
   return dataset;
 }
 
+async function fetchHyperliquidCandleSnapshot(symbol) {
+  const coin = hyperliquidCoin(symbol);
+  const end = Date.now();
+  const candles = await hyperliquidInfo({
+    type: 'candleSnapshot',
+    req: { coin, interval: '1m', startTime: end - 12 * 3600_000, endTime: end },
+  });
+  const allRows = candles.map((candle) => {
+    const local = marketParts(Number(candle.t), 'America/New_York');
+    return {
+      day: local.day,
+      time: new Date(Number(candle.t)).toISOString(),
+      minute: local.minute,
+      open: Number(candle.o),
+      high: Number(candle.h),
+      low: Number(candle.l),
+      close: Number(candle.c),
+      volume: Number(candle.v),
+      tradeCount: Number(candle.n),
+      notional: Number(candle.v) * Number(candle.c),
+    };
+  });
+  const sessionDay = allRows.at(-1)?.day ?? marketParts(end, 'America/New_York').day;
+  const context = tradingContextWindow('hyperliquid', true);
+  const dataset = canonicalDataset({
+    provider: 'hyperliquid',
+    symbol,
+    providerSymbol: coin,
+    day: sessionDay,
+    bars: allRows
+      .filter((bar) => bar.day === sessionDay
+        && bar.minute >= context.start
+        && bar.minute <= context.end)
+      .map(({ day, ...bar }) => bar),
+  });
+  cache.upsertDatasets([dataset], 'hyperliquid');
+  return dataset;
+}
+
 async function warmHyperliquidCandidates(symbols, concurrency = 2) {
   let index = 0;
   const failed = [];
@@ -733,16 +772,24 @@ const api = createHttpServer(async (request, response) => {
           .filter(Boolean);
         const datasets = [];
         const failedSymbols = [];
-        for (const symbol of symbols) {
-          try {
-            datasets.push(await fetchHyperliquidLive(symbol));
-          } catch (error) {
-            failedSymbols.push({
-              symbol,
-              error: error instanceof Error ? error.message : 'market-fetch-failed',
-            });
+        let cursor = 0;
+        const fetchWorker = async () => {
+          while (cursor < symbols.length) {
+            const symbol = symbols[cursor];
+            cursor += 1;
+            try {
+              datasets.push(await (input.orRefresh
+                ? fetchHyperliquidCandleSnapshot(symbol)
+                : fetchHyperliquidLive(symbol)));
+            } catch (error) {
+              failedSymbols.push({
+                symbol,
+                error: error instanceof Error ? error.message : 'market-fetch-failed',
+              });
+            }
           }
-        }
+        };
+        await Promise.all(Array.from({ length: Math.min(4, symbols.length) }, fetchWorker));
         const clock = marketParts(Date.now(), 'America/New_York');
         const settlementKey = clock.day;
         if (clock.minute >= 965 && !paperSettlementAttempts.has(settlementKey)) {

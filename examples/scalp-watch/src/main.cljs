@@ -27,6 +27,7 @@ import './style.css';")
                   :candidate-symbols []
                   :candidate-day nil
                   :candidate-ready 0
+                  :or-refresh-day nil
                   :live-index 0
                   :monitor {}
                   :event-seen {:ranges #{} :signals #{} :results #{} :paper #{} :status #{}}
@@ -649,6 +650,7 @@ import './style.css';")
 (defn process-monitor-tick! [payload]
   (let [clock (market-clock)
         candidate-ready (= (:candidate-ready @state) (count (:candidate-symbols @state)))
+        or-ready (= (:or-refresh-day @state) (:day clock))
         session-active? (and (>= (:minute clock) 570) (< (:minute clock) 960))]
     (cond
       (not candidate-ready)
@@ -656,6 +658,10 @@ import './style.css';")
                    (str "NOT READY: " (:candidate-ready @state) "/"
                         (count (:candidate-symbols @state)) " candidates have today's bars")
                    :kind :error)
+      (and (>= (:minute clock) 584) (not or-ready))
+      (event-once! (str "or-refresh/" (:day clock))
+                   "Synchronizing complete opening ranges across all candidates"
+                   :kind :dim)
       (not session-active?)
       (if (< (:minute clock) 570)
         (event-once! (str "pre-open/" (:day clock))
@@ -751,12 +757,18 @@ import './style.css';")
         clock (market-clock)
         ready? (= (:candidate-ready @state) (count all-symbols))
         session-active? (and (>= (:minute clock) 570) (< (:minute clock) 960))
+        all-or-refresh? (and (>= (:minute clock) 584)
+                             (< (:minute clock) 960)
+                             (not= (:or-refresh-day @state) (:day clock)))
+        request-symbols (if all-or-refresh? all-symbols batch)
         session-status (cond
                          (not ready?) "NOT READY"
                          (< (:minute clock) 570) "pre-open"
                          session-active? "market open"
                          :else "market closed")]
-    (-> (post-json "/api/market" {:provider provider :symbols batch})
+    (-> (post-json "/api/market" {:provider provider
+                                  :symbols request-symbols
+                                  :orRefresh all-or-refresh?})
         (.then (fn [payload]
                  (let [datasets (:datasets payload)
                        next-index (if (seq all-symbols)
@@ -767,6 +779,9 @@ import './style.css';")
                             (let [combined (merge-datasets (:datasets current) datasets)]
                               (assoc current
                                      :datasets combined
+                                     :or-refresh-day (if all-or-refresh?
+                                                       (:day clock)
+                                                       (:or-refresh-day current))
                                      :cursor (apply max 0 (map #(count (:bars %)) combined))
                                      :running true
                                      :live-index next-index
@@ -778,7 +793,8 @@ import './style.css';")
                                                   "0")
                                                 " / paper-only")))))
                    (when session-active?
-                     (event! (str provider " updated " (count datasets) " of "
+                     (event! (str provider (if all-or-refresh? " refreshed OR for " " updated ")
+                                  (count datasets) " of "
                                   (count all-symbols) " candidates")))
                    (doseq [failure (:failed-symbols payload)]
                      (event! (str "Fetch failed: " (:symbol failure) " " (:error failure)) :kind :error))

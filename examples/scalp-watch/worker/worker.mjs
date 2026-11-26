@@ -10,6 +10,7 @@ import {
 const MAX_BODY_BYTES = 8 * 1024 * 1024;
 const MAX_BARS = 2000;
 const MAX_SYMBOLS = 8;
+const MAX_MONITOR_SYMBOLS = 128;
 const requestWindows = new Map();
 
 const SECURITY_HEADERS = {
@@ -275,7 +276,7 @@ function monitorTick(input) {
   const options = validateOptions(input.options);
   const nowMinute = Number(input.nowMinute);
   if (!Number.isInteger(nowMinute) || nowMinute < 0 || nowMinute > 1439) throw new Error('invalid-now-minute');
-  if (!Array.isArray(input.datasets) || input.datasets.length > MAX_SYMBOLS) throw new Error('invalid-datasets');
+  if (!Array.isArray(input.datasets) || input.datasets.length > MAX_MONITOR_SYMBOLS) throw new Error('invalid-datasets');
   const analyses = input.datasets.map((dataset) => {
     if (!validBars(dataset.bars)) throw new Error('invalid-bars');
     const done = JSON.parse(completedBarsJson(JSON.stringify({ bars: dataset.bars, 'now-minute': nowMinute })));
