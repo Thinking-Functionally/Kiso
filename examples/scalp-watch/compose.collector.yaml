@@ -1,0 +1,31 @@
+services:
+  collector:
+    build:
+      context: .
+      dockerfile: collector/Dockerfile
+    restart: unless-stopped
+    environment:
+      COLLECTOR_MARKETS: "${COLLECTOR_MARKETS:-50}"
+      COLLECTOR_CONCURRENCY: "${COLLECTOR_CONCURRENCY:-4}"
+      COLLECTOR_INTERVAL_MS: "${COLLECTOR_INTERVAL_MS:-60000}"
+      COLLECTOR_UNIVERSE_INTERVAL_MS: "${COLLECTOR_UNIVERSE_INTERVAL_MS:-900000}"
+      COLLECTOR_PORT: "8080"
+      COLLECTOR_DATA_DIR: "/data"
+    ports:
+      - "127.0.0.1:8088:8080"
+    volumes:
+      - collector-data:/data
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 2m
+
+volumes:
+  collector-data:

@@ -278,3 +278,33 @@ real deployment:
 7. test on Cloudflare staging and monitor provider failures.
 
 See [SECURITY.md](./SECURITY.md) and [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).
+
+## 24x7 collector pilot
+
+The collector is separate from the local trading strategy. It stores all selected
+Hyperliquid 1-minute candles in SQLite and writes completed UTC hours as gzip
+JSONL archives.
+
+Run the 50-market OrbStack pilot:
+
+```bash
+docker compose -f compose.collector.yaml up -d --build
+curl http://127.0.0.1:8088/health
+curl http://127.0.0.1:8088/metrics
+```
+
+Defaults:
+
+- 50 highest-volume `xyz` HIP-3 markets
+- 4 concurrent provider requests
+- one collection cycle per minute
+- universe snapshot every 15 minutes
+- `127.0.0.1:8088`
+
+Data is isolated in the `scalp-watch_collector-data` Docker volume. The current
+pilot deliberately records missing candles as metrics gaps rather than filling
+them with synthetic prices. Stop it with:
+
+```bash
+docker compose -f compose.collector.yaml down
+```
