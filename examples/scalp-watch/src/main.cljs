@@ -12,6 +12,7 @@ import './style.css';")
    :open-mins 15
    :vol-factor 1.5
    :stop-mode "range"
+   :stop-r 1
    :target-r 2
    :max-signal-age 5
    :every-bar false
@@ -105,6 +106,7 @@ import './style.css';")
     :open-mins [:open-mins]
     :vol-factor [:vol-factor]
     :stop-mode [:stop-mode]
+    :stop-r [:stop-r]
     :target-r [:target-r]
     :max-signal-age [:max-signal-age]
     :every-bar [:every-bar]
@@ -164,6 +166,7 @@ import './style.css';")
    :open-mins (:open-mins config)
    :vol-factor (:vol-factor config)
    :stop-mode (:stop-mode config)
+   :stop-r (:stop-r config)
    :target-r (:target-r config)
    :every-bar (:every-bar config)
    :max-signal-age (:max-signal-age config)})
@@ -399,7 +402,7 @@ import './style.css';")
            ansi-bold " " (terminal-clock) " " ansi-reset ansi-yellow mode ansi-reset)
     (line! ansi-dim
            " range " (:open-mins config) "m | volume >= " (:vol-factor config)
-           "x | stop " (:stop-mode config) " | target " (:target-r config)
+           "x | stop " (:stop-mode config) "/" (:stop-r config) "x | target " (:target-r config)
            "R | poll 30s | context 09:00-16:30 NY | sort " (name sort-key) " | " (:provider config)
            " | progress " (.toFixed progress 0) "%" ansi-reset)
     (line!)
@@ -892,6 +895,7 @@ import './style.css';")
    {:id :open-mins :prompt "Opening range minutes (1-60)"}
    {:id :vol-factor :prompt "Volume factor (0.1-20)"}
    {:id :stop-mode :prompt "Stop mode (range|mid)"}
+   {:id :stop-r :prompt "Stop multiplier (0.1-20)"}
    {:id :target-r :prompt "Target R (0.1-20)"}
    {:id :max-signal-age :prompt "Maximum signal age in minutes (0-1440)"}
    {:id :every-bar :prompt "Every matching bar? (true|false)"}
@@ -930,6 +934,7 @@ import './style.css';")
         :open-mins (js/parseInt trimmed 10)
         :vol-factor (js/parseFloat trimmed)
         :stop-mode (string/lower-case trimmed)
+        :stop-r (js/parseFloat trimmed)
         :target-r (js/parseFloat trimmed)
         :max-signal-age (js/parseInt trimmed 10)
         :every-bar (= (string/lower-case trimmed) "true")

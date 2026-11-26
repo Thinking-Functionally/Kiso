@@ -32,6 +32,20 @@ test('post-market bars never change the session close', () => {
   assert.notEqual(result.range.orl, 1);
 });
 
+test('stop multiplier scales fixed risk before computing target R', () => {
+  const session = bars().map((bar, index) => ({ ...bar, minute: 570 + index }));
+  const base = JSON.parse(strategy.analyze_json(JSON.stringify({
+    bars: session,
+    options: { symbol: 'AAPL.US', 'stop-r': 1, 'target-r': 2 },
+  }))).signals[0];
+  const wider = JSON.parse(strategy.analyze_json(JSON.stringify({
+    bars: session,
+    options: { symbol: 'AAPL.US', 'stop-r': 1.25, 'target-r': 2.5 },
+  }))).signals[0];
+  assert.ok(Math.abs(wider.risk - (base.risk * 1.25)) < 1e-9);
+  assert.ok(wider.target > base.target);
+});
+
 test('live provisional close is open until the trading day ends', () => {
   const state = (position, datasetDay, marketDay, marketMinute) =>
     JSON.parse(strategy.position_state_json(JSON.stringify({

@@ -104,11 +104,13 @@ function validateOptions(options = {}) {
   const openMins = Number(options.openMins ?? options['open-mins'] ?? 15);
   const volume = Number(options.volFactor ?? options['vol-factor'] ?? 1.5);
   const target = Number(options.targetR ?? options['target-r'] ?? 2);
+  const stop = Number(options.stopR ?? options['stop-r'] ?? 1);
   const stopMode = options.stopMode ?? options['stop-mode'] ?? 'range';
   const maxSignalAge = Number(options.maxSignalAge ?? options['max-signal-age'] ?? 5);
   if (!Number.isInteger(openMins) || openMins < 1 || openMins > 60) throw new Error('invalid-open-mins');
   if (!Number.isFinite(volume) || volume < 0.1 || volume > 20) throw new Error('invalid-volume-factor');
   if (!Number.isFinite(target) || target < 0.1 || target > 20) throw new Error('invalid-target-r');
+  if (!Number.isFinite(stop) || stop < 0.1 || stop > 20) throw new Error('invalid-stop-r');
   if (!['range', 'mid'].includes(stopMode)) throw new Error('invalid-stop-mode');
   if (!Number.isInteger(maxSignalAge) || maxSignalAge < 0 || maxSignalAge > 1440) {
     throw new Error('invalid-max-signal-age');
@@ -119,6 +121,7 @@ function validateOptions(options = {}) {
     openMins,
     volFactor: volume,
     stopMode,
+    stopR: stop,
     targetR: target,
     everyBar: options.everyBar === true || options['every-bar'] === true,
     maxSignalAge,
@@ -132,6 +135,7 @@ function toStrategyOptions(options) {
     'open-mins': options.openMins,
     'vol-factor': options.volFactor,
     'stop-mode': options.stopMode,
+    'stop-r': options.stopR,
     'target-r': options.targetR,
     'every-bar': options.everyBar,
     'max-signal-age': options.maxSignalAge,

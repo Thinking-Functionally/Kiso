@@ -85,10 +85,13 @@
 (defn make-signal [bar rng side options]
   (let [price (get bar :close 0)
         midpoint (/ (+ (:orh rng) (:orl rng)) 2)
-        stop (if (= (get options :stop-mode "range") "mid")
-               midpoint
-               (if (= side "long") (:orl rng) (:orh rng)))
-        risk (js/Math.abs (- price stop))]
+        reference-stop (if (= (get options :stop-mode "range") "mid")
+                         midpoint
+                         (if (= side "long") (:orl rng) (:orh rng)))
+        stop-r (get options :stop-r 1)
+        reference-risk (js/Math.abs (- price reference-stop))
+        risk (* reference-risk stop-r)
+        stop (if (= side "long") (- price risk) (+ price risk))]
     (when (> risk 0)
       {:symbol (get options :symbol "")
        :side side
@@ -182,7 +185,7 @@
         us? (.endsWith (str symbol) ".US")
         market-open (if us? 570 540)
         market-close (if us? 960 810)
-        options (merge {:market-open market-open :open-mins 15 :vol-factor 1.5 :stop-mode "range" :target-r 2 :every-bar false}
+        options (merge {:market-open market-open :open-mins 15 :vol-factor 1.5 :stop-mode "range" :stop-r 1 :target-r 2 :every-bar false}
                        raw-options)
         bars (vec (filter (fn [bar]
                             (let [minute (get bar :minute 0)]
@@ -233,9 +236,11 @@
   (let [options (js->clj (js/JSON.parse text) :keywordize-keys true)
         open-mins (get options :open-mins 15)
         factor (get options :vol-factor 1.5)
+        stop-r (get options :stop-r 1)
         target-r (get options :target-r 2)]
     {:ok (and (integer? open-mins) (>= open-mins 1) (<= open-mins 60)
               (finite-number? factor) (>= factor 0.1) (<= factor 20)
+              (finite-number? stop-r) (>= stop-r 0.1) (<= stop-r 20)
               (finite-number? target-r) (>= target-r 0.1) (<= target-r 20))}))
 
 ; JSON wrapper for one-session ORB analysis.
