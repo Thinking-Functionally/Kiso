@@ -159,6 +159,41 @@ export class ScalpWatchCache {
         )
       `);
     }
+    const paperColumns = new Set(
+      this.db.prepare('PRAGMA table_info(paper_trades)').all().map((row) => row.name),
+    );
+    if (!paperColumns.has('portfolio')) {
+      this.db.exec('ALTER TABLE paper_trades RENAME TO paper_trades_v1');
+      this.db.exec(`
+        CREATE TABLE paper_trades (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          portfolio TEXT NOT NULL DEFAULT 'baseline',
+          day TEXT NOT NULL,
+          symbol TEXT NOT NULL,
+          side TEXT NOT NULL,
+          signal_minute INTEGER NOT NULL,
+          entry REAL NOT NULL,
+          stop REAL NOT NULL,
+          target REAL NOT NULL,
+          quantity REAL NOT NULL,
+          status TEXT NOT NULL DEFAULT 'open',
+          exit_price REAL,
+          exit_minute INTEGER,
+          reason TEXT,
+          r REAL,
+          pnl REAL,
+          updated_at TEXT NOT NULL,
+          UNIQUE(day, portfolio, symbol, side, signal_minute)
+        );
+        INSERT INTO paper_trades
+          (id, portfolio, day, symbol, side, signal_minute, entry, stop, target, quantity,
+           status, exit_price, exit_minute, reason, r, pnl, updated_at)
+        SELECT id, 'baseline', day, symbol, side, signal_minute, entry, stop, target, quantity,
+               status, exit_price, exit_minute, reason, r, pnl, updated_at
+        FROM paper_trades_v1;
+        DROP TABLE paper_trades_v1;
+      `);
+    }
     this.upsert = this.db.prepare(`
       INSERT INTO market_bars
         (symbol, source, day, minute, time, open, high, low, close, volume, fetched_at, trade_count, notional, spread, depth_qty, minute_role)
@@ -283,9 +318,10 @@ export class ScalpWatchCache {
   openPaperTrade(trade) {
     this.db.prepare(`
       INSERT OR IGNORE INTO paper_trades
-        (day, symbol, side, signal_minute, entry, stop, target, quantity, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        (portfolio, day, symbol, side, signal_minute, entry, stop, target, quantity, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
+      trade.portfolio ?? 'baseline',
       trade.day,
       trade.symbol,
       trade.side,
@@ -314,21 +350,28 @@ export class ScalpWatchCache {
     return true;
   }
 
-  openPaperTrades(day = null) {
-    return day
-      ? this.db.prepare("SELECT * FROM paper_trades WHERE status = 'open' AND day = ? ORDER BY id").all(day)
-      : this.db.prepare("SELECT * FROM paper_trades WHERE status = 'open' ORDER BY id").all();
+  openPaperTrades(day = null, portfolio = null) {
+    const filters = ["status = 'open'"];
+    const values = [];
+    if (day) { filters.push('day = ?'); values.push(day); }
+    if (portfolio) { filters.push('portfolio = ?'); values.push(portfolio); }
+    return this.db.prepare(`SELECT * FROM paper_trades WHERE ${filters.join(' AND ')} ORDER BY id`).all(...values);
   }
 
-  closedPaperTrades(day = null) {
-    return day
-      ? this.db.prepare("SELECT * FROM paper_trades WHERE status = 'closed' AND day = ? ORDER BY id").all(day)
-      : this.db.prepare("SELECT * FROM paper_trades WHERE status = 'closed' ORDER BY id").all();
+  closedPaperTrades(day = null, portfolio = null) {
+    const filters = ["status = 'closed'"];
+    const values = [];
+    if (day) { filters.push('day = ?'); values.push(day); }
+    if (portfolio) { filters.push('portfolio = ?'); values.push(portfolio); }
+    return this.db.prepare(`SELECT * FROM paper_trades WHERE ${filters.join(' AND ')} ORDER BY id`).all(...values);
   }
 
-  paperSummary(day = null) {
-    const where = day ? 'WHERE day = ?' : '';
-    const values = day ? [day] : [];
+  paperSummary(day = null, portfolio = null) {
+    const filters = [];
+    const values = [];
+    if (day) { filters.push('day = ?'); values.push(day); }
+    if (portfolio) { filters.push('portfolio = ?'); values.push(portfolio); }
+    const where = filters.length ? `WHERE ${filters.join(' AND ')}` : '';
     return this.db.prepare(`
       SELECT COUNT(CASE WHEN status != 'void' THEN 1 END) AS trades,
              COALESCE(SUM(CASE WHEN status = 'open' THEN 1 ELSE 0 END), 0) AS open_trades,

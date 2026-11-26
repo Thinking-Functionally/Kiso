@@ -593,13 +593,32 @@ import './style.css';")
   (let [signal (get-in item [:position :signal])]
     (post-json "/api/paper/open"
                {:day (:day (market-clock))
+                :portfolio "baseline"
                 :symbol (:symbol signal)
                 :side (:side signal)
                 :signalMinute (:minute signal)
                 :entry (:price signal)
                 :stop (:stop signal)
                 :target (:target signal)
-                :quantity 1})))
+                :quantity 1})
+    (let [risk (if (= (:side signal) "long")
+                 (- (:price signal) (:orl signal))
+                 (- (:orh signal) (:price signal)))
+          shadow-risk (* risk 1.25)]
+      (post-json "/api/paper/open"
+                 {:day (:day (market-clock))
+                  :portfolio "shadow"
+                  :symbol (:symbol signal)
+                  :side (:side signal)
+                  :signalMinute (:minute signal)
+                  :entry (:price signal)
+                  :stop (if (= (:side signal) "long")
+                          (- (:price signal) shadow-risk)
+                          (+ (:price signal) shadow-risk))
+                  :target (if (= (:side signal) "long")
+                            (+ (:price signal) (* 2.5 shadow-risk))
+                            (- (:price signal) (* 2.5 shadow-risk)))
+                  :quantity 1}))))
 
 (defn deliver-monitor-notification [item]
   (-> (post-json "/api/notify" (:payload item))
@@ -680,21 +699,18 @@ import './style.css';")
         (when (and (>= updated-at started-at)
                    (not (contains? (get-in @state [:event-seen :paper]) key)))
           (swap! state update-in [:event-seen :paper] conj key)
-          (event! (str "PAPER " (:symbol trade) " " (:side trade)
+          (event! (str "PAPER " (:portfolio trade) " " (:symbol trade) " " (:side trade)
                        " " (.toFixed (js/Number. (:entry trade)) 2)
                        " -> " (.toFixed (js/Number. (:exit_price trade)) 2)
                        " " (:reason trade) " "
                        (if (>= (:r trade) 0) "+" "")
                        (.toFixed (js/Number. (:r trade)) 2) "R")
                   :kind (if (>= (:r trade) 0) :success :error)))))
-    (when (and session-complete?
-               (some? (:summary paper))
-               (= (:open_trades (:summary paper)) 0))
-      (let [summary (:summary paper)
-            key (str "paper-summary/" day)]
-        (event-once! key
-                     (str "PAPER EOD " day ": " (:trades summary)
-                          " trades, " (:open_trades summary) " open, total "
+    (doseq [[portfolio summary] (:summaries paper)]
+      (when (and session-complete? (= (:open_trades summary) 0))
+        (event-once! (str "paper-summary/" day "/" portfolio)
+                     (str "PAPER EOD " (name (keyword portfolio)) " " day ": "
+                          (:trades summary) " trades, 0 open, total "
                           (if (>= (:total_r summary) 0) "+" "")
                           (.toFixed (js/Number. (:total_r summary)) 2) "R")
                      :kind :success)))))

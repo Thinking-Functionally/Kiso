@@ -762,6 +762,10 @@ const api = createHttpServer(async (request, response) => {
         payload.paper = {
           open: paperTradesForPayload(payload),
           closed: cache.closedPaperTrades(clock.day),
+          summaries: {
+            baseline: cache.paperSummary(clock.day, 'baseline'),
+            shadow: cache.paperSummary(clock.day, 'shadow'),
+          },
           summary: cache.paperSummary(clock.day),
         };
         return responseJson(payload, response);
@@ -770,11 +774,27 @@ const api = createHttpServer(async (request, response) => {
     if (request.url === '/api/paper/open' && request.method === 'POST') {
       const input = JSON.parse(Buffer.concat(chunks).toString('utf8'));
       cache.openPaperTrade(input);
-      return responseJson({ ok: true, open: cache.openPaperTrades(input.day), summary: cache.paperSummary(input.day) }, response);
+      return responseJson({
+        ok: true,
+        open: cache.openPaperTrades(input.day),
+        summaries: {
+          baseline: cache.paperSummary(input.day, 'baseline'),
+          shadow: cache.paperSummary(input.day, 'shadow'),
+        },
+        summary: cache.paperSummary(input.day),
+      }, response);
     }
     if (request.url === '/api/paper' && request.method === 'GET') {
       settleCachedPaperTrades();
-      return responseJson({ ok: true, open: cache.openPaperTrades(), summary: cache.paperSummary() }, response);
+      return responseJson({
+        ok: true,
+        open: cache.openPaperTrades(),
+        summaries: {
+          baseline: cache.paperSummary(null, 'baseline'),
+          shadow: cache.paperSummary(null, 'shadow'),
+        },
+        summary: cache.paperSummary(),
+      }, response);
     }
     if (request.url === '/api/universe/hyperliquid' && request.method === 'GET') {
       return responseJson(await fetchHyperliquidUniverse(), response);

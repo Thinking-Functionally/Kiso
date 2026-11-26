@@ -85,8 +85,20 @@ test('SQLite cache upserts bars, groups sessions, and records backtest runs', as
       target: 104,
       quantity: 1,
     });
+    cache.openPaperTrade({
+      portfolio: 'shadow',
+      day: '2026-11-19',
+      symbol: 'AAPL.US',
+      side: 'long',
+      signalMinute: 570,
+      entry: 100,
+      stop: 97.5,
+      target: 106.25,
+      quantity: 1,
+    });
     const open = cache.openPaperTrades('2026-11-19');
-    assert.equal(open.length, 1);
+    assert.equal(open.length, 2);
+    assert.deepEqual(open.map((trade) => trade.portfolio).sort(), ['baseline', 'shadow']);
     assert.equal(cache.closePaperTrade(open[0].id, { price: 104, minute: 575, reason: 'target' }), true);
     assert.equal(cache.closedPaperTrades('2026-11-19').length, 1);
     assert.equal(cache.paperSummary('2026-11-19').total_r, 2);
