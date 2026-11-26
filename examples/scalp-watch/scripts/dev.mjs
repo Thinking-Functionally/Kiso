@@ -456,21 +456,22 @@ function paperTradesForPayload(payload) {
     const day = dataset.day;
     const latest = dataset.bars.at(-1);
     if (!latest) continue;
-    const closeBar = latest.minute >= 960
-      ? [...dataset.bars].reverse().find((bar) => bar.minute < 960)
-      : null;
     for (const trade of cache.openPaperTrades(day)) {
       if (trade.symbol !== dataset.symbol) continue;
-      if (closeBar) {
-        cache.closePaperTrade(trade.id, { price: closeBar.close, minute: closeBar.minute, reason: 'close' });
-      } else if (trade.side === 'long' && latest.low <= trade.stop) {
-        cache.closePaperTrade(trade.id, { price: trade.stop, minute: latest.minute, reason: 'stop' });
-      } else if (trade.side === 'short' && latest.high >= trade.stop) {
-        cache.closePaperTrade(trade.id, { price: trade.stop, minute: latest.minute, reason: 'stop' });
-      } else if (trade.side === 'long' && latest.high >= trade.target) {
-        cache.closePaperTrade(trade.id, { price: trade.target, minute: latest.minute, reason: 'target' });
-      } else if (trade.side === 'short' && latest.low <= trade.target) {
-        cache.closePaperTrade(trade.id, { price: trade.target, minute: latest.minute, reason: 'target' });
+      const exit = [...dataset.bars]
+        .filter((bar) => bar.minute > trade.signal_minute && bar.minute < 960)
+        .map((bar) => {
+          const stop = trade.side === 'long' ? bar.low <= trade.stop : bar.high >= trade.stop;
+          const target = trade.side === 'long' ? bar.high >= trade.target : bar.low <= trade.target;
+          return stop
+            ? { price: trade.stop, minute: bar.minute, reason: 'stop' }
+            : target
+              ? { price: trade.target, minute: bar.minute, reason: 'target' }
+              : null;
+        })
+        .find(Boolean);
+      if (exit) {
+        cache.closePaperTrade(trade.id, exit);
       } else {
         results.push({
           id: trade.id,
