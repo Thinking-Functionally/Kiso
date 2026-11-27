@@ -393,12 +393,11 @@ export class ScalpWatchCache {
   }
 
   closingCachedBar(symbol, source, day) {
-    const latest = this.latestCachedBar(symbol, source, day);
-    if (!latest || latest.minute < 960) return null;
     return this.db.prepare(`
       SELECT close, minute
       FROM market_bars
       WHERE symbol = ? AND source = ? AND day = ? AND minute < 960
+        AND minute >= 570
       ORDER BY minute DESC
       LIMIT 1
     `).get(symbol, source, day);

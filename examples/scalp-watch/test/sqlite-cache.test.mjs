@@ -37,7 +37,7 @@ test('SQLite cache upserts bars, groups sessions, and records backtest runs', as
     assert.equal(stored[0].bars[0].minuteRole, 'regular');
     assert.equal(cache.readyDatasetCount(['AAPL.US'], 'yahoo', '2026-11-18'), 1);
     assert.equal(cache.readyDatasetCount(['AAPL.US'], 'yahoo', '2026-11-19'), 0);
-    assert.equal(cache.closingCachedBar('AAPL.US', 'yahoo', '2026-11-18'), null);
+    assert.equal(cache.closingCachedBar('AAPL.US', 'yahoo', '2026-11-18').minute, 570);
     cache.upsertDatasets([{
       ...dataset,
       bars: [
