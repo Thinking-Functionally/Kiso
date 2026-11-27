@@ -715,7 +715,7 @@ import './style.css';")
     (doseq [[portfolio summary] (:summaries paper)]
       (when (and session-complete? (= (:open_trades summary) 0))
         (event-once! (str "paper-summary/" day "/" portfolio)
-                     (str "PAPER EOD " (name (keyword portfolio)) " " day ": "
+                     (str "PAPER EOD " (if (keyword? portfolio) (name portfolio) portfolio) " " day ": "
                           (:trades summary) " trades, 0 open, total "
                           (if (>= (:total_r summary) 0) "+" "")
                           (.toFixed (js/Number. (:total_r summary)) 2) "R")
@@ -803,6 +803,7 @@ import './style.css';")
                    (render-board!)
                    (schedule-live-poll!))))
         (.catch (fn [error]
+                  (js/console.error "live-poll-error" error)
                   (event-once! (str "fetch-failed/" (:day clock) "/" (.-message error))
                                (str provider " fetch failed: " (.-message error)))
                   (show-error! error)
