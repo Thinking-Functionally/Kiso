@@ -1,0 +1,230 @@
+{
+  "meta": {
+    "seed": 2026,
+    "recordedBy": "Anthropic's Fable 5 model, driven through Claude Code"
+  },
+  "turns": [
+    {
+      "cmd": "open mailbox",
+      "outHash": "060ec9d7",
+      "room": "WEST-OF-HOUSE",
+      "dt": 84.863
+    },
+    {
+      "cmd": "read leaflet",
+      "outHash": "87dbd2d5",
+      "room": "WEST-OF-HOUSE",
+      "dt": 5.86
+    },
+    {
+      "cmd": "north",
+      "outHash": "5a26d04e",
+      "room": "NORTH-OF-HOUSE",
+      "dt": 9.18
+    },
+    {
+      "cmd": "east",
+      "outHash": "d40e447c",
+      "room": "EAST-OF-HOUSE",
+      "dt": 7.48
+    },
+    {
+      "cmd": "open window",
+      "outHash": "a78d1c47",
+      "room": "EAST-OF-HOUSE",
+      "dt": 5.35
+    },
+    {
+      "cmd": "enter house",
+      "outHash": "1037d4e9",
+      "room": "KITCHEN",
+      "dt": 6.738
+    },
+    {
+      "cmd": "take sack and bottle",
+      "outHash": "2d867839",
+      "room": "KITCHEN",
+      "dt": 9.517
+    },
+    {
+      "cmd": "west",
+      "outHash": "4fe2202e",
+      "room": "LIVING-ROOM",
+      "dt": 9.934
+    },
+    {
+      "cmd": "take lantern and sword",
+      "outHash": "a14a70a4",
+      "room": "LIVING-ROOM",
+      "dt": 10.312
+    },
+    {
+      "cmd": "turn on lantern",
+      "outHash": "cb3c4b9a",
+      "room": "LIVING-ROOM",
+      "dt": 13.005
+    },
+    {
+      "cmd": "east",
+      "outHash": "308b6afe",
+      "room": "KITCHEN",
+      "dt": 6.387
+    },
+    {
+      "cmd": "up",
+      "outHash": "6a8e8308",
+      "room": "ATTIC",
+      "dt": 6.729
+    },
+    {
+      "cmd": "take rope and knife",
+      "outHash": "4fe554f2",
+      "room": "ATTIC",
+      "dt": 8.316
+    },
+    {
+      "cmd": "down",
+      "outHash": "c09b7853",
+      "room": "KITCHEN",
+      "dt": 5.539
+    },
+    {
+      "cmd": "west",
+      "outHash": "0c2cfb54",
+      "room": "LIVING-ROOM",
+      "dt": 5.831
+    },
+    {
+      "cmd": "move rug",
+      "outHash": "8b01943e",
+      "room": "LIVING-ROOM",
+      "dt": 6.342
+    },
+    {
+      "cmd": "open trap door",
+      "outHash": "b4fe4313",
+      "room": "LIVING-ROOM",
+      "dt": 6.18
+    },
+    {
+      "cmd": "down",
+      "outHash": "e30cdd3e",
+      "room": "CELLAR",
+      "dt": 8.028
+    },
+    {
+      "cmd": "south",
+      "outHash": "2fc89766",
+      "room": "EAST-OF-CHASM",
+      "dt": 21.852
+    },
+    {
+      "cmd": "east",
+      "outHash": "041a4e3b",
+      "room": "GALLERY",
+      "dt": 7.569
+    },
+    {
+      "cmd": "take painting",
+      "outHash": "d20e6b9c",
+      "room": "GALLERY",
+      "dt": 7.029
+    },
+    {
+      "cmd": "drop bottle",
+      "outHash": "24693936",
+      "room": "GALLERY",
+      "dt": 20.909
+    },
+    {
+      "cmd": "take painting",
+      "outHash": "f6cbde5d",
+      "room": "GALLERY",
+      "dt": 6.076
+    },
+    {
+      "cmd": "west",
+      "outHash": "a5e4cee0",
+      "room": "EAST-OF-CHASM",
+      "dt": 26.289
+    },
+    {
+      "cmd": "north",
+      "outHash": "662e0ca8",
+      "room": "CELLAR",
+      "dt": 7.374
+    },
+    {
+      "cmd": "north",
+      "outHash": "ada87216",
+      "room": "TROLL-ROOM",
+      "dt": 8.912
+    },
+    {
+      "cmd": "attack troll with sword",
+      "outHash": "bbf40d57",
+      "room": "TROLL-ROOM",
+      "dt": 7.195
+    },
+    {
+      "cmd": "attack troll with sword",
+      "outHash": "a8beb2a9",
+      "room": "TROLL-ROOM",
+      "dt": 7.06
+    },
+    {
+      "cmd": "east",
+      "outHash": "84bdb168",
+      "room": "EW-PASSAGE",
+      "dt": 25.657
+    },
+    {
+      "cmd": "east",
+      "outHash": "03a6d4a2",
+      "room": "ROUND-ROOM",
+      "dt": 10.072
+    },
+    {
+      "cmd": "east",
+      "outHash": "3b76d89a",
+      "room": "LOUD-ROOM",
+      "dt": 11.576
+    },
+    {
+      "cmd": "echo",
+      "outHash": "fc1be2ea",
+      "room": "LOUD-ROOM",
+      "dt": 9.467
+    },
+    {
+      "cmd": "take bar",
+      "outHash": "dc31cbe9",
+      "room": "LOUD-ROOM",
+      "dt": 6.077
+    },
+    {
+      "cmd": "drop sack, rope, and knife",
+      "outHash": "939a12d0",
+      "room": "LOUD-ROOM",
+      "dt": 23.873
+    },
+    {
+      "cmd": "take bar",
+      "outHash": "116540d6",
+      "room": "LOUD-ROOM",
+      "dt": 6.342
+    },
+    {
+      "cmd": "score",
+      "outHash": "26f70b1b",
+      "room": "LOUD-ROOM",
+      "dt": 10.128
+    },
+    {
+      "cmd": "west",
+      "outHash": "5eb0405d",
+      "room": "ROUND-ROOM",
+      "dt": 22.425
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+name: release-automap
+# Publishes if-automap to npm when a tag like automap-v0.1.0 is pushed.
+# Uses npm trusted publishing (OIDC) + provenance: no tokens stored anywhere.
+# One-time setup on npmjs.com: package Settings -> Trusted publishers ->
+# GitHub Actions -> repo posabsolute/zork-ui, workflow release-automap.yml.
+on:
+  push:
+    tags: ["automap-v*"]
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # OIDC for npm provenance
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          registry-url: https://registry.npmjs.org
+      - run: npm ci
+      - run: npm run build:lib
+      - run: npx tsc --noEmit
+      - run: npx vitest run
+      - run: npm run check -w if-automap
+      - run: npm publish -w if-automap
+        env:
+          # Used only until npm trusted publishing (OIDC) is configured for the
+          # package; absent secret is harmless once it is.
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

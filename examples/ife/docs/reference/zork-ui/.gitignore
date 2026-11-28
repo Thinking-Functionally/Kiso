@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+.vite/
+.env
+.env.local
+.npm-cache/
+# only the top-level ZIL source clone — NOT public/vendor/glkapi.js (needed at runtime)
+/vendor/
+packages/automap/dist/

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-HK">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#050805">
+  <title>暗火</title>
+  <style>
+    * { box-sizing: border-box; }
+    html { height: 100%; background: #020604; }
+    body {
+      margin: 0;
+      height: 100%;
+      overflow: hidden;
+      background: #020604;
+      color: #cfc;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      overscroll-behavior: none;
+    }
+    #app { width: 100%; height: 100%; }
+    @media (max-width: 800px) {
+      body { overflow: auto; }
+    }
+  </style>
+</head>
+<body>
+  <a href="./adarkroom/index.html" style="position:fixed;right:12px;top:6px;z-index:100;color:#8fb79a;font:12px ui-monospace,monospace;text-decoration:none">A Dark Room theme</a>
+  <div id="app"></div>
+  <script type="module" src="/src/ember/main.cljs"></script>
+</body>
+</html>

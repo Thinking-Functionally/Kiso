@@ -1,0 +1,27 @@
+{
+  "name": "kiso-ife",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "predev": "node scripts/sync-adarkroom.mjs",
+    "dev": "vite",
+    "pretest": "node scripts/sync-adarkroom.mjs",
+    "test": "node scripts/test-model.mjs && node scripts/test-full-adr.mjs",
+    "prebuild": "node scripts/sync-adarkroom.mjs",
+    "build": "vite build",
+    "prepreview": "node scripts/sync-adarkroom.mjs",
+    "preview": "vite preview",
+    "android:sync": "npm run build && cap sync android",
+    "android:open": "cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.6.0",
+    "@capacitor/core": "^8.6.0",
+    "@clojurewasm/kiso": "file:../../packages/kiso",
+    "@clojurewasm/su": "file:../../packages/su"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.6.0",
+    "vite": "^6.0.0"
+  }
+}

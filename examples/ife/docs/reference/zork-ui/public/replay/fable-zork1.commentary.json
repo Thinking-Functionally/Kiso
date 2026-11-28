@@ -1,0 +1,179 @@
+{
+  "honesty": "Written turn by turn by Anthropic's Fable 5 model as it played, each thought committed before the command was sent and its outcome known — the model's own words at the moment of choice, not a raw readout of internal tokens. The model knows this game; RNG is live and seeded for faithful replay; no retakes, so deaths and wrong turns stay in.",
+  "chapters": [
+    {
+      "turn": 5,
+      "title": "into the white house"
+    },
+    {
+      "turn": 17,
+      "title": "down the trap door"
+    },
+    {
+      "turn": 22,
+      "title": "first treasure"
+    },
+    {
+      "turn": 25,
+      "title": "the troll"
+    },
+    {
+      "turn": 34,
+      "title": "the platinum bar"
+    },
+    {
+      "turn": 36,
+      "title": "the empire waits"
+    }
+  ],
+  "byTurn": {
+    "0": {
+      "line": "the ritual mailbox",
+      "think": "West of House, the boarded front door, the small mailbox. I have started here a hundred times in my head. The door's no good, it's always been decoration. The mailbox first, because it's the ritual and because there's a leaflet in there that every kid who ever played this game read. Open it."
+    },
+    "1": {
+      "line": "the welcome mat",
+      "think": "A leaflet reveals itself. Read it. I know roughly what it says, the little welcome to Zork boast about no one ever completing it, but reading it is part of arriving. Let the screen tell me in its own words."
+    },
+    "2": {
+      "line": "around the back",
+      "think": "That old brag, no computer should be without one. The front door is boarded, always has been, so there's no point pushing on it. The way in is the window round the back. North first, to the corner of the house, then east to get behind it."
+    },
+    "3": {
+      "line": "keep going clockwise",
+      "think": "North side is all boarded windows, and that path north into the trees is the forest, which I'll save for later. Keep going clockwise around the house. East should bring me behind it, where the one window that matters is."
+    },
+    "4": {
+      "line": "the way in",
+      "think": "There it is, the window slightly ajar. This is the actual front door of Zork, whatever the boards up front pretend. Open it wider so I can climb through."
+    },
+    "5": {
+      "line": "into the kitchen",
+      "think": "Great effort, it says, like the house doesn't want me. Through the window now. This drops me into the kitchen, where there's a sack with food and a bottle of water, and the passage up to the attic and down toward the cellar. Climb in."
+    },
+    "6": {
+      "line": "peppers means garlic",
+      "think": "Hot peppers. That sack has the lunch and, more to the point, a clove of garlic, and garlic is the whole answer to the vampire bat down in the coal mine, so I am not leaving it on a table. The bottle of water too. Take both."
+    },
+    "7": {
+      "line": "lamp before attic",
+      "think": "The staircase up leads to the attic, and the attic is pitch dark, which means a grue waiting for anyone dumb enough to climb up unlit. So the order matters: living room first, west, to get the brass lantern and the sword. Then I come back for the attic with light in hand."
+    },
+    "8": {
+      "line": "light and steel",
+      "think": "The brass lantern and the elvish sword, the two things that make the whole rest of this survivable. The lamp is my life down in the dark, and the sword lights up faintly near danger and does for the troll. Take both. The trophy case I'll fill later, that's where the treasures go for score."
+    },
+    "9": {
+      "line": "burning daylight",
+      "think": "The lamp runs on a battery that does not last forever, so lighting it early is a small tax on my total burn time. But the attic is the one bit of the house that will kill me in the dark, and there's a rope up there I need for the dome later, plus a nasty knife. Worth it. Light on, then up."
+    },
+    "10": {
+      "line": "back to the stairs",
+      "think": "Lamp lit. Back east to the kitchen so I can take the dark staircase up. I'm carrying a lot already, the sack and bottle and lamp and sword, and the attic will add rope and a knife, so I may bump the load limit soon and have to think about dropping the food somewhere safe."
+    },
+    "11": {
+      "line": "up into the dark",
+      "think": "Up the dark staircase. Without the lamp this is where a grue would have me. With it, it's just a cluttered attic with a rope coiled on the floor and a knife lying around. Let's see what the room actually says."
+    },
+    "12": {
+      "line": "rope for the dome, knife for the thief",
+      "think": "The rope I'll need to tie off at the Dome Room railing to get down to the temple. The nasty knife is a real weapon, and there's a bit of lore that it's the blade that finally does for the thief in his treasure room. Take both. Now I'm properly loaded and it's time to go down, not up."
+    },
+    "13": {
+      "line": "back down to the living room",
+      "think": "Only exit is down, so down. Back to the kitchen, then west to the living room, where the real descent begins: the rug hides a trap door, and under it is the cellar and everything that matters. Everything up to now was shopping."
+    },
+    "14": {
+      "line": "to the rug",
+      "think": "West to the living room. The oriental rug is the thing to deal with next. Move it and there's a trap door underneath, the mouth of the Great Underground Empire."
+    },
+    "15": {
+      "line": "what the rug hides",
+      "think": "Move the oriental rug. Everyone who ever played this knows what's under it, but the game still makes you do it by hand: a closed trap door set into the floor. You can't just open it while the rug's on top, the weight pins it."
+    },
+    "16": {
+      "line": "the mouth of the empire",
+      "think": "There it is, the dusty trap door. Open it. This is the real threshold, the boundary between the tidy little house puzzle and the actual dungeon. Below is the cellar, and once I go down the trap door tends to slam shut behind me, so I'm committing."
+    },
+    "17": {
+      "line": "committing to the dark",
+      "think": "Rickety staircase into darkness, lamp lit and burning. Down. I remember the trap door slams shut behind me the moment I'm on the stairs, and it doesn't reopen from below on its own, so the way out will have to be earned another way. Fine. That's the whole point of coming down here."
+    },
+    "18": {
+      "line": "painting before troll",
+      "think": "Sword glowing blue, so the troll is just north in his room, axe and all. I could charge him now, and I will, but combat here is real dice on a live seed and I'd rather not stake the whole run on the first swing with nothing banked. South down the crawlway first. That way leads toward the Gallery and the painting, a clean easy treasure to get on the board before I gamble on steel."
+    },
+    "19": {
+      "line": "toward the gallery",
+      "think": "Sword's gone dark, so I've put distance between me and the troll. The chasm here is bottomless, the kind of thing that eats a clumsy step, so I'll keep to the path. East continues on toward the Gallery, where a painting hangs that's worth real points."
+    },
+    "20": {
+      "line": "first blood on the scoreboard",
+      "think": "A painting of unparalleled beauty, and the game outright invites me to be the last vandal. Take it. This is the first treasure of the run, and it belongs in the trophy case back up in the living room for full points, so I'm now carrying something I have to keep safe from the thief, who has a nasty habit of relieving you of exactly this sort of thing."
+    },
+    "21": {
+      "line": "shedding weight",
+      "think": "Load too heavy, of course, I've been hoarding since the kitchen. Something has to go. The bottle of water is the easy cut: there's no puzzle down here that I remember truly needing it for, whereas the sack has the garlic and the rope has the dome. Drop the bottle, then take the painting."
+    },
+    "22": {
+      "line": "try again, lighter now",
+      "think": "Bottle's on the gallery floor. Now the painting should fit. This is the one that goes in the trophy case for score, so it's the first real point-earner of the descent."
+    },
+    "23": {
+      "line": "the long way to the fight",
+      "think": "The painting's mine. The Studio to the north has the chimney back up to the kitchen, but that climb only allows the lamp and one thing in hand, so banking the painting that way means dumping my sword and sack first, and I refuse to meet the troll unarmed. West instead, back toward the chasm and then the cellar, and from there north into the troll's room. Time to earn the rest of the map."
+    },
+    "24": {
+      "line": "back to the cellar",
+      "think": "Back at the chasm's edge. North returns me to the cellar, where the sword should start glowing again as I close on the troll. Steeling myself a little here, honestly, because the next room is the first thing in this game that actively tries to kill me, and the seed decides how it goes."
+    },
+    "25": {
+      "line": "into the troll room",
+      "think": "Blue glow's back, the troll's just through here. North. He'll be swinging a bloody axe and blocking the only way deeper. I've got the elvish sword, which is the right tool, but the fight is a run of coin flips and he can land a killing blow as easily as I can. Here goes."
+    },
+    "26": {
+      "line": "first swing",
+      "think": "He blocks all passages, so there's no going around, only through. Sword's glowing bright, danger at its peak. I lead with it. No plan beyond hit him until one of us is down and hope the dice favor the elf-blade."
+    },
+    "27": {
+      "line": "press the advantage",
+      "think": "Knocked out, not dead. He'll shake it off if I give him a breath. Press it, hit him again while he's down. This is the moment the fight is won or thrown away."
+    },
+    "28": {
+      "line": "the road east",
+      "think": "Two swings and the black fog took him, axe and all. That's the best version of that fight. Sword's dark, the room's mine, and every passage he was hoarding is open. East leads to the East-West Passage, the spine that runs toward the Round Room hub and, past it, the Loud Room where a platinum bar sits behind a little sound puzzle. That's the second treasure I want."
+    },
+    "29": {
+      "line": "toward the hub",
+      "think": "The stairway down at the north end drops toward the chasm and the cellar loop, but that's not where the treasure is. East is the Round Room, the big junction that everything down here seems to route through. From there I can bear east to the Loud Room."
+    },
+    "30": {
+      "line": "to the loud room",
+      "think": "The hub, half its passages caved in. East from here should be the Loud Room, where the acoustics are so bad the game garbles your commands, and a platinum bar sits waiting. There's a trick to it I half-remember: you don't fight the echo, you say the word echo, and the room goes quiet. Let me get there first."
+    },
+    "31": {
+      "line": "answering the room",
+      "think": "There's the platinum bar. If I just grab at it the deafening rush garbles the command and nothing happens. The old trick is the word echo itself, spoken back at the room, and the acoustics change and go still. I'm fairly sure that's right. Say it and find out."
+    },
+    "32": {
+      "line": "second treasure",
+      "think": "It worked, the acoustics changed and the room went quiet, memory held. Now the bar comes up clean, no garbled echo eating the command. Second treasure of the run, and a heavy valuable one at that. Take it."
+    },
+    "33": {
+      "line": "clearing the deck for gold",
+      "think": "The platinum bar is one of the heaviest things in the whole game, so carrying it means near-emptying my hands. The sack's garlic is a mine problem for a future descent, the rope's dome is far off, and the knife is redundant with the sword. Drop all three here. I keep lamp, sword, and painting, and pick up the bar."
+    },
+    "34": {
+      "line": "second treasure, for real",
+      "think": "Hands clear now. The bar should lift. Painting and platinum, two treasures banked on my person, a dead troll behind me, and a solved sound puzzle. That's a full opening act if the game lets me pick this up."
+    },
+    "35": {
+      "line": "taking stock",
+      "think": "Bar's mine. Before I decide whether to push my luck deeper or close the act here, I want the number. Score in Zork counts treasures found and banked plus places reached, so this tells me how far the opening really got me and whether the thief has quietly nicked anything off me yet without my noticing."
+    },
+    "36": {
+      "line": "the empire waits",
+      "think": "Novice Adventurer, fifty-four points, two treasures riding on me and the troll a memory. That's a real act. I'm carrying a painting of unparalleled beauty and a bar of platinum out of a room that didn't want to give them up, and there's a barred trap door between me and the trophy case, which is a problem for another day. West, back toward the Round Room and all the passages I haven't walked. The reservoir, the temple, the maze with its cyclops, the thief somewhere in the dark counting treasures that will soon be mine. Good place to pause. The empire waits."
+    }
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "name": "if-automap",
+  "version": "0.1.1",
+  "description": "A Trizbort-style live auto-map for interactive fiction: direction-true layout, region tabs, labelled passages, dashed unexplored exits. Extracted from zork-ui.",
+  "type": "module",
+  "license": "MIT",
+  "author": "posabsolute",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/posabsolute/zork-ui.git",
+    "directory": "packages/automap"
+  },
+  "homepage": "https://github.com/posabsolute/zork-ui#use-the-auto-map-in-your-own-project",
+  "keywords": [
+    "interactive-fiction",
+    "automap",
+    "trizbort",
+    "zork",
+    "z-machine",
+    "map",
+    "canvas"
+  ],
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/automap.js",
+      "default": "./dist/automap.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "vite build",
+    "check": "publint && attw --pack . --profile esm-only",
+    "prepublishOnly": "npm run build && publint"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "bugs": "https://github.com/posabsolute/zork-ui/issues",
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "devDependencies": {
+    "@arethetypeswrong/cli": "^0.18.5",
+    "publint": "^0.3.22",
+    "vite-plugin-dts": "^5.0.3"
+  },
+  "main": "./dist/automap.js",
+  "types": "./dist/index.d.ts"
+}

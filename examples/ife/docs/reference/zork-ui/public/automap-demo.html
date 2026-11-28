@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>if-automap — live demo (Zork I world data)</title>
+  <style>
+    html, body { height: 100%; margin: 0; background: #03100a; }
+    #wrap { display: grid; grid-template-rows: auto 1fr; height: 100%; font-family: "IBM Plex Mono", ui-monospace, monospace; }
+    header { color: #3fa863; padding: 10px 14px; font-size: 12px; letter-spacing: 0.08em; border-bottom: 1px solid #0a3318; }
+    header a { color: #7dffa6; }
+    #map { min-height: 0; }
+  </style>
+</head>
+<body>
+  <div id="wrap">
+    <header>
+      <b>if-automap</b> demo — replaying a walk through Zork I's world data ·
+      <a href="https://www.npmjs.com/package/if-automap">npm</a> ·
+      <a href="https://github.com/posabsolute/zork-ui/tree/main/packages/automap">source</a> ·
+      <a href="/">the real thing</a>
+    </header>
+    <div id="map"></div>
+  </div>
+  <script type="module">
+    // The demo consumes the PUBLISHED package, exactly as any project would.
+    import { createAutomap } from "https://esm.sh/if-automap@0.1.1";
+
+    const rooms = await (await fetch("/rooms.json")).json();
+    const map = createAutomap(document.getElementById("map"), {
+      rooms,
+      sections: [
+        { id: "SURFACE", name: "SURFACE", anchor: "WEST-OF-HOUSE" }, { id: "HOUSE", name: "HOUSE", anchor: "LIVING-ROOM" },
+        { id: "CELLAR", name: "CELLAR", anchor: "CELLAR" }, { id: "MAZE", name: "MAZE", anchor: "MAZE-1" },
+        { id: "DEPTHS", name: "DEPTHS", anchor: "ROUND-ROOM" }, { id: "HADES", name: "HADES", anchor: "ENTRANCE-TO-HADES" },
+        { id: "DAM", name: "DAM", anchor: "DAM-ROOM" }, { id: "RIVER", name: "RIVER", anchor: "RIVER-1" },
+        { id: "MINE", name: "MINE", anchor: "SLIDE-ROOM" },
+      ],
+      regions: await (await fetch("/automap-demo-regions.json")).json(),
+      portals: [["LIVING-ROOM", "DOWN", "CELLAR"], ["GRATING-CLEARING", "DOWN", "GRATING-ROOM"], ["STUDIO", "UP", "KITCHEN"]],
+      title: "IF-AUTOMAP",
+    });
+
+    // replay a plausible expedition, one room every beat — the map is a diary
+    const walk = [
+      "WEST-OF-HOUSE", "NORTH-OF-HOUSE", "EAST-OF-HOUSE", "KITCHEN", "LIVING-ROOM", "ATTIC", "KITCHEN",
+      "LIVING-ROOM", "CELLAR", "TROLL-ROOM", "EW-PASSAGE", "ROUND-ROOM", "NARROW-PASSAGE", "MIRROR-ROOM-2",
+      "WINDING-PASSAGE", "TINY-CAVE", "ENTRANCE-TO-HADES", "TINY-CAVE", "MIRROR-ROOM-2", "NARROW-PASSAGE",
+      "ROUND-ROOM", "NS-PASSAGE", "CHASM-ROOM", "DEEP-CANYON", "DAM-ROOM", "DAM-LOBBY", "MAINTENANCE-ROOM",
+      "DAM-LOBBY", "DAM-ROOM", "DAM-BASE", "RIVER-1", "RIVER-2", "RIVER-3", "WHITE-CLIFFS-NORTH",
+      "RIVER-4", "SANDY-BEACH", "SHORE", "ARAGAIN-FALLS", "ON-RAINBOW", "END-OF-RAINBOW",
+    ];
+    window.demoMap = map; // debug handle
+    let i = 0;
+    const step = () => { if (i < walk.length) { map.discover(walk[i++]); setTimeout(step, i < 8 ? 700 : 450); } };
+    step();
+  </script>
+</body>
+</html>
