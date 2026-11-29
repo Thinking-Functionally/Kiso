@@ -2,6 +2,7 @@ services:
   collector:
     environment:
       COLLECTOR_CONCURRENCY: "1"
+      COLLECTOR_MARKETS: "50"
     ports:
       - "127.0.0.1:8088:8080"
     volumes:
