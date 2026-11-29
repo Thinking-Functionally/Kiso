@@ -621,6 +621,84 @@ import './style.css';")
                             (- (:price signal) (* 2.5 shadow-risk)))
                   :quantity 1}))))
 
+(defn open-portfolio-trade! [portfolio position stop target]
+  (let [signal (:signal position)]
+    (post-json "/api/paper/open"
+               {:day (:day (market-clock))
+                :portfolio portfolio
+                :symbol (:symbol signal)
+                :side (:side signal)
+                :signalMinute (:minute signal)
+                :entry (:price signal)
+                :stop stop
+                :target target
+                :quantity 1})))
+
+(defn metadata-value [metadata kebab camel]
+  (or (get metadata kebab) (get metadata camel)))
+
+(defn shadow-gate [portfolio signal metadata]
+  (let [oracle (metadata-value metadata :oracle-px :oraclePx)
+        mid (metadata-value metadata :mid-px :midPx)
+        captured (metadata-value metadata :captured-at :capturedAt)
+        age (if captured (- (.getTime (js/Date.)) (.getTime (js/Date. captured))) nil)
+        oracle-bps (when (and (number? oracle) (> oracle 0) (number? mid))
+                     (* 10000 (/ (- mid oracle) oracle)))
+        micro-bps (metadata-value metadata :micro-offset-bps :microOffsetBps)
+        spread (metadata-value metadata :spread-bps :spreadBps)
+        depth (metadata-value metadata :depth-notional :depthNotional)
+        fresh? (and (number? age) (<= age 60000))
+        oracle-pass? (case (:side signal)
+                       "long" (and (number? oracle-bps) (<= oracle-bps 25))
+                       "short" (and (number? oracle-bps) (>= oracle-bps -25))
+                       false)
+        book-pass? (and (number? micro-bps)
+                        (number? spread) (<= spread 25)
+                        (number? depth) (>= depth 10000)
+                        (case (:side signal)
+                          "long" (>= micro-bps 0)
+                          "short" (<= micro-bps 0)
+                          false))
+        pass? (case portfolio
+                "shadow-oracle" oracle-pass?
+                "shadow-book" book-pass?
+                "shadow-combined" (and oracle-pass? book-pass?)
+                false)
+        reason (cond
+                 (or (not fresh?) (nil? oracle) (nil? mid)
+                     (nil? micro-bps) (nil? spread) (nil? depth)) "missing-data"
+                 pass? "pass"
+                 :else "gate-rejected")]
+    {:portfolio portfolio
+     :decision (if pass? "pass" "exclude")
+     :reason reason
+     :oraclePremiumBps oracle-bps
+     :microOffsetBps micro-bps
+     :spreadBps spread
+     :depthNotional depth
+     :snapshotAgeMs age}))
+
+(defn open-shadow-gates! [position dataset]
+  (let [signal (:signal position)
+        metadata (:metadata dataset)]
+    (doseq [portfolio ["shadow-oracle" "shadow-book" "shadow-combined"]]
+      (let [gate (shadow-gate portfolio signal metadata)]
+        (post-json "/api/gates"
+                   {:day (:day (market-clock))
+                    :symbol (:symbol signal)
+                    :side (:side signal)
+                    :signalMinute (:minute signal)
+                    :portfolio portfolio
+                    :decision (:decision gate)
+                    :reason (:reason gate)
+                    :oraclePremiumBps (:oraclePremiumBps gate)
+                    :microOffsetBps (:microOffsetBps gate)
+                    :spreadBps (:spreadBps gate)
+                    :depthNotional (:depthNotional gate)
+                    :snapshotAgeMs (:snapshotAgeMs gate)})
+        (when (= (:decision gate) "pass")
+          (open-portfolio-trade! portfolio position (:stop signal) (:target signal)))))))
+
 (defn deliver-monitor-notification [item]
   (-> (post-json "/api/notify" (:payload item))
       (.then (fn [result]
@@ -684,9 +762,12 @@ import './style.css';")
                      (event! (get-in item [:payload :title])
                              :kind (keyword (get-in item [:position :signal :side]))))
                    (doseq [analysis (:analyses result)]
-                     (doseq [position (:positions analysis)]
-                       (when (:signal position)
-                         (open-paper-trade! {:position position}))))
+                     (let [dataset (first (filter #(= (:symbol %) (:symbol analysis))
+                                                  (:datasets payload)))]
+                       (doseq [position (:positions analysis)]
+                         (when (:signal position)
+                           (open-paper-trade! {:position position})
+                           (open-shadow-gates! position dataset)))))
                    (track-events!)))
           (.catch (fn [error]
                     (event! (str "Monitor tick failed: " (.-message error)))

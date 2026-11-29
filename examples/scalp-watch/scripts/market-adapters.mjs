@@ -118,6 +118,8 @@ export function canonicalSnapshot(input) {
     spreadBps: input.spreadBps ?? null,
     depthQty: input.depthQty ?? null,
     depthNotional: input.depthNotional ?? null,
+    microPrice: input.microPrice ?? null,
+    microOffsetBps: input.microOffsetBps ?? null,
     book: input.book ?? null,
   };
 }

@@ -208,6 +208,13 @@ async function fetchHyperliquidSnapshot(symbol) {
   const bestAsk = Number(asks[0]?.px);
   const spread = Number.isFinite(bestBid) && Number.isFinite(bestAsk) ? bestAsk - bestBid : null;
   const mid = Number(context.midPx) || ((bestBid + bestAsk) / 2);
+  const bestBidSize = Number(bids[0]?.sz);
+  const bestAskSize = Number(asks[0]?.sz);
+  const microPrice = Number.isFinite(bestBid) && Number.isFinite(bestAsk)
+    && Number.isFinite(bestBidSize) && Number.isFinite(bestAskSize)
+    && bestBidSize + bestAskSize > 0
+    ? ((bestBid * bestAskSize) + (bestAsk * bestBidSize)) / (bestBidSize + bestAskSize)
+    : mid;
   // This is point-in-time depth for the first ten displayed levels, not historical
   // depth. quantity and notional are intentionally separate because contract size
   // and price differ across venues/assets.
@@ -229,6 +236,8 @@ async function fetchHyperliquidSnapshot(symbol) {
     spreadBps: spread !== null && mid > 0 ? (spread / mid) * 10_000 : null,
     depthQty,
     depthNotional,
+    microPrice,
+    microOffsetBps: mid > 0 ? ((microPrice - mid) / mid) * 10_000 : null,
     book: { bids: bids.slice(0, 10), asks: asks.slice(0, 10) },
   });
 }
@@ -420,8 +429,13 @@ async function fetchHyperliquidLive(symbol) {
       midPx: snapshot.midPx,
       spread: snapshot.spread,
       spreadBps: snapshot.spreadBps,
+      oraclePx: snapshot.oraclePx,
+      capturedAt: snapshot.capturedAt,
       funding: snapshot.funding,
       openInterest: snapshot.openInterest,
+      depthNotional: snapshot.depthNotional,
+      microPrice: snapshot.microPrice,
+      microOffsetBps: snapshot.microOffsetBps,
       note: '24/7 HIP-3 perpetual; not exchange equity tape',
       session: 'New York 09:00-16:30; OR starts 09:30; closed bars only',
       execution: 'paper-only',
@@ -812,6 +826,9 @@ const api = createHttpServer(async (request, response) => {
           summaries: {
             baseline: cache.paperSummary(clock.day, 'baseline'),
             shadow: cache.paperSummary(clock.day, 'shadow'),
+            oracle: cache.paperSummary(clock.day, 'shadow-oracle'),
+            book: cache.paperSummary(clock.day, 'shadow-book'),
+            combined: cache.paperSummary(clock.day, 'shadow-combined'),
           },
           summary: cache.paperSummary(clock.day),
         };
@@ -827,6 +844,9 @@ const api = createHttpServer(async (request, response) => {
         summaries: {
           baseline: cache.paperSummary(input.day, 'baseline'),
           shadow: cache.paperSummary(input.day, 'shadow'),
+          oracle: cache.paperSummary(input.day, 'shadow-oracle'),
+          book: cache.paperSummary(input.day, 'shadow-book'),
+          combined: cache.paperSummary(input.day, 'shadow-combined'),
         },
         summary: cache.paperSummary(input.day),
       }, response);
@@ -839,9 +859,21 @@ const api = createHttpServer(async (request, response) => {
         summaries: {
           baseline: cache.paperSummary(null, 'baseline'),
           shadow: cache.paperSummary(null, 'shadow'),
+          oracle: cache.paperSummary(null, 'shadow-oracle'),
+          book: cache.paperSummary(null, 'shadow-book'),
+          combined: cache.paperSummary(null, 'shadow-combined'),
         },
         summary: cache.paperSummary(),
       }, response);
+    }
+    if (request.url === '/api/gates' && request.method === 'POST') {
+      const input = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+      cache.recordShadowGate(input);
+      return responseJson({ ok: true, summary: cache.shadowGateSummary(input.day) }, response);
+    }
+    if (request.url === '/api/gates' && request.method === 'GET') {
+      const day = marketParts(Date.now(), 'America/New_York').day;
+      return responseJson({ ok: true, day, summary: cache.shadowGateSummary(day) }, response);
     }
     if (request.url === '/api/universe/hyperliquid' && request.method === 'GET') {
       return responseJson(await fetchHyperliquidUniverse(), response);

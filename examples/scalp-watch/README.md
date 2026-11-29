@@ -309,6 +309,21 @@ them with synthetic prices. Stop it with:
 docker compose -f compose.collector.yaml down
 ```
 
+### Shadow fair-value gates
+
+Live ORB signals are evaluated independently by:
+
+- `baseline`: existing entry with no fair-value filter
+- `shadow-oracle`: directional 25 bps oracle-premium guard
+- `shadow-book`: spread/depth plus micro-price direction
+- `shadow-combined`: both oracle and book gates
+
+These gates never alter baseline entries. Missing or stale snapshots are recorded
+as `missing-data`, not treated as passes. Historical Hyperliquid candles can be
+backfilled, but historical L2 books and complete point-in-time oracle snapshots
+cannot be reconstructed from the current public API; A/B/C results therefore
+begin from snapshots captured by this system.
+
 For the Hetzner production mount, apply the production override:
 
 ```bash

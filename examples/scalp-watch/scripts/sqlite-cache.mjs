@@ -77,6 +77,23 @@ export class ScalpWatchCache {
         book_json TEXT,
         PRIMARY KEY (symbol, source, captured_at)
       );
+      CREATE TABLE IF NOT EXISTS shadow_gate_events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        day TEXT NOT NULL,
+        symbol TEXT NOT NULL,
+        side TEXT NOT NULL,
+        signal_minute INTEGER NOT NULL,
+        portfolio TEXT NOT NULL,
+        decision TEXT NOT NULL,
+        reason TEXT NOT NULL,
+        oracle_premium_bps REAL,
+        micro_offset_bps REAL,
+        spread_bps REAL,
+        depth_notional REAL,
+        snapshot_age_ms REAL,
+        updated_at TEXT NOT NULL,
+        UNIQUE(day, symbol, side, signal_minute, portfolio)
+      );
       CREATE TABLE IF NOT EXISTS market_universe (
         symbol TEXT NOT NULL,
         source TEXT NOT NULL,
@@ -115,6 +132,12 @@ export class ScalpWatchCache {
       ['minute_role', 'TEXT NOT NULL DEFAULT regular'],
     ]) {
       if (!columns.has(name)) this.db.exec(`ALTER TABLE market_bars ADD COLUMN ${name} ${type}`);
+    }
+    const snapshotColumns = new Set(
+      this.db.prepare('PRAGMA table_info(market_snapshots)').all().map((row) => row.name),
+    );
+    for (const [name, type] of [['micro_price', 'REAL'], ['micro_offset_bps', 'REAL']]) {
+      if (!snapshotColumns.has(name)) this.db.exec(`ALTER TABLE market_snapshots ADD COLUMN ${name} ${type}`);
     }
     const universeColumns = new Set(
       this.db.prepare('PRAGMA table_info(market_universe)').all().map((row) => row.name),
@@ -334,6 +357,43 @@ export class ScalpWatchCache {
     );
   }
 
+  recordShadowGate(event) {
+    this.db.prepare(`
+      INSERT OR IGNORE INTO shadow_gate_events
+        (day, symbol, side, signal_minute, portfolio, decision, reason,
+         oracle_premium_bps, micro_offset_bps, spread_bps, depth_notional,
+         snapshot_age_ms, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      event.day,
+      event.symbol,
+      event.side,
+      event.signalMinute,
+      event.portfolio,
+      event.decision,
+      event.reason,
+      event.oraclePremiumBps ?? null,
+      event.microOffsetBps ?? null,
+      event.spreadBps ?? null,
+      event.depthNotional ?? null,
+      event.snapshotAgeMs ?? null,
+      new Date().toISOString(),
+    );
+  }
+
+  shadowGateSummary(day = null) {
+    const where = day ? 'WHERE day = ?' : '';
+    return this.db.prepare(`
+      SELECT portfolio,
+             COUNT(*) AS signals,
+             SUM(CASE WHEN decision = 'pass' THEN 1 ELSE 0 END) AS passed,
+             SUM(CASE WHEN decision = 'exclude' THEN 1 ELSE 0 END) AS excluded,
+             SUM(CASE WHEN reason = 'missing-data' THEN 1 ELSE 0 END) AS missing_data
+      FROM shadow_gate_events ${where}
+      GROUP BY portfolio
+    `).all(...(day ? [day] : []));
+  }
+
   closePaperTrade(id, exit) {
     const row = this.db.prepare("SELECT * FROM paper_trades WHERE id = ? AND status = 'open'").get(id);
     if (!row) return false;
@@ -411,8 +471,8 @@ export class ScalpWatchCache {
       INSERT OR REPLACE INTO market_snapshots
         (symbol, source, captured_at, mark_px, oracle_px, mid_px, funding,
          open_interest, day_notional_volume, spread, spread_bps,
-         depth_qty, depth_notional, book_json)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         depth_qty, depth_notional, book_json, micro_price, micro_offset_bps)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       snapshot.symbol,
       snapshot.source,
@@ -428,6 +488,8 @@ export class ScalpWatchCache {
       snapshot.depthQty ?? null,
       snapshot.depthNotional ?? null,
       JSON.stringify(snapshot.book ?? null),
+      snapshot.microPrice ?? null,
+      snapshot.microOffsetBps ?? null,
     );
   }
 
