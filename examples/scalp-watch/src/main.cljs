@@ -16,6 +16,14 @@ import './style.css';")
    :target-r 2
    :max-signal-age 5
    :every-bar false
+   :shadowResearch {"parity" true
+                    "costs" true
+                    "reference-orb" true
+                    "statistics" true
+                    "early-close" true
+                    "optimization" true
+                    "paper-findings" true
+                    "fixed-index-microstructure" false}
    :provider "hyperliquid"
    :speed 35})
 
@@ -119,10 +127,12 @@ import './style.css';")
   (try
     (let [saved (js/localStorage.getItem "scalp-watch-config")]
       (when saved
-        (swap! state assoc
-               :config
-               (merge default-config
-                      (js->clj (js/JSON.parse saved) :keywordize-keys true)))))
+        (let [stored (js->clj (js/JSON.parse saved) :keywordize-keys true)
+              merged (merge default-config stored)]
+          (swap! state assoc :config
+                 (assoc merged :shadowResearch
+                        (merge (:shadowResearch default-config)
+                               (:shadowResearch stored {})))))))
     (catch :default _ nil)))
 
 ; Persists non-secret dashboard preferences to browser localStorage.
@@ -170,7 +180,8 @@ import './style.css';")
    :stop-r (:stop-r config)
    :target-r (:target-r config)
    :every-bar (:every-bar config)
-   :max-signal-age (:max-signal-age config)})
+   :max-signal-age (:max-signal-age config)
+   :shadowResearch (:shadowResearch config)})
 
 ; Analyzes the currently visible prefix of one dataset for dashboard rendering.
 (defn row-analysis [dataset cursor config]
@@ -984,8 +995,24 @@ import './style.css';")
                  (line! "Win rate   " (.toFixed (js/Number. (:win-rate result)) 1) "%")
                  (line! "Total R    " (.toFixed (js/Number. (:total-r result)) 2))
                  (line! "Average R  " (.toFixed (js/Number. (:average-r result)) 2))
+                 (when-let [shadow (:shadow result)]
+                   (line! ansi-bold "SHADOW RESEARCH" ansi-reset)
+                   (when-let [parity (:parity shadow)]
+                     (line! "Parity     " (if (:ok parity) "PASS" "MISMATCH")
+                            " / " (:checked parity) " trades"))
+                   (doseq [item (:costs shadow)]
+                     (line! "Cost " (.toFixed (js/Number. (:costBps item)) 0) "bp"
+                            "  avg R " (.toFixed (js/Number. (get-in item [:summary :averageR])) 3)))
+                   (doseq [[name run] (:referenceOrb shadow)]
+                     (line! "Reference  " (if (keyword? name) (name) name)
+                            " / " (get-in run [:summary :trades]) " trades"
+                            " / avg R " (.toFixed (js/Number. (get-in run [:summary :averageR])) 3)))
+                   (when-let [statistics (:baseline (:statistics shadow))]
+                     (line! "Risk       " "MDD "
+                            (.toFixed (js/Number. (:maximumDrawdownR statistics)) 2) "R"
+                            " / longest loss " (:longestLossRun statistics))))
                  (line! ansi-dim
-                        "Research only; excludes fees, funding, slippage, liquidation and position sizing."
+                        "Baseline excludes fees, funding, slippage, liquidation and position sizing; shadow only adds research."
                         ansi-reset)
                  (with-prompt!)))
         (.catch show-error!))))
@@ -1075,6 +1102,44 @@ import './style.css';")
                   (ask-wizard!))))))
 
 ; Dispatches explicit dashboard commands such as demo, fake, run, config and backtest.
+(def shadow-module-keys
+  ["parity" "costs" "reference-orb" "statistics" "early-close" "optimization"
+   "paper-findings" "fixed-index-microstructure"])
+
+(defn report-shadow-config! []
+  (line!)
+  (line! ansi-bold "SHADOW RESEARCH MODULES" ansi-reset)
+  (doseq [module-name shadow-module-keys]
+    (line! (fixed module-name 16)
+           (if (get-in @state [:config :shadowResearch (keyword module-name)] false)
+             (str ansi-green "ON" ansi-reset)
+             (str ansi-dim "OFF" ansi-reset))))
+  (with-prompt!))
+
+(defn set-shadow-config! [module-name enabled]
+  (swap! state assoc-in [:config :shadowResearch (keyword module-name)] enabled)
+  (save-config!))
+
+(defn shadow-command! [raw]
+  (let [parts (vec (string/split (string/trim raw) #"\s+"))]
+    (cond
+      (= (count parts) 1) (report-shadow-config!)
+      (and (= (count parts) 2) (contains? #{"on" "off"} (get parts 1)))
+      (do
+        (doseq [module-name shadow-module-keys]
+          (set-shadow-config! module-name (= (get parts 1) "on")))
+        (report-shadow-config!))
+      (and (= (count parts) 3)
+           (contains? (set shadow-module-keys) (get parts 1))
+           (contains? #{"on" "off"} (get parts 2)))
+      (do
+        (set-shadow-config! (get parts 1) (= (get parts 2) "on"))
+        (report-shadow-config!))
+      :else
+      (do
+        (line! ansi-red "Usage: shadow [list|on|off|MODULE on|MODULE off]" ansi-reset)
+        (with-prompt!)))))
+
 (defn command! [raw]
   (let [trimmed (string/trim raw)
         command (first (string/split trimmed #"\s+"))]
@@ -1083,7 +1148,7 @@ import './style.css';")
       (= command "help")
       (do
         (line!)
-        (line! "demo | fake | run | pause | check | config | backtest | notify-test | clear | help")
+        (line! "demo | fake | run | pause | check | config | shadow | backtest | notify-test | clear | help")
         (line! ansi-dim
                "No credentials enter this terminal. Put notification secrets in .dev.vars."
                ansi-reset)
@@ -1094,6 +1159,7 @@ import './style.css';")
       (= command "pause") (pause!)
       (= command "stop") (pause!)
       (= command "check") (check!)
+      (= command "shadow") (shadow-command! trimmed)
       (= command "config") (start-wizard!)
       (= command "backtest") (backtest!)
       (= command "notify-test") (notify-test!)

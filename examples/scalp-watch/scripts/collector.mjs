@@ -11,6 +11,7 @@ import {
   hourKey,
   mapLimit,
   normalizeCandle,
+  normalizeMicrostructure,
   selectPilotMarkets,
 } from './collector-core.mjs';
 
@@ -23,6 +24,20 @@ const intervalMs = Number(process.env.COLLECTOR_INTERVAL_MS ?? 60_000);
 const universeIntervalMs = Number(process.env.COLLECTOR_UNIVERSE_INTERVAL_MS ?? 900_000);
 const marketLimit = Math.max(1, Number(process.env.COLLECTOR_MARKETS ?? 50));
 const concurrency = Math.max(1, Number(process.env.COLLECTOR_CONCURRENCY ?? 4));
+const defaultPinnedIndexMarkets = [
+  'xyz:SP500',
+  'xyz:XYZ100',
+  'xyz:JP225',
+  'xyz:KR200',
+  'xyz:NIFTY',
+  'xyz:DXY',
+  'xyz:H100',
+  'xyz:IBOV',
+];
+const pinnedMarkets = (process.env.COLLECTOR_PINNED_MARKETS ?? defaultPinnedIndexMarkets.join(','))
+  .split(',')
+  .map((value) => value.trim())
+  .filter(Boolean);
 const port = Number(process.env.COLLECTOR_PORT ?? 8080);
 const apiUrl = process.env.HYPERLIQUID_API_URL ?? 'https://api.hyperliquid.xyz/info';
 
@@ -56,7 +71,30 @@ db.exec(`
     archived INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY(provider_symbol, timestamp)
   );
+  CREATE TABLE IF NOT EXISTS microstructure (
+    provider_symbol TEXT NOT NULL,
+    timestamp INTEGER NOT NULL,
+    symbol TEXT NOT NULL,
+    captured_at TEXT NOT NULL,
+    mark_px REAL,
+    oracle_px REAL,
+    mid_px REAL,
+    funding REAL,
+    open_interest REAL,
+    spread REAL,
+    spread_bps REAL,
+    depth_qty REAL,
+    depth_notional REAL,
+    best_bid REAL,
+    best_ask REAL,
+    micro_price REAL,
+    micro_offset_bps REAL,
+    book_json TEXT NOT NULL,
+    PRIMARY KEY(provider_symbol, timestamp)
+  );
   CREATE INDEX IF NOT EXISTS candles_hour ON candles(timestamp, archived);
+  CREATE INDEX IF NOT EXISTS microstructure_symbol_time
+    ON microstructure(provider_symbol, timestamp);
   CREATE TABLE IF NOT EXISTS collector_state (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -84,6 +122,21 @@ const upsertCandle = db.prepare(`
     close=excluded.close, volume=excluded.volume, trade_count=excluded.trade_count
 `);
 const archiveClaim = db.prepare('UPDATE candles SET archived = 1 WHERE provider_symbol = ? AND timestamp = ?');
+const upsertMicrostructure = db.prepare(`
+  INSERT INTO microstructure
+    (provider_symbol, timestamp, symbol, captured_at, mark_px, oracle_px, mid_px,
+     funding, open_interest, spread, spread_bps, depth_qty, depth_notional,
+     best_bid, best_ask, micro_price, micro_offset_bps, book_json)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  ON CONFLICT(provider_symbol, timestamp) DO UPDATE SET
+    captured_at=excluded.captured_at, mark_px=excluded.mark_px,
+    oracle_px=excluded.oracle_px, mid_px=excluded.mid_px, funding=excluded.funding,
+    open_interest=excluded.open_interest, spread=excluded.spread,
+    spread_bps=excluded.spread_bps, depth_qty=excluded.depth_qty,
+    depth_notional=excluded.depth_notional, best_bid=excluded.best_bid,
+    best_ask=excluded.best_ask, micro_price=excluded.micro_price,
+    micro_offset_bps=excluded.micro_offset_bps, book_json=excluded.book_json
+`);
 
 const metrics = {
   startedAt: Date.now(),
@@ -93,6 +146,8 @@ const metrics = {
   errors: 0,
   insertedCandles: 0,
   missingCandles: 0,
+  insertedMicrostructure: 0,
+  microstructureErrors: 0,
   lastCycleAt: null,
   lastUniverseAt: null,
   lastArchivedHour: null,
@@ -123,7 +178,7 @@ async function info(body) {
 
 function classify(asset, dex) {
   const name = String(asset?.name ?? '');
-  if (dex === 'xyz') return /^(SP500|JP225|H100|NIFTY|KR200|DXY|XYZ100)$/.test(name.slice(4))
+  if (dex === 'xyz') return defaultPinnedIndexMarkets.includes(name)
     ? 'index-perp'
     : 'equity-perp';
   return dex ? 'hip3-perp' : 'crypto-perp';
@@ -143,7 +198,7 @@ async function discoverMarkets() {
       dayNotionalVolume: Number(context.dayNtlVlm),
     }];
   });
-  const selected = selectPilotMarkets(rows, marketLimit);
+  const selected = selectPilotMarkets(rows, marketLimit, pinnedMarkets);
   const updatedAt = new Date().toISOString();
   for (const row of selected) {
     upsertMarket.run(
@@ -239,6 +294,7 @@ async function collectCandles(markets) {
         metrics.missingCandles += 1;
         return;
       }
+
       upsertCandle.run(
         candle.providerSymbol,
         candle.timestamp,
@@ -255,6 +311,52 @@ async function collectCandles(markets) {
       metrics.errors += 1;
     }
     await new Promise((resolve) => setTimeout(resolve, 100));
+  });
+}
+
+async function collectMicrostructure(markets) {
+  const timestamp = closedCandleStart();
+  const capturedAt = new Date().toISOString();
+  const requested = markets.filter((market) => pinnedMarkets.includes(market.providerSymbol));
+  if (!requested.length) return;
+  const [meta, contexts] = await info({ type: 'metaAndAssetCtxs', dex: 'xyz' });
+  const contextBySymbol = new Map(
+    meta.universe.map((asset, index) => [asset.name, contexts[index]]),
+  );
+  await mapLimit(requested, Math.min(concurrency, 2), async (market) => {
+    try {
+      const levels = await info({ type: 'l2Book', coin: market.providerSymbol });
+      const snapshot = normalizeMicrostructure(
+        market.symbol,
+        market.providerSymbol,
+        timestamp,
+        contextBySymbol.get(market.providerSymbol),
+        levels,
+      );
+      upsertMicrostructure.run(
+        snapshot.providerSymbol,
+        snapshot.timestamp,
+        snapshot.symbol,
+        capturedAt,
+        snapshot.markPx ?? null,
+        snapshot.oraclePx ?? null,
+        snapshot.midPx ?? null,
+        snapshot.funding ?? null,
+        snapshot.openInterest ?? null,
+        snapshot.spread ?? null,
+        snapshot.spreadBps ?? null,
+        snapshot.depthQty ?? null,
+        snapshot.depthNotional ?? null,
+        snapshot.bestBid ?? null,
+        snapshot.bestAsk ?? null,
+        snapshot.microPrice ?? null,
+        snapshot.microOffsetBps ?? null,
+        JSON.stringify(snapshot.book),
+      );
+      metrics.insertedMicrostructure += 1;
+    } catch {
+      metrics.microstructureErrors += 1;
+    }
   });
 }
 
@@ -299,6 +401,7 @@ async function cycle() {
     await collectUniverse();
   }
   await collectCandles(markets);
+  await collectMicrostructure(markets);
   await archiveCompletedHours();
   metrics.lastCycleAt = Date.now();
 }

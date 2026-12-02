@@ -87,6 +87,60 @@ test('invalid JSON and oversized option values return stable errors', async () =
   assert.deepEqual(await badOptions.json(), { ok: false, error: 'invalid-open-mins' });
 });
 
+test('shadow research modules are independently switchable without changing baseline fields', async () => {
+  const response = await runtime.dispatch('http://x/api/backtest', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      days: 1,
+      source: 'fake',
+      symbols: ['NVDA.US'],
+      options: {
+        shadowResearch: {
+          parity: false,
+          costs: true,
+          referenceOrb: false,
+          statistics: false,
+          earlyClose: false,
+        },
+      },
+    }),
+  });
+  const result = await response.json();
+  assert.equal(result.ok, true);
+  assert.equal(result.source, 'fake');
+  assert.equal(result.shadow.enabled.costs, true);
+  assert.equal(result.shadow.enabled.parity, false);
+  assert.ok(Array.isArray(result.shadow.costs));
+  assert.ok(result.shadow.costs.every((run) => Number.isFinite(run.summary.averageR)));
+  assert.equal(result.shadow.referenceOrb, undefined);
+  assert.equal(result.shadow.statistics, undefined);
+  assert.equal(result.shadow.earlyClose, undefined);
+  const isolatedResponse = await runtime.dispatch('http://x/api/backtest', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      days: 1,
+      source: 'fake',
+      symbols: ['NVDA.US'],
+      options: {
+        shadowResearch: {
+          parity: false,
+          costs: false,
+          referenceOrb: false,
+          statistics: false,
+          earlyClose: false,
+        },
+      },
+    }),
+  });
+  const isolated = await isolatedResponse.json();
+  assert.deepEqual(
+    ['days', 'signals', 'wins', 'win-rate', 'total-r', 'average-r'].map((key) => result[key]),
+    ['days', 'signals', 'wins', 'win-rate', 'total-r', 'average-r'].map((key) => isolated[key]),
+  );
+});
+
 test('notification secrets never appear in config and test delivery succeeds', async () => {
   const config = await (await runtime.dispatch('http://x/api/config')).json();
   assert.deepEqual(config.notifyChannels, ['ntfy', 'telegram']);

@@ -6,6 +6,10 @@ import {
   summary_json as monitorSummaryJson,
   market_phase_json as marketPhaseJson,
 } from 'scalp-watch-monitor';
+import {
+  normalize_json as normalizeShadowResearchJson,
+  research_json as shadowResearchJson,
+} from 'scalp-watch-shadow-research';
 
 const MAX_BODY_BYTES = 8 * 1024 * 1024;
 const MAX_BARS = 2000;
@@ -126,6 +130,7 @@ function validateOptions(options = {}) {
     targetR: target,
     everyBar: options.everyBar === true || options['every-bar'] === true,
     maxSignalAge,
+    shadowResearch: JSON.parse(normalizeShadowResearchJson(JSON.stringify(options))),
   };
 }
 
@@ -706,7 +711,12 @@ async function handle(request, env) {
       return fail('provider-not-supported', 422);
     }
     const result = JSON.parse(backtestJson(JSON.stringify({ options: toStrategyOptions(options), days: dataset })));
-    return json({ ...result, source, requestedDays: input.days ?? days });
+    const shadow = JSON.parse(shadowResearchJson(JSON.stringify({
+      datasets: dataset,
+      baseline: result,
+      options: { shadowResearch: options.shadowResearch },
+    })));
+    return json({ ...result, source, requestedDays: input.days ?? days, shadow });
   }
   if (url.pathname === '/api/market' && request.method === 'POST') {
     const input = await bodyJson(request);

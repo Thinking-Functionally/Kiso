@@ -24,6 +24,11 @@ await writeFile(
   resolve(output, 'data.mjs'),
   compile(dataSource, { filename: 'scalp-watch/data.cljs', target: 'js' }).code,
 );
+const shadowSource = await readFile(resolve(root, 'src/shadow_research.cljs'), 'utf8');
+await writeFile(
+  resolve(output, 'shadow-research.mjs'),
+  compile(shadowSource, { filename: 'scalp-watch/shadow_research.cljs', target: 'js' }).code,
+);
 
 await build({
   entryPoints: [resolve(root, 'worker/worker.mjs')],
@@ -35,6 +40,7 @@ await build({
   alias: {
     'scalp-watch-strategy': resolve(output, 'strategy.mjs'),
     'scalp-watch-monitor': resolve(output, 'monitor.mjs'),
+    'scalp-watch-shadow-research': resolve(output, 'shadow-research.mjs'),
   },
 });
 

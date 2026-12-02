@@ -598,6 +598,16 @@ async function cachedBacktest(input) {
   const cutoff = new Date(Date.now() - Math.min(input.days ?? 29, 29) * 86400_000).toISOString().slice(0, 10);
   const datasets = cache.datasets(symbols, input.source, cutoff);
   if (!datasets.length) throw new Error(`${input.source}-history-empty`);
+  const snapshotsBySymbol = new Map();
+  for (const snapshot of cache.snapshotsForSymbols(symbols, input.source, cutoff)) {
+    if (!snapshotsBySymbol.has(snapshot.symbol)) snapshotsBySymbol.set(snapshot.symbol, []);
+    snapshotsBySymbol.get(snapshot.symbol).push(snapshot);
+  }
+  for (const dataset of datasets) {
+    const capturedDay = dataset.day;
+    dataset.snapshots = (snapshotsBySymbol.get(dataset.symbol) ?? [])
+      .filter((snapshot) => snapshot.capturedAt.slice(0, 10) === capturedDay);
+  }
   const result = await dispatch('http://127.0.0.1:8787/api/backtest', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -769,10 +779,21 @@ const api = createHttpServer(async (request, response) => {
       if (adapters.list().includes(input.source)) {
         return responseJson(await cachedBacktest(input), response);
       }
+      const result = await dispatch('http://127.0.0.1:8787/api/backtest', init);
+      const payload = await result.json();
+      if (result.ok && payload.ok) cache.recordRun(input, payload);
+      response.statusCode = result.status;
+      response.setHeader('content-type', 'application/json; charset=utf-8');
+      response.end(JSON.stringify(payload));
+      return;
     }
     if (request.url === '/api/backtest/universe' && request.method === 'POST') {
       const input = JSON.parse(Buffer.concat(chunks).toString('utf8'));
       return responseJson(await universeBacktest(input), response);
+    }
+    if (request.url.startsWith('/api/backtest/shadow-history') && request.method === 'GET') {
+      const query = new URL(request.url, 'http://127.0.0.1');
+      return responseJson({ ok: true, runs: cache.shadowResearchRuns(query.searchParams.get('limit')) }, response);
     }
     if (request.url === '/api/history/hyperliquid/us-equities' && request.method === 'POST') {
       const input = JSON.parse(Buffer.concat(chunks).toString('utf8'));
@@ -892,7 +913,7 @@ const api = createHttpServer(async (request, response) => {
         cache.candidateUniverse(snapshotDay, {
           assetClass,
           marketKind: 'hip3-perp',
-          limit: null,
+          limit: 50,
           minVolume: 100_000,
           maxSpreadBps: 25,
           minDepthNotional: 10_000,

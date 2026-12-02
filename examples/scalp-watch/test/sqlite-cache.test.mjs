@@ -52,9 +52,19 @@ test('SQLite cache upserts bars, groups sessions, and records backtest runs', as
     assert.equal(cache.db.prepare('PRAGMA table_info(market_bars)').all().some((row) => row.name === 'minute_role'), true);
     cache.recordRun(
       { source: 'yahoo', symbols: ['AAPL.US'], options: { volFactor: 1.5 } },
-      { days: 1, signals: 1, winRate: 100, totalR: 2, averageR: 2 },
+      {
+        days: 1,
+        signals: 1,
+        winRate: 100,
+        totalR: 2,
+        averageR: 2,
+        shadow: { enabled: { parity: true }, parity: { ok: true, checked: 1 } },
+      },
     );
     assert.equal(cache.db.prepare('SELECT COUNT(*) AS n FROM backtest_runs').get().n, 1);
+    const shadowRuns = cache.shadowResearchRuns();
+    assert.equal(shadowRuns.length, 1);
+    assert.equal(shadowRuns[0].result.parity.ok, true);
     cache.storeSnapshot({
       symbol: 'AAPL.US',
       source: 'hyperliquid',
@@ -65,6 +75,7 @@ test('SQLite cache upserts bars, groups sessions, and records backtest runs', as
       book: { bids: [], asks: [] },
     });
     assert.equal(cache.db.prepare('SELECT COUNT(*) AS n FROM market_snapshots').get().n, 1);
+    assert.equal(cache.snapshotsForSymbols(['AAPL.US'], 'hyperliquid', '2026-11-01').length, 1);
     cache.storeUniverse('2026-11-19', [{
       symbol: 'AAPL.US',
       providerSymbol: 'xyz:AAPL',

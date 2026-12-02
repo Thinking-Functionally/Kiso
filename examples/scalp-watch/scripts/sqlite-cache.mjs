@@ -39,6 +39,16 @@ export class ScalpWatchCache {
         total_r REAL NOT NULL,
         average_r REAL NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS shadow_research_runs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        backtest_run_id INTEGER,
+        started_at TEXT NOT NULL,
+        source TEXT NOT NULL,
+        symbols TEXT NOT NULL,
+        config TEXT NOT NULL,
+        result_json TEXT NOT NULL,
+        FOREIGN KEY (backtest_run_id) REFERENCES backtest_runs(id)
+      );
       CREATE TABLE IF NOT EXISTS paper_trades (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         day TEXT NOT NULL,
@@ -321,21 +331,76 @@ export class ScalpWatchCache {
   }
 
   recordRun(input, result) {
-    this.db.prepare(`
+    const record = this.db.prepare(`
       INSERT INTO backtest_runs
         (started_at, source, symbols, options, sessions, signals, win_rate, total_r, average_r)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(
-      new Date().toISOString(),
+    `);
+    const startedAt = new Date().toISOString();
+    const inserted = record.run(
+      startedAt,
       input.source,
       JSON.stringify(input.symbols),
       JSON.stringify(input.options ?? {}),
       result.days ?? 0,
       result.signals ?? 0,
-      result.winRate ?? 0,
-      result.totalR ?? 0,
-      result.averageR ?? 0,
+      result.winRate ?? result['win-rate'] ?? 0,
+      result.totalR ?? result['total-r'] ?? 0,
+      result.averageR ?? result['average-r'] ?? 0,
     );
+    if (result.shadow) {
+      this.db.prepare(`
+        INSERT INTO shadow_research_runs
+          (backtest_run_id, started_at, source, symbols, config, result_json)
+        VALUES (?, ?, ?, ?, ?, ?)
+      `).run(
+        Number(inserted.lastInsertRowid),
+        startedAt,
+        input.source,
+        JSON.stringify(input.symbols ?? []),
+        JSON.stringify(input.options?.shadowResearch ?? {}),
+        JSON.stringify(result.shadow),
+      );
+    }
+  }
+
+  shadowResearchRuns(limit = 20) {
+    const bounded = Math.max(1, Math.min(Number(limit) || 20, 100));
+    return this.db.prepare(`
+      SELECT id, backtest_run_id, started_at, source, symbols, config, result_json
+      FROM shadow_research_runs
+      ORDER BY id DESC
+      LIMIT ?
+    `).all(bounded).map((row) => ({
+      ...row,
+      symbols: JSON.parse(row.symbols),
+      config: JSON.parse(row.config),
+      result: JSON.parse(row.result_json),
+    }));
+  }
+
+  snapshotsForSymbols(symbols, source, cutoffDay) {
+    if (!symbols.length) return [];
+    const placeholders = symbols.map(() => '?').join(',');
+    return this.db.prepare(`
+      SELECT symbol, captured_at, mark_px, oracle_px, mid_px, funding,
+             spread_bps, depth_notional, micro_price, micro_offset_bps
+      FROM market_snapshots
+      WHERE source = ? AND symbol IN (${placeholders})
+        AND substr(captured_at, 1, 10) >= ?
+      ORDER BY symbol, captured_at
+    `).all(source, ...symbols, cutoffDay).map((row) => ({
+      symbol: row.symbol,
+      capturedAt: row.captured_at,
+      markPx: row.mark_px,
+      oraclePx: row.oracle_px,
+      midPx: row.mid_px,
+      funding: row.funding,
+      spreadBps: row.spread_bps,
+      depthNotional: row.depth_notional,
+      microPrice: row.micro_price,
+      microOffsetBps: row.micro_offset_bps,
+    }));
   }
 
   openPaperTrade(trade) {

@@ -296,10 +296,17 @@ curl http://127.0.0.1:8088/metrics
 Defaults:
 
 - 50 highest-volume `xyz` HIP-3 markets
+- pinned index markets (`SP500`, `XYZ100`, `JP225`, `KR200`, `NIFTY`,
+  `DXY`, `H100`, `IBOV`), even when they fall outside the top-50 list
 - 4 concurrent provider requests
 - one collection cycle per minute
 - universe snapshot every 15 minutes
 - `127.0.0.1:8088`
+
+Pinned index markets additionally retain minute-aligned point-in-time
+microstructure in the collector SQLite database: mark, oracle, mid, funding,
+open interest, best bid/ask, spread, 10-level depth, micro-price and
+micro-price offset. Configure the list with `COLLECTOR_PINNED_MARKETS`.
 
 Data is isolated in the `scalp-watch_collector-data` Docker volume. The current
 pilot deliberately records missing candles as metrics gaps rather than filling
@@ -323,6 +330,58 @@ as `missing-data`, not treated as passes. Historical Hyperliquid candles can be
 backfilled, but historical L2 books and complete point-in-time oracle snapshots
 cannot be reconstructed from the current public API; A/B/C results therefore
 begin from snapshots captured by this system.
+
+### DLAQE shadow research
+
+The `src/shadow_research.cljs` ClojureScript module adds five independently
+switchable research-only modules to backtests:
+
+- `parity`: checks that batch and event-driven reference exits match.
+- `costs`: reports 0/2/5/10/20 bps per-side cost sensitivity in R.
+- `reference-orb`: runs the article's 5-minute directional ORB at 2R/5R/10R.
+- `statistics`: reports expectancy, payoff, standard error, drawdown, loss
+  streak, bootstrap interval and permutation p-value.
+- `early-close`: uses explicit shortened-session close times in shadow research
+  rather than assuming a normal 16:00 ET close.
+- `optimization`: reports loss attribution, entry-filter and exit sweeps,
+  retained daily-volume liquidity quartiles, and rolling 10-day/5-day
+  walk-forward validation.
+- `paper-findings`: applies the PDF's 5-minute direction, 10R/EOD exits,
+  14-day ATR stop sweep, 1% account risk, 4× leverage cap and
+  $0.0005/share commission to isolated shadow instruments.
+- `fixed-index-microstructure`: compares `SP500.US` and `XYZ100.US` using
+  5m/15m OR, oracle/book gates, 2R/EOD exits, 0/2/5/10 bps costs, and rolling
+  validation. It requires point-in-time snapshots no older than 60 seconds.
+
+The ClojureScript baseline strategy remains unchanged. Shadow modules only append
+a `shadow` object to backtest responses and persist summaries under
+`shadow_research_runs` in `.data/scalp-watch.sqlite`.
+
+Use the local xterm commands:
+
+```text
+shadow
+shadow on
+shadow off
+shadow costs off
+shadow reference-orb on
+```
+
+Module choices are stored as non-secret browser preferences. The initial
+configuration enables research modules individually; toggle them when measuring the
+performance cost or effect of each experiment. The current shortened-session
+policy includes the 2026-11-27 13:00 ET close and can receive additional
+explicit dates through the shadow request configuration.
+
+Historical fair-value gate results still require point-in-time snapshots. The
+reference 5m/2R/5R/10R study uses candle history only and must be treated as
+research evidence, not as a production signal or an execution guarantee.
+
+Optimization acceptance is deliberately stricter than a positive in-sample
+average: a candidate must retain positive expectancy in rolling validation,
+remain positive after the configured cost sweep, and have a tolerable drawdown.
+The retained-volume quartiles are a candle-data proxy only. Point-in-time
+spread/depth history remains unavailable unless the collector captured it.
 
 For the Hetzner production mount, apply the production override:
 
