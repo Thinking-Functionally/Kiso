@@ -57,6 +57,28 @@
         </section>
       </section>
 
+      <section id="candidate-chart-strip" aria-label="Chart candidates">
+        <strong>CHARTS</strong>
+        <div id="candidate-chart-buttons"></div>
+      </section>
+
+      <aside id="candidate-chart" class="chart-drawer" aria-label="Candidate chart" aria-hidden="true">
+        <div class="chart-drawer-header">
+          <div>
+            <strong id="chart-symbol">Select a candidate</strong>
+            <span id="chart-status">Waiting for market data</span>
+          </div>
+          <button id="chart-close" aria-label="Close chart">×</button>
+        </div>
+        <svg id="chart-svg" viewBox="0 0 1000 760" role="img" aria-label="Real-time candidate chart"></svg>
+        <div class="chart-legend">
+          <span class="price">Price</span>
+          <span class="vwap">VWAP</span>
+          <span class="orh">ORH / ORL</span>
+          <span class="macd">MACD</span>
+        </div>
+      </aside>
+
       <footer>
         <span>Research demo only. No orders. No investment advice.</span>
         <span>Inspired by the MIT-licensed OpenBell / orb-ntfy reference design.</span>

@@ -279,6 +279,21 @@ real deployment:
 
 See [SECURITY.md](./SECURITY.md) and [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).
 
+## Real-time candidate chart
+
+The `CHARTS` rail lists loaded candidates. Select a symbol to open the
+right-side chart drawer. It uses zero third-party chart dependencies and is
+redrawn from completed bars whenever the live monitor updates:
+
+- price and VWAP
+- opening-range high/low
+- entry, stop and target levels after a signal
+- one-minute volume
+- MACD line, signal line and histogram
+
+Live polling remains read-only and paper-only. The chart never creates or
+changes an order, signal or baseline strategy rule.
+
 ## 24x7 collector pilot
 
 The collector is separate from the local trading strategy. It stores all selected

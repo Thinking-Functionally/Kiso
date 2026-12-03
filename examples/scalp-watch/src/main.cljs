@@ -1,5 +1,6 @@
 (ns scalp-watch.main
   (:require [clojure.string :as string]
+            [scalp-watch.chart-ui :as chart-ui]
             [scalp-watch.strategy :as strategy]))
 
 (js* "import { Terminal } from '@xterm/xterm';
@@ -28,6 +29,7 @@ import './style.css';")
    :speed 35})
 
 (def state (atom {:config default-config
+                  :selected-chart-symbol nil
                   :started-at (.getTime (js/Date.))
                   :asset-offset 0
                   :sort-key :symbol
@@ -380,6 +382,47 @@ import './style.css';")
         (set! (.-scrollTop element) (.-scrollHeight element))
         (set! (.-scrollTop element) previous-top)))))
 
+(declare render-candidate-charts!)
+
+(defn selected-chart-dataset []
+  (let [symbol (:selected-chart-symbol @state)]
+    (first (filter #(= (:symbol %) symbol) (:datasets @state)))))
+
+(defn render-selected-chart! []
+  (when-let [dataset (selected-chart-dataset)]
+    (let [regular-bars (vec (filter #(< (:minute %) 960) (:bars dataset)))
+          visible-bars (vec (take (:cursor @state) regular-bars))
+          analysis (row-analysis dataset (:cursor @state) (:config @state))]
+      (chart-ui/render! (:symbol dataset) visible-bars analysis))))
+
+(defn close-chart! []
+  (let [drawer (js/document.getElementById "candidate-chart")]
+    (swap! state assoc :selected-chart-symbol nil)
+    (.setAttribute drawer "aria-hidden" "true")
+    (.remove (.-classList drawer) "open")
+    (.replaceChildren (js/document.getElementById "chart-svg")))
+  (render-candidate-charts!))
+
+(defn open-chart! [symbol]
+  (swap! state assoc :selected-chart-symbol symbol)
+  (.add (.-classList (js/document.getElementById "candidate-chart")) "open")
+  (render-candidate-charts!)
+  (render-selected-chart!))
+
+(defn render-candidate-charts! []
+  (let [container (js/document.getElementById "candidate-chart-buttons")
+        selected (:selected-chart-symbol @state)
+        datasets (sort-by :symbol (filter #(seq (:bars %)) (:datasets @state)))]
+    (.replaceChildren container)
+    (doseq [dataset datasets]
+      (let [button (js/document.createElement "button")
+            symbol (:symbol dataset)]
+        (set! (.-textContent button) symbol)
+        (set! (.-className button) (if (= symbol selected) "selected" ""))
+        (.addEventListener button "click" (fn [_] (open-chart! symbol)))
+        (.appendChild container button)))
+    (when selected (render-selected-chart!))))
+
 (defn render-board! []
   (reset! render-buffer [])
   (let [{:keys [datasets cursor config mode asset-offset sort-key]} @state
@@ -433,7 +476,8 @@ import './style.css';")
                       (string/join "\r\n" @render-buffer) "\r\n")]
       (reset! render-buffer nil)
       (.write terminal output (fn [] (.scrollToTop terminal))))
-    (render-events!)))
+    (render-events!)
+    (render-candidate-charts!)))
 
 ; Deduplicates and sends a newly observed simulated signal to configured channels.
 (defn notify-position! [position]
@@ -1245,3 +1289,7 @@ import './style.css';")
                   (.add (.-classList element) "offline"))))))
 
 (install-ui!)
+
+(.addEventListener (js/document.getElementById "chart-close")
+                   "click"
+                   (fn [_] (close-chart!)))
