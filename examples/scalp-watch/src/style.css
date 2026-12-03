@@ -91,7 +91,8 @@ button {
   cursor: pointer;
 }
 
-.sort-control {
+.sort-control,
+.chart-control {
   display: flex;
   align-items: center;
   gap: 7px;
@@ -99,13 +100,18 @@ button {
   font-size: 11px;
 }
 
-.sort-control select {
+.sort-control select,
+.chart-control select {
   border: 1px solid #304139;
   border-radius: 6px;
   background: #111814;
   color: #cbd9d0;
   padding: 7px 9px;
   font: inherit;
+}
+
+.chart-control {
+  color: #89cba7;
 }
 
 button:hover,

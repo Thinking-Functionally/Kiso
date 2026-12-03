@@ -411,16 +411,29 @@ import './style.css';")
 
 (defn render-candidate-charts! []
   (let [container (js/document.getElementById "candidate-chart-buttons")
+        select (js/document.getElementById "chart-symbol-select")
         selected (:selected-chart-symbol @state)
-        datasets (sort-by :symbol (filter #(seq (:bars %)) (:datasets @state)))]
+        datasets (sort-by :symbol (filter #(seq (:bars %)) (:datasets @state)))
+        add-option! (fn [symbol]
+                      (let [option (js/document.createElement "option")]
+                        (set! (.-value option) symbol)
+                        (set! (.-textContent option) symbol)
+                        (set! (.-selected option) (= symbol selected))
+                        (.appendChild select option)))]
     (.replaceChildren container)
+    (.replaceChildren select)
+    (let [placeholder (js/document.createElement "option")]
+      (set! (.-value placeholder) "")
+      (set! (.-textContent placeholder) "Select candidate")
+      (.appendChild select placeholder))
     (doseq [dataset datasets]
       (let [button (js/document.createElement "button")
             symbol (:symbol dataset)]
         (set! (.-textContent button) symbol)
         (set! (.-className button) (if (= symbol selected) "selected" ""))
         (.addEventListener button "click" (fn [_] (open-chart! symbol)))
-        (.appendChild container button)))
+        (.appendChild container button)
+        (add-option! symbol)))
     (when selected (render-selected-chart!))))
 
 (defn render-board! []
@@ -1255,17 +1268,49 @@ import './style.css';")
   (.open terminal (js/document.getElementById "terminal"))
   (.loadAddon terminal fit-addon)
   (.fit fit-addon)
+  (.registerLinkProvider
+   terminal
+   (js-obj "provideLinks"
+        (fn [buffer-line-number callback]
+          (let [buffer (.-buffer terminal)
+                active (.-active buffer)
+                line (.getLine active (dec buffer-line-number))
+                text (if line (.translateToString line true) "")
+                links
+                (vec
+                 (keep
+                  (fn [dataset]
+                    (let [symbol (:symbol dataset)
+                          index (.indexOf text symbol)]
+                      (when (>= index 0)
+                        (js-obj
+                         "text" symbol
+                         "range" (js-obj
+                                  "start" (js-obj "x" (inc index) "y" buffer-line-number)
+                                  "end" (js-obj "x" (+ 1 index (count symbol))
+                                                "y" buffer-line-number))
+                         "decorations" (js-obj "pointerCursor" true "underline" true)
+                         "activate" (fn [_ _] (open-chart! symbol))))))
+                  (filter #(seq (:bars %)) (:datasets @state))))]
+            (callback (if (seq links) (clj->js links) js/undefined))))))
   (.onData terminal terminal-data!)
   (js/window.addEventListener "resize" (fn [_] (.fit fit-addon)))
   (.addEventListener (js/document.getElementById "terminal") "wheel"
                      (fn [event]
                        (.preventDefault event)
                        (scroll-assets! (if (> (.-deltaY event) 0) 1 -1))))
-  (let [sort-control (js/document.getElementById "asset-sort")]
+  (let [sort-control (js/document.getElementById "asset-sort")
+        chart-control (js/document.getElementById "chart-symbol-select")]
     (.addEventListener sort-control "change"
                        (fn [_]
                          (swap! state assoc :sort-key (keyword (.-value sort-control)) :asset-offset 0)
-                         (when (seq (:datasets @state)) (render-board!)))))
+                         (when (seq (:datasets @state)) (render-board!))))
+    (.addEventListener chart-control "change"
+                       (fn [_]
+                         (let [symbol (.-value chart-control)]
+                           (if (= symbol "")
+                             (close-chart!)
+                             (open-chart! symbol))))))
   (doseq [[id handler]
           [["assets-up" #(scroll-assets! -1)]
            ["assets-down" #(scroll-assets! 1)]

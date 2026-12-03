@@ -281,8 +281,9 @@ See [SECURITY.md](./SECURITY.md) and [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTI
 
 ## Real-time candidate chart
 
-The `CHARTS` rail lists loaded candidates. Select a symbol to open the
-right-side chart drawer. It uses zero third-party chart dependencies and is
+Click a symbol directly in the terminal Assets list, or select one from the
+top `Chart` dropdown. The `CHARTS` rail is also available below Events. The
+right-side chart drawer uses zero third-party chart dependencies and is
 redrawn from completed bars whenever the live monitor updates:
 
 - price and VWAP
