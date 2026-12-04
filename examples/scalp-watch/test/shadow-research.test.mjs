@@ -12,8 +12,9 @@ async function loadShadowResearch() {
     join(directory, 'shadow-research.mjs'),
     compile(source, { filename: 'scalp-watch/shadow_research.cljs' }).code,
   );
+  const module = await import(`${pathToFileURL(join(directory, 'shadow-research.mjs')).href}?${Date.now()}`);
   return {
-    module: await import(`${pathToFileURL(join(directory, 'shadow-research.mjs')).href}?${Date.now()}`),
+    module,
     directory,
   };
 }
@@ -89,6 +90,7 @@ test('shadow modules can be enabled independently', () => {
     optimization: true,
     'paper-findings': true,
     'fixed-index-microstructure': true,
+    'dynamic-exits': false,
   });
 });
 
@@ -255,6 +257,190 @@ test('walk-forward returns one rolling 10/5 window per available period', () => 
   assert.equal(result.walkForward.length, 1);
   assert.equal(result.walkForward[0].train.trades, 10);
   assert.equal(result.walkForward[0].validation.trades, 5);
+});
+
+test('dynamic exits use VWAP invalidation instead of a fixed 2R target', () => {
+  const dataset = {
+    symbol: 'XYZ100.US',
+    day: '2026-12-03',
+    bars: [
+      { minute: 570, time: '2026-12-03T09:30:00', high: 100, low: 100, close: 100, volume: 100 },
+      { minute: 585, time: '2026-12-03T09:45:00', high: 110, low: 109, close: 110, volume: 100 },
+      { minute: 586, time: '2026-12-03T09:46:00', high: 103, low: 102, close: 101, volume: 100 },
+    ],
+  };
+  const position = {
+    day: dataset.day,
+    reason: 'close',
+    r: 0.1,
+    signal: {
+      symbol: dataset.symbol,
+      side: 'long',
+      minute: 585,
+      price: 110,
+      stop: 100,
+      target: 130,
+      risk: 10,
+      orh: 100,
+      orl: 99,
+    },
+  };
+  const result = shadowResearch({
+    datasets: [dataset],
+    baseline: { positions: [position] },
+    options: {
+      shadowResearch: {
+        parity: false,
+        costs: false,
+        'reference-orb': false,
+        statistics: false,
+        'early-close': false,
+        optimization: false,
+        'paper-findings': false,
+        'fixed-index-microstructure': false,
+        dynamicExits: true,
+      },
+    },
+  });
+  assert.equal(result.dynamicExits['vwap-flip'].positions[0].reason, 'vwap-flip');
+  assert.equal(result.dynamicExits['vwap-flip'].positions[0].exitMinute, 586);
+  assert.equal(result.dynamicExits['vwap-flip'].positions[0].target, undefined);
+});
+
+test('dynamic exits reclaim the broken opening-range boundary', () => {
+  const dataset = {
+    symbol: 'SP500.US',
+    day: '2026-12-03',
+    bars: [
+      { minute: 570, time: '2026-12-03T09:30:00', high: 101, low: 99, close: 100, volume: 100 },
+      { minute: 585, time: '2026-12-03T09:45:00', high: 112, low: 109, close: 110, volume: 100 },
+      { minute: 586, time: '2026-12-03T09:46:00', high: 102, low: 98, close: 99, volume: 100 },
+    ],
+  };
+  const position = {
+    day: dataset.day,
+    reason: 'close',
+    r: 0.5,
+    signal: {
+      symbol: dataset.symbol,
+      side: 'long',
+      minute: 585,
+      price: 110,
+      stop: 90,
+      risk: 20,
+      orh: 101,
+      orl: 99,
+    },
+  };
+  const result = shadowResearch({
+    datasets: [dataset],
+    baseline: { positions: [position] },
+    options: { shadowResearch: {
+      parity: false,
+      costs: false,
+      'reference-orb': false,
+      statistics: false,
+      'early-close': false,
+      optimization: false,
+      'paper-findings': false,
+      'fixed-index-microstructure': false,
+      dynamicExits: true,
+    } },
+  });
+  assert.equal(result.dynamicExits['or-reclaim'].positions[0].reason, 'or-reclaim');
+  assert.equal(result.dynamicExits['or-reclaim'].positions[0].exitMinute, 586);
+  assert.equal(result.dynamicExits['or-reclaim'].positions[0].target, undefined);
+});
+
+test('dynamic exits react to a MACD histogram direction flip', () => {
+  const bars = Array.from({ length: 31 }, (_, index) => ({
+    minute: 570 + index,
+    time: `2026-12-03T${Math.floor((570 + index) / 60)}:${(570 + index) % 60}:00`,
+    open: 100 + index,
+    high: 101 + index,
+    low: 99 + index,
+    close: 100 + index,
+    volume: 100,
+  }));
+  bars[30].close = 70;
+  bars[30].open = 130;
+  bars[30].high = 130;
+  bars[30].low = 69;
+  const dataset = { symbol: 'XYZ100.US', day: '2026-12-03', bars };
+  const position = {
+    day: dataset.day,
+    reason: 'close',
+    r: 0.2,
+    signal: {
+      symbol: dataset.symbol,
+      side: 'long',
+      minute: 599,
+      price: 129,
+      stop: 50,
+      risk: 79,
+      orh: 128,
+      orl: 99,
+    },
+  };
+  const result = shadowResearch({
+    datasets: [dataset],
+    baseline: { positions: [position] },
+    options: { shadowResearch: {
+      parity: false,
+      costs: false,
+      'reference-orb': false,
+      statistics: false,
+      'early-close': false,
+      optimization: false,
+      'paper-findings': false,
+      'fixed-index-microstructure': false,
+      dynamicExits: true,
+    } },
+  });
+  assert.equal(result.dynamicExits['macd-flip'].positions[0].reason, 'macd-flip');
+  assert.equal(result.dynamicExits['macd-flip'].positions[0].exitMinute, 600);
+});
+
+test('dynamic trailing stop activates only after a half-R gain', () => {
+  const dataset = {
+    symbol: 'XYZ100.US',
+    day: '2026-12-03',
+    bars: [
+      { minute: 585, time: '2026-12-03T09:45:00', high: 102, low: 99, close: 100, volume: 100 },
+      { minute: 586, time: '2026-12-03T09:46:00', high: 105, low: 101, close: 105, volume: 100 },
+      { minute: 587, time: '2026-12-03T09:47:00', high: 106, low: 104, close: 106, volume: 100 },
+      { minute: 588, time: '2026-12-03T09:48:00', high: 104, low: 100, close: 100, volume: 100 },
+    ],
+  };
+  const position = {
+    day: dataset.day,
+    reason: 'close',
+    r: 0,
+    signal: {
+      symbol: dataset.symbol,
+      side: 'long',
+      minute: 585,
+      price: 100,
+      stop: 90,
+      risk: 10,
+      orh: 99,
+      orl: 98,
+    },
+  };
+  const result = shadowResearch({
+    datasets: [dataset],
+    baseline: { positions: [position] },
+    options: { shadowResearch: {
+      parity: false, costs: false, 'reference-orb': false, statistics: false,
+      'early-close': false, optimization: false, 'paper-findings': false,
+      'fixed-index-microstructure': false, dynamicExits: true,
+    } },
+  });
+  const trailing = result.dynamicExits['trailing-half-r'].positions[0];
+  assert.equal(trailing.reason, 'trailing-stop');
+  assert.equal(trailing.exitMinute, 588);
+  assert.equal(trailing.exitPrice, 101);
+  assert.equal(trailing.r, 0.1);
 });
 
 test('paper findings apply 14-day ATR, leverage cap, sizing and commission', () => {

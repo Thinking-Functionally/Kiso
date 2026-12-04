@@ -368,6 +368,11 @@ switchable research-only modules to backtests:
 - `fixed-index-microstructure`: compares `SP500.US` and `XYZ100.US` using
   5m/15m OR, oracle/book gates, 2R/EOD exits, 0/2/5/10 bps costs, and rolling
   validation. It requires point-in-time snapshots no older than 60 seconds.
+- `dynamic-exits`: independently compares VWAP invalidation, OR boundary
+  reclaim, MACD histogram flip and a protective trail activated after +0.5R.
+  These variants have no fixed profit target; the original stop remains a
+  catastrophic cap. This module defaults off because early exits can remove
+  profitable EOD drift.
 
 The ClojureScript baseline strategy remains unchanged. Shadow modules only append
 a `shadow` object to backtest responses and persist summaries under

@@ -3,7 +3,7 @@
 (def default-cost-bps [0 2 5 10 20])
 (def default-reference-targets [2 5 10])
 (def default-early-closes {"2026-11-27" 780})
-(def module-names ["parity" "costs" "reference-orb" "statistics" "early-close" "optimization" "paper-findings" "fixed-index-microstructure"])
+(def module-names ["parity" "costs" "reference-orb" "statistics" "early-close" "optimization" "paper-findings" "fixed-index-microstructure" "dynamic-exits"])
 
 (defn finite-number? [value]
   (and (number? value)
@@ -47,10 +47,12 @@
                                         "early-close" :earlyClose
                                         "paper-findings" :paperFindings
                                         "fixed-index-microstructure" :fixedIndexMicrostructure
+                                        "dynamic-exits" :dynamicExits
                                         (keyword module-name))
+                            default-value (not= module-name "dynamic-exits")
                             value (get enabled (keyword module-name)
-                                       (get enabled camel-key true))]
-                        (if (boolean? value) value true))))
+                                       (get enabled camel-key default-value))]
+                        (if (boolean? value) value default-value))))
              {}
              module-names)
      :cost-bps (normalize-number-list
@@ -873,6 +875,172 @@
      :singleInstrumentRuns instrument-runs
      :acceptedRuns (vec accepted-runs)}))
 
+(defn dynamic-exit-result [position price minute reason]
+  (let [signal (:signal position)
+        direction (if (= (:side signal) "long") 1 -1)]
+    {:day (position-day position)
+     :symbol (:symbol signal)
+     :side (:side signal)
+     :signalMinute (:minute signal)
+     :entry (:price signal)
+     :stop (:stop signal)
+     :risk (:risk signal)
+     :exitPrice price
+     :exitMinute minute
+     :reason reason
+     :r (/ (* direction (- price (:price signal))) (:risk signal))}))
+
+(defn dynamic-vwap-exit [position dataset]
+  (let [signal (:signal position)
+        side (:side signal)
+        bars (vec (filter #(> (:minute %) (:minute signal))
+                          (cumulative-vwap (vec (:bars dataset)))))]
+    (loop [remaining bars]
+      (if-let [bar (first remaining)]
+        (let [stopped? (if (= side "long")
+                         (<= (:low bar) (:stop signal))
+                         (>= (:high bar) (:stop signal)))
+              invalid? (if (= side "long")
+                         (< (:close bar) (:vwap bar))
+                         (> (:close bar) (:vwap bar)))]
+          (cond
+            stopped? (dynamic-exit-result position (:stop signal) (:minute bar) "stop")
+            invalid? (dynamic-exit-result position (:close bar) (:minute bar) "vwap-flip")
+            :else (recur (next remaining))))
+        (let [final-bar (last bars)]
+          (dynamic-exit-result position
+                               (if final-bar (:close final-bar) (:price signal))
+                               (if final-bar (:minute final-bar) (:minute signal))
+                               "close"))))))
+
+(defn ema-series [values period]
+  (let [alpha (/ 2 (+ period 1))]
+    (:output
+     (reduce (fn [{:keys [previous output]} value]
+               (let [next-value (if previous
+                                  (+ (* value alpha) (* previous (- 1 alpha)))
+                                  value)]
+                 {:previous next-value :output (conj output next-value)}))
+             {:previous nil :output []}
+             values))))
+
+(defn macd-histogram [bars]
+  (let [closes (mapv :close bars)
+        fast (ema-series closes 12)
+        slow (ema-series closes 26)
+        macd (mapv - fast slow)
+        signal (ema-series macd 9)]
+    (mapv - macd signal)))
+
+(defn dynamic-macd-exit [position dataset]
+  (let [signal (:signal position)
+        side (:side signal)
+        bars (vec (sort-by :minute (:bars dataset)))
+        histograms (vec (macd-histogram bars))
+        total (count bars)]
+    (loop [index 0 previous nil]
+      (if (< index total)
+        (let [bar (get bars index)
+              histogram (get histograms index 0)
+              after-entry? (> (:minute bar) (:minute signal))
+              stopped? (and after-entry?
+                            (if (= side "long")
+                              (<= (:low bar) (:stop signal))
+                              (>= (:high bar) (:stop signal))))
+              flipped? (and after-entry?
+                            (some? previous)
+                            (if (= side "long")
+                              (and (> previous 0) (<= histogram 0))
+                              (and (< previous 0) (>= histogram 0))))]
+          (cond
+            stopped? (dynamic-exit-result position (:stop signal) (:minute bar) "stop")
+            flipped? (dynamic-exit-result position (:close bar) (:minute bar) "macd-flip")
+            :else (recur (inc index) histogram)))
+        (let [final-bar (last (filter #(> (:minute %) (:minute signal)) bars))]
+          (dynamic-exit-result position
+                               (if final-bar (:close final-bar) (:price signal))
+                               (if final-bar (:minute final-bar) (:minute signal))
+                               "close"))))))
+
+(defn dynamic-or-exit [position dataset]
+  (let [signal (:signal position)
+        side (:side signal)
+        bars (vec (filter #(> (:minute %) (:minute signal)) (:bars dataset)))]
+    (loop [remaining bars]
+      (if-let [bar (first remaining)]
+        (let [stopped? (if (= side "long")
+                         (<= (:low bar) (:stop signal))
+                         (>= (:high bar) (:stop signal)))
+              reclaimed? (if (= side "long")
+                           (< (:close bar) (:orh signal))
+                           (> (:close bar) (:orl signal)))]
+          (cond
+            stopped? (dynamic-exit-result position (:stop signal) (:minute bar) "stop")
+            reclaimed? (dynamic-exit-result position (:close bar) (:minute bar) "or-reclaim")
+            :else (recur (next remaining))))
+        (let [final-bar (last bars)]
+          (dynamic-exit-result position
+                               (if final-bar (:close final-bar) (:price signal))
+                               (if final-bar (:minute final-bar) (:minute signal))
+                               "close"))))))
+
+(defn dynamic-trailing-exit [position dataset]
+  (let [signal (:signal position)
+        side (:side signal)
+        direction (if (= side "long") 1 -1)
+        bars (vec (sort-by :minute (:bars dataset)))]
+    (loop [remaining (vec (filter #(> (:minute %) (:minute signal)) bars))
+           index 0
+           active? false
+           trailing-stop (:stop signal)]
+      (if-let [bar (get remaining index)]
+        (let [favorable (if (= side "long") (:high bar) (:low bar))
+              adverse (if (= side "long") (:low bar) (:high bar))
+              gained-r (/ (* direction (- favorable (:price signal))) (:risk signal))
+              newly-active? (or active? (>= gained-r 0.5))
+              prior-close (if (> index 0) (:close (get remaining (dec index))) (:price signal))
+              candidate-stop (if (= side "long")
+                               (max (:price signal) (- prior-close (* 0.5 (:risk signal))))
+                               (min (:price signal) (+ prior-close (* 0.5 (:risk signal)))))
+              next-stop (if newly-active?
+                          (if (= side "long")
+                            (max trailing-stop candidate-stop)
+                            (min trailing-stop candidate-stop))
+                          trailing-stop)
+              stopped? (if (= side "long")
+                         (<= adverse next-stop)
+                         (>= adverse next-stop))]
+          (if stopped?
+            (dynamic-exit-result position next-stop (:minute bar) "trailing-stop")
+            (recur remaining (inc index) newly-active? next-stop)))
+        (let [final-bar (last remaining)]
+          (dynamic-exit-result position
+                               (if final-bar (:close final-bar) (:price signal))
+                               (if final-bar (:minute final-bar) (:minute signal))
+                               "close"))))))
+
+(defn dynamic-exit-runs [positions datasets]
+  (let [lookup (dataset-index datasets)
+        run (fn [exit-fn]
+              (vec
+               (keep (fn [position]
+                       (when-let [dataset (get lookup [(signal-metric position :symbol)
+                                                       (position-day position)])]
+                         (exit-fn position dataset)))
+                     positions)))
+        vwap-positions (run dynamic-vwap-exit)
+        or-positions (run dynamic-or-exit)
+        macd-positions (run dynamic-macd-exit)
+        trailing-positions (run dynamic-trailing-exit)]
+    {"vwap-flip" {:positions vwap-positions
+                  :summary (summarize-positions vwap-positions)}
+     "or-reclaim" {:positions or-positions
+                   :summary (summarize-positions or-positions)}
+     "macd-flip" {:positions macd-positions
+                  :summary (summarize-positions macd-positions)}
+     "trailing-half-r" {:positions trailing-positions
+                        :summary (summarize-positions trailing-positions)}}))
+
 (defn enabled? [config module-name]
   (get-in config [:enabled module-name] true))
 
@@ -922,6 +1090,9 @@
       (enabled? config "fixed-index-microstructure")
       (assoc :fixedIndexMicrostructure
              (fixed-index-microstructure positions datasets config))
+
+      (enabled? config "dynamic-exits")
+      (assoc :dynamicExits (dynamic-exit-runs positions datasets))
 
       (enabled? config "early-close")
       (assoc :earlyClose
