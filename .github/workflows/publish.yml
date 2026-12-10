@@ -37,9 +37,9 @@ jobs:
           test "$TAG_VERSION" = "$KISO_VERSION"
           test "$TAG_VERSION" = "$SU_VERSION"
 
-      - run: npm test
       - run: npm run typecheck
       - run: npm run build
+      - run: npm test
 
       - name: Verify package contents
         run: |

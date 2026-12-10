@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { compile } from '../../src/api/compiler.js';
 
-const LIB = resolve(__dirname, '../../../../examples/_shared/mvu/core.cljs');
+const LIB = resolve(__dirname, '../fixtures/mvu-core.cljs');
 const OUT = resolve(__dirname, '.mvu-core.tmp.mjs');
 
 // Scenarios run inside the compiled library module so they exercise the real cljs code.
@@ -53,7 +53,7 @@ beforeAll(async () => {
 
 afterAll(() => rmSync(OUT, { force: true }));
 
-describe('examples/_shared/mvu/core.cljs', () => {
+describe('mvu/core.cljs', () => {
   it('applies update-fn to the model', () => expect(mod.applies).toBe(3));
   it('does not notify watchers when update returns the same model', () => expect(mod.same_model_no_notify).toBe(1));
   it('passes model, prev, event to effects-fn', () => expect(mod.effects_args).toBe('[[5 0 5]]'));

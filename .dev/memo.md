@@ -10,8 +10,9 @@ Session handover document. Read at session start.
 
 ## Current Task
 
-DONE (D82): Kiso and su 0.1.3 release metadata and `.github/workflows/publish.yml` are ready. GitHub
-Actions publishes `v*` tags through npm OIDC; both npm packages must first trust this exact workflow.
+DONE (D83): Kiso and su 0.1.3 release metadata and `.github/workflows/publish.yml` are ready. The release
+workflow builds before testing and uses only tracked test fixtures. Both npm packages must first trust this
+exact workflow for OIDC publishing.
 
 ## Task Queue
 
