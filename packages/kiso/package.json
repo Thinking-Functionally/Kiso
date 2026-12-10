@@ -1,6 +1,6 @@
 {
   "name": "@clojurewasm/kiso",
-  "version": "0.1.2",
+  "version": "0.1.3-dev.0",
   "description": "ClojureScript-to-JavaScript compiler in TypeScript",
   "type": "module",
   "main": "./dist/index.js",
