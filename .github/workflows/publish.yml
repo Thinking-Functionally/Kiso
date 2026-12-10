@@ -1,0 +1,53 @@
+name: Publish npm packages
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: npm
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+
+      - name: Require npm trusted-publishing version
+        run: |
+          npm install --global npm@^11.5.1
+          npm --version
+
+      - run: npm ci
+
+      - name: Verify tag and package versions
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          KISO_VERSION="$(node -p "require('./packages/kiso/package.json').version")"
+          SU_VERSION="$(node -p "require('./packages/su/package.json').version")"
+          test "$TAG_VERSION" = "$KISO_VERSION"
+          test "$TAG_VERSION" = "$SU_VERSION"
+
+      - run: npm test
+      - run: npm run typecheck
+      - run: npm run build
+
+      - name: Verify package contents
+        run: |
+          npm publish --workspace @clojurewasm/kiso --dry-run
+          npm publish --workspace @clojurewasm/su --dry-run
+
+      - name: Publish Kiso
+        run: npm publish --workspace @clojurewasm/kiso --access public
+
+      - name: Publish su
+        run: npm publish --workspace @clojurewasm/su --access public

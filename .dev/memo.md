@@ -10,9 +10,8 @@ Session handover document. Read at session start.
 
 ## Current Task
 
-DONE (D81): Local-only 0.1.3 release prepared for Kiso and su. Package metadata, API/CLI version, and
-workspace dependencies are aligned; changelog and verified tarballs are available. Do not publish to npm
-unless explicitly requested.
+DONE (D82): Kiso and su 0.1.3 release metadata and `.github/workflows/publish.yml` are ready. GitHub
+Actions publishes `v*` tags through npm OIDC; both npm packages must first trust this exact workflow.
 
 ## Task Queue
 
