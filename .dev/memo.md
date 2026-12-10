@@ -10,9 +10,9 @@ Session handover document. Read at session start.
 
 ## Current Task
 
-DONE (D80): The unreleased AssemblyScript fork is identified as `0.1.3-dev.0`, distinct from published
-`0.1.2`. Package metadata, the API/CLI version constant, and su's workspace dependency stay aligned. Before
-publishing, change the version from the `-dev.0` prerelease to the intended stable release version.
+DONE (D81): Local-only 0.1.3 release prepared for Kiso and su. Package metadata, API/CLI version, and
+workspace dependencies are aligned; changelog and verified tarballs are available. Do not publish to npm
+unless explicitly requested.
 
 ## Task Queue
 

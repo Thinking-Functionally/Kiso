@@ -1,6 +1,6 @@
 {
   "name": "@clojurewasm/su",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Su — ClojureScript Web Component framework with fine-grained reactivity",
   "keywords": [
     "clojurescript",
@@ -16,10 +16,10 @@
     ".": "./dist/index.js"
   },
   "dependencies": {
-    "@clojurewasm/kiso": "^0.1.3-dev.0"
+    "@clojurewasm/kiso": "^0.1.3"
   },
   "peerDependencies": {
-    "@clojurewasm/kiso": "^0.1.3-dev.0"
+    "@clojurewasm/kiso": "^0.1.3"
   },
   "scripts": {
     "build": "tsc --build",

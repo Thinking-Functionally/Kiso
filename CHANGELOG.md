@@ -5,6 +5,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.1.3] - 2026-12-10
+
+### Added
+
+- AssemblyScript backend with CLI, Node/serverless workers, host APIs, and differential JS/AS test coverage
+- Wasm FFI through `defwasm`, including scalar, typed-array, EDN, error, and memory-management support
+- su hiccup rendering of lazy sequences, Kiso lists, and nested sequences
+- `add-watch` / `remove-watch` support on both JavaScript and AssemblyScript backends
+- Custom hierarchies, `type`, and extended runtime parity for the AssemblyScript backend
+
+### Fixed
+
+- Published 0.1.2 only applied the first key/value pair in multi-pair `assoc` calls
+- Duplicate `_` function parameters generated invalid ESM JavaScript
+- `vector` and `keyword` were missing from runtime imports when used as first-class values
+- `clj_to_js` now converts lazy sequences recursively
+- String sequences and several JavaScript/AssemblyScript semantic divergences
+
+### Changed
+
+- Local releases of the feature branch are explicitly versioned; package metadata and the API/CLI version stay in sync
+- Benchmark generated output directories are ignored and no longer tracked
+
 ## [0.1.1] - 2026-03-04
 
 ### Fixed
@@ -40,5 +63,6 @@ Initial public release.
 - DevTools: `enable-trace` for atom state logging
 - ~17 KB package size
 
+[0.1.3]: https://github.com/clojurewasm/Kiso/releases/tag/v0.1.3
 [0.1.1]: https://github.com/clojurewasm/Kiso/releases/tag/v0.1.1
 [0.1.0]: https://github.com/clojurewasm/Kiso/releases/tag/v0.1.0
