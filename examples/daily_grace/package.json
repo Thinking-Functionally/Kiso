@@ -16,8 +16,8 @@
     "@capacitor/core": "^8.6.0",
     "@capacitor/local-notifications": "^8.3.1",
     "@capacitor/share": "^8.0.3",
-    "@clojurewasm/kiso": "file:../../packages/kiso",
-    "@clojurewasm/su": "file:../../packages/su"
+    "@thinking-functionally/kiso": "file:../../packages/kiso",
+    "@thinking-functionally/su": "file:../../packages/su"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.6.0",

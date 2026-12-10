@@ -162,7 +162,7 @@ Z3 `sat` 表示存在符合模型嘅解；模型漏咗規則，即使 `sat` 都�
 ```sh
 node --input-type=module <<'JS'
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { compile } from '@clojurewasm/kiso/compiler';
+import { compile } from '@thinking-functionally/kiso/compiler';
 const names = ['y2014m01', 'y2014m02', 'y2020m06', 'y2020m10',
                'y2021m01', 'y2021m08', 'y2021m10'];
 await mkdir('dist/puzzles', { recursive: true });
@@ -370,7 +370,7 @@ JS
 
 ```sh
 node --input-type=module <<'JS'
-import { cljToJs } from '@clojurewasm/kiso/runtime';
+import { cljToJs } from '@thinking-functionally/kiso/runtime';
 import { solve } from './dist/puzzles/y2020m06.js';
 const result = cljToJs(solve());
 console.log(result.status, result.answer, result.scale, result.checks);
@@ -458,7 +458,7 @@ JS
 
 ```sh
 node --input-type=module <<'JS'
-import { cljToJs, get, keyword } from '@clojurewasm/kiso/runtime';
+import { cljToJs, get, keyword } from '@thinking-functionally/kiso/runtime';
 import { solve } from './dist/puzzles/y2020m10.js';
 const raw = solve();
 const answer = get(raw, keyword('answer'));
@@ -542,7 +542,7 @@ JS
 
 ```sh
 node --input-type=module <<'JS'
-import { cljToJs } from '@clojurewasm/kiso/runtime';
+import { cljToJs } from '@thinking-functionally/kiso/runtime';
 import { coefficients, solve } from './dist/puzzles/y2021m01.js';
 console.log(cljToJs(coefficients(0))); // [1n]
 console.log(cljToJs(coefficients(12)).length); // 78
@@ -625,7 +625,7 @@ approximate 6.859787373340946 { 'full-polynomial': true, 'constant-terms': true 
 
 ```sh
 node --input-type=module <<'JS'
-import { cljToJs } from '@clojurewasm/kiso/runtime';
+import { cljToJs } from '@thinking-functionally/kiso/runtime';
 import { solve, win_probability, integral_residual } from './dist/puzzles/y2021m08.js';
 const result = cljToJs(solve());
 console.log(result.status, result.answer, win_probability(result.answer));
@@ -689,7 +689,7 @@ JS
 
 ```sh
 node --input-type=module <<'JS'
-import { cljToJs } from '@clojurewasm/kiso/runtime';
+import { cljToJs } from '@thinking-functionally/kiso/runtime';
 import { solve, win_probability } from './dist/puzzles/y2021m10.js';
 const result = cljToJs(solve());
 console.log(result.status, result.answer, result.probability);
@@ -2413,7 +2413,7 @@ Kiso 呢個版本嘅三參數 `partition` 唔支援步長；以前
 可直接用 Node 執行已編譯嘅 ClojureScript API：
 
 ```js
-import { cljToJs } from '@clojurewasm/kiso/runtime';
+import { cljToJs } from '@thinking-functionally/kiso/runtime';
 import { cdf, density, win, gradient, solve } from './dist/puzzles/y2023m03.js';
 const result = cljToJs(solve());
 console.log(result, win(0.4, 0.4), cdf(result.checks.threshold, 0));

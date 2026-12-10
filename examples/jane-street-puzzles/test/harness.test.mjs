@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readdir, readFile, writeFile, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
-import { compile } from '@clojurewasm/kiso/compiler';
+import { compile } from '@thinking-functionally/kiso/compiler';
 import { root, implementationDigest } from '../scripts/build.mjs';
 import { inventory, referenceSnapshot } from '../scripts/inventory.mjs';
 import { isTransientSolverCrash, runModule } from '../scripts/runner.mjs';

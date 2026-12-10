@@ -1,13 +1,16 @@
-# @clojurewasm/kiso
+# @thinking-functionally/kiso
 
-[![npm version](https://img.shields.io/npm/v/@clojurewasm/kiso.svg)](https://www.npmjs.com/package/@clojurewasm/kiso)
-[![license](https://img.shields.io/npm/l/@clojurewasm/kiso.svg)](https://github.com/clojurewasm/Kiso/blob/main/LICENSE)
+[![npm version](https://img.shields.io/npm/v/@thinking-functionally/kiso.svg)](https://www.npmjs.com/package/@thinking-functionally/kiso)
+[![license](https://img.shields.io/npm/l/@thinking-functionally/kiso.svg)](https://github.com/Thinking-Functionally/Kiso/blob/main/LICENSE)
 
 ClojureScript-to-JavaScript compiler written in TypeScript. Zero dependencies.
 
 **Kiso** (基礎) — *foundation* in Japanese.
 
-**[Live Showcase](https://clojurewasm.github.io/Kiso/)** | **[Documentation](https://github.com/clojurewasm/Kiso/tree/main/docs)**
+This package is maintained in the Thinking-Functionally fork and continues the closed
+`@clojurewasm/kiso` project under the `@thinking-functionally` scope.
+
+**[Live Showcase](https://Thinking-Functionally.github.io/Kiso/)** | **[Documentation](https://github.com/Thinking-Functionally/Kiso/tree/main/docs)**
 
 ## Features
 
@@ -21,7 +24,7 @@ ClojureScript-to-JavaScript compiler written in TypeScript. Zero dependencies.
 ## Install
 
 ```bash
-npm install @clojurewasm/kiso
+npm install @thinking-functionally/kiso
 ```
 
 ## Quick Start
@@ -29,12 +32,12 @@ npm install @clojurewasm/kiso
 ### With Vite
 
 ```bash
-npm install @clojurewasm/kiso @clojurewasm/su -D vite
+npm install @thinking-functionally/kiso @thinking-functionally/su -D vite
 ```
 
 ```js
 // vite.config.js
-import { cljs } from '@clojurewasm/kiso/vite';
+import { cljs } from '@thinking-functionally/kiso/vite';
 export default { plugins: [cljs()] };
 ```
 
@@ -52,7 +55,7 @@ npx vite
 ### Compiler API
 
 ```ts
-import { compile } from '@clojurewasm/kiso/compiler';
+import { compile } from '@thinking-functionally/kiso/compiler';
 const { code } = compile('(defn add [a b] (+ a b))');
 ```
 
@@ -119,4 +122,4 @@ subset: [`.dev/design/08-assemblyscript-backend.md`](../../.dev/design/08-assemb
 
 ## License
 
-[MIT](https://github.com/clojurewasm/Kiso/blob/main/LICENSE)
+[MIT](https://github.com/Thinking-Functionally/Kiso/blob/main/LICENSE)

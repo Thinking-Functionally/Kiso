@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cljToJs } from '@clojurewasm/kiso/runtime';
+import { cljToJs } from '@thinking-functionally/kiso/runtime';
 import { runModuleWithRecovery } from '../scripts/runner.mjs';
 
 const sum = (xs) => xs.reduce((a, b) => a + b, 0);

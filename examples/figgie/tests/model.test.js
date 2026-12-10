@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFile, mkdir, writeFile, rm } from 'node:fs/promises';
 import { test } from 'node:test';
-import { compile } from '@clojurewasm/kiso/compiler';
-import { get, keyword, toArray, jsToClj } from '@clojurewasm/kiso/runtime';
+import { compile } from '@thinking-functionally/kiso/compiler';
+import { get, keyword, toArray, jsToClj } from '@thinking-functionally/kiso/runtime';
 
 const directory = new URL('../.compiled-tests/model/', import.meta.url);
 await mkdir(directory, { recursive: true });

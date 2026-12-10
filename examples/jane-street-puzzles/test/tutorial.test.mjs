@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile, writeFile, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
-import { compile } from '@clojurewasm/kiso/compiler';
+import { compile } from '@thinking-functionally/kiso/compiler';
 import { root } from '../scripts/build.mjs';
 import { runModule } from '../scripts/runner.mjs';
 
@@ -16,7 +16,7 @@ test('self-contained tutorial ClojureScript examples compile and execute', { tim
       const generated = compile(code, { filename: `tutorial-${index}.cljs` }).code;
       const exports = [...generated.matchAll(/export let ([A-Za-z_$][\w$]*) =/g)].map((match) => match[1]);
       await writeFile(path, `${generated}
-import { cljToJs as __tutorialToJS } from '@clojurewasm/kiso/runtime';
+import { cljToJs as __tutorialToJS } from '@thinking-functionally/kiso/runtime';
 export async function solve() {
   for (const value of [${exports.join(',')}]) {
     if (value && typeof value.then === 'function') await value;

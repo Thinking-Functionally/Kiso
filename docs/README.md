@@ -2,7 +2,7 @@
 
 ClojureScript-to-JavaScript compiler + su component framework.
 
-**[Live Showcase](https://clojurewasm.github.io/Kiso/)** — try it in your browser.
+**[Live Showcase](https://Thinking-Functionally.github.io/Kiso/)** — try it in your browser.
 
 ## Guide
 

@@ -4,7 +4,7 @@
 // In Node.js (tests), provides a testable abstraction.
 // In browser, registers with customElements.define().
 
-import { Atom, atom, cljToJs, jsToClj, keyword as kw, assoc, isHashMap } from '@clojurewasm/kiso/runtime';
+import { Atom, atom, cljToJs, jsToClj, keyword as kw, assoc, isHashMap } from '@thinking-functionally/kiso/runtime';
 import { renderHiccup, patchNode, type HiccupNode } from './hiccup.js';
 import { collectLifecycleHooks, setHost, type LifecycleHooks } from './lifecycle.js';
 import { initReactiveTracking } from './reactive.js';

@@ -208,12 +208,12 @@ function f(...args) {
 ```
 →
 ```javascript
-import * as c from '@clojurewasm/kiso/core';
+import * as c from '@thinking-functionally/kiso/core';
 import { helper } from './util.js';
 ```
 
 **Mapping rules**:
-- `cljs.core` → `@clojurewasm/kiso/core` (npm package)
+- `cljs.core` → `@thinking-functionally/kiso/core` (npm package)
 - Same project → relative path with `.js` extension
 - `:refer [x]` → named import
 - `:as alias` → namespace import
@@ -261,7 +261,7 @@ Examples: `nil?` → `nil_p`, `swap!` → `swap_m`, `->Person` → `_to_Person`,
 
 **Runtime import collision**: when a user-defined name (e.g. `(defn add ...)`)
 shadows a munged operator name, the runtime import gets an `_rt_` prefix alias:
-`import { add as _rt_add } from '@clojurewasm/kiso/runtime'`.
+`import { add as _rt_add } from '@thinking-functionally/kiso/runtime'`.
 
 ---
 

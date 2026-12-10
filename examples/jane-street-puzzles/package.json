@@ -19,7 +19,7 @@
     "verify": "npm run inventory && npm run tutorial && npm test && npm run deploy:test && npm run update-readme && npm run figures && npm run solve -- all --timeout-ms 600000 && npm run tutorial && npm run audit"
   },
   "dependencies": {
-    "@clojurewasm/kiso": "file:../../packages/kiso",
+    "@thinking-functionally/kiso": "file:../../packages/kiso",
     "assemblyscript": "0.28.20",
     "cp-sat-wasm": "2.0.1",
     "esbuild": "0.25.12",

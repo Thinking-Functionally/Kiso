@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { jsToClj, keyword } from '@clojurewasm/kiso/runtime';
+import { jsToClj, keyword } from '@thinking-functionally/kiso/runtime';
 import { generate_table, update_table } from '../dist/puzzles/update_readme.js';
 
 const start = '<!-- TABLE_START -->';

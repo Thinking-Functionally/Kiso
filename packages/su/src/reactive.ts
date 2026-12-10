@@ -3,7 +3,7 @@
 // Uses atom's _onDeref hook to automatically track dependencies.
 // No knowledge of DOM — pure reactive primitives.
 
-import { Atom } from '@clojurewasm/kiso/runtime';
+import { Atom } from '@thinking-functionally/kiso/runtime';
 
 // -- Tracking --
 

@@ -65,7 +65,7 @@ The wasm bytes are provided by the **host**, never baked into compiled output:
 
 ```js
 // JS backend
-import { registerWasm } from '@clojurewasm/kiso/runtime';
+import { registerWasm } from '@thinking-functionally/kiso/runtime';
 await registerWasm('solver', bytesOrModuleOrInstance);   // async instantiate
 
 // AS backend (Node host)

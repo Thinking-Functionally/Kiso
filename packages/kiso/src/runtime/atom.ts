@@ -20,7 +20,7 @@ export class Atom {
   /** Optional per-instance deref tracking hook. */
   _onDeref: ((atom: Atom) => void) | undefined;
 
-  /** Global deref hook. Set by @clojurewasm/su for dependency tracking. */
+  /** Global deref hook. Set by @thinking-functionally/su for dependency tracking. */
   static _globalOnDeref: ((atom: Atom) => void) | undefined;
 
   /** Global change hook. Set by devtools for tracing state changes. */

@@ -1,6 +1,6 @@
 // DevTools — atom state change tracing for debugging.
 
-import { Atom, cljToJs } from '@clojurewasm/kiso/runtime';
+import { Atom, cljToJs } from '@thinking-functionally/kiso/runtime';
 
 /** Enable console tracing of all atom state changes. */
 export function enableTrace(opts?: {

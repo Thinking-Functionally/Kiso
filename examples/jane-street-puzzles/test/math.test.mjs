@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { cljToJs } from '@clojurewasm/kiso/runtime';
+import { cljToJs } from '@thinking-functionally/kiso/runtime';
 import * as m from '../dist/puzzles/math.js';
 
 const close = (actual, expected, tolerance = 1e-12) => {

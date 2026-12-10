@@ -17,8 +17,8 @@
   "dependencies": {
     "@capacitor/android": "^8.6.0",
     "@capacitor/core": "^8.6.0",
-    "@clojurewasm/kiso": "file:../../packages/kiso",
-    "@clojurewasm/su": "file:../../packages/su"
+    "@thinking-functionally/kiso": "file:../../packages/kiso",
+    "@thinking-functionally/su": "file:../../packages/su"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.6.0",

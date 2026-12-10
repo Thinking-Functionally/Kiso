@@ -4,7 +4,7 @@
 // renderHiccup: convert hiccup vectors to DOM nodes (browser only)
 // bind: reactive DOM fragment that re-renders on atom changes
 
-import { cljToJs, LazySeq, isList, toArray } from '@clojurewasm/kiso/runtime';
+import { cljToJs, LazySeq, isList, toArray } from '@thinking-functionally/kiso/runtime';
 import { effect } from './reactive.js';
 
 export type ParsedTag = {

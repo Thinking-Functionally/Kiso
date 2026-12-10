@@ -1,7 +1,7 @@
 import { mkdir, readdir, readFile, writeFile, unlink } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { join, basename } from 'node:path';
-import { compile } from '@clojurewasm/kiso/compiler';
+import { compile } from '@thinking-functionally/kiso/compiler';
 import { createHash } from 'node:crypto';
 
 export const root = fileURLToPath(new URL('../', import.meta.url));

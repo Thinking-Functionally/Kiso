@@ -56,7 +56,7 @@ Kiso 呢個版本嘅三參數 `partition` 唔支援步長；以前
 可直接用 Node 執行已編譯嘅 ClojureScript API：
 
 ```js
-import { cljToJs } from '@clojurewasm/kiso/runtime';
+import { cljToJs } from '@thinking-functionally/kiso/runtime';
 import { cdf, density, win, gradient, solve } from './dist/puzzles/y2023m03.js';
 const result = cljToJs(solve());
 console.log(result, win(0.4, 0.4), cdf(result.checks.threshold, 0));

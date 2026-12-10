@@ -27,7 +27,7 @@ kiso/                             (monorepo root)
 ├── tsconfig.base.json            Shared TS settings
 ├── vitest.config.ts              Root test runner
 │
-├── packages/kiso/                @clojurewasm/kiso (compiler + runtime)
+├── packages/kiso/                @thinking-functionally/kiso (compiler + runtime)
 │   ├── package.json              type: "module"
 │   ├── tsconfig.json             extends ../../tsconfig.base.json, composite
 │   ├── src/
@@ -72,8 +72,8 @@ kiso/                             (monorepo root)
 │   │       └── codegen-hooks.ts  Codegen hooks type re-exports
 │   └── test/
 │
-├── packages/su/                  @clojurewasm/su (component framework)
-│   ├── package.json              depends on @clojurewasm/kiso
+├── packages/su/                  @thinking-functionally/su (component framework)
+│   ├── package.json              depends on @thinking-functionally/kiso
 │   ├── tsconfig.json             references ../kiso
 │   ├── src/
 │   │   ├── reactive.ts           track(), effect(), computed()
@@ -170,15 +170,15 @@ Vite / esbuild / Rollup processes output
 ## su Positioning
 
 ```
-@clojurewasm/kiso (packages/kiso)
+@thinking-functionally/kiso (packages/kiso)
   ↑ dependency (workspace link)
-@clojurewasm/su (packages/su)
+@thinking-functionally/su (packages/su)
   ├── src/                reactive, component, hiccup, css, lifecycle, hmr (~3KB)
-  └── defc/defstyle macros defined in @clojurewasm/kiso analyzer (macros.ts)
+  └── defc/defstyle macros defined in @thinking-functionally/kiso analyzer (macros.ts)
 ```
 
-su is a regular library consumer of `@clojurewasm/kiso`.
-defc/defstyle macros are implemented in `@clojurewasm/kiso` analyzer and expand to `su.core/*` calls.
+su is a regular library consumer of `@thinking-functionally/kiso`.
+defc/defstyle macros are implemented in `@thinking-functionally/kiso` analyzer and expand to `su.core/*` calls.
 su provides codegen hooks (`suCodegenHooks`) that convert macro output to idiomatic JS
 (object literals instead of `hashMap`/`keyword` calls). See `docs/codegen-hooks.md`.
 
@@ -189,7 +189,7 @@ su provides codegen hooks (`suCodegenHooks`) that convert macro output to idioma
 ### npm Package
 
 ```
-@clojurewasm/kiso (compiler + runtime)
+@thinking-functionally/kiso (compiler + runtime)
   compiler/ (TS → JS minified):     ~80-120 KB
   runtime/ (tree-shakeable):         ~50-80 KB
   ────────────────────────────────
@@ -206,7 +206,7 @@ Comparison:
 
 ```
 runtime (used modules only, tree-shaken):  ~15-30 KB gzipped
-@clojurewasm/su:                                   ~3 KB gzipped
+@thinking-functionally/su:                                   ~3 KB gzipped
 ```
 
 ### Compile Speed Targets

@@ -84,7 +84,7 @@
 ;; Compile and render JS
 (defn- render-js [container source]
   (set! (.-innerHTML container) "<pre class='code-block loading'>Compiling...</pre>")
-  (-> (js/import "@clojurewasm/kiso/compiler")
+  (-> (js/import "@thinking-functionally/kiso/compiler")
       (.then (fn [mod]
                (let [result (.-code (.compile mod source))]
                  (set! (.-innerHTML container) "")

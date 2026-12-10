@@ -9,7 +9,7 @@
 ```sh
 node --input-type=module <<'JS'
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { compile } from '@clojurewasm/kiso/compiler';
+import { compile } from '@thinking-functionally/kiso/compiler';
 const names = ['y2014m01', 'y2014m02', 'y2020m06', 'y2020m10',
                'y2021m01', 'y2021m08', 'y2021m10'];
 await mkdir('dist/puzzles', { recursive: true });
@@ -217,7 +217,7 @@ JS
 
 ```sh
 node --input-type=module <<'JS'
-import { cljToJs } from '@clojurewasm/kiso/runtime';
+import { cljToJs } from '@thinking-functionally/kiso/runtime';
 import { solve } from './dist/puzzles/y2020m06.js';
 const result = cljToJs(solve());
 console.log(result.status, result.answer, result.scale, result.checks);
@@ -305,7 +305,7 @@ JS
 
 ```sh
 node --input-type=module <<'JS'
-import { cljToJs, get, keyword } from '@clojurewasm/kiso/runtime';
+import { cljToJs, get, keyword } from '@thinking-functionally/kiso/runtime';
 import { solve } from './dist/puzzles/y2020m10.js';
 const raw = solve();
 const answer = get(raw, keyword('answer'));
@@ -389,7 +389,7 @@ JS
 
 ```sh
 node --input-type=module <<'JS'
-import { cljToJs } from '@clojurewasm/kiso/runtime';
+import { cljToJs } from '@thinking-functionally/kiso/runtime';
 import { coefficients, solve } from './dist/puzzles/y2021m01.js';
 console.log(cljToJs(coefficients(0))); // [1n]
 console.log(cljToJs(coefficients(12)).length); // 78
@@ -472,7 +472,7 @@ approximate 6.859787373340946 { 'full-polynomial': true, 'constant-terms': true 
 
 ```sh
 node --input-type=module <<'JS'
-import { cljToJs } from '@clojurewasm/kiso/runtime';
+import { cljToJs } from '@thinking-functionally/kiso/runtime';
 import { solve, win_probability, integral_residual } from './dist/puzzles/y2021m08.js';
 const result = cljToJs(solve());
 console.log(result.status, result.answer, win_probability(result.answer));
@@ -536,7 +536,7 @@ JS
 
 ```sh
 node --input-type=module <<'JS'
-import { cljToJs } from '@clojurewasm/kiso/runtime';
+import { cljToJs } from '@thinking-functionally/kiso/runtime';
 import { solve, win_probability } from './dist/puzzles/y2021m10.js';
 const result = cljToJs(solve());
 console.log(result.status, result.answer, result.probability);

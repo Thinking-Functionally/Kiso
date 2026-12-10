@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { cljToJs, jsToClj } from '@clojurewasm/kiso/runtime';
+import { cljToJs, jsToClj } from '@thinking-functionally/kiso/runtime';
 import { runModuleWithRecovery } from '../scripts/runner.mjs';
 import * as nc4 from '../dist/puzzles/y2024m05.js';
 import * as mirrors from '../dist/puzzles/y2025m03.js';

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cljToJs, jsToClj } from '@clojurewasm/kiso/runtime';
+import { cljToJs, jsToClj } from '@thinking-functionally/kiso/runtime';
 import { runModuleWithRecovery } from '../scripts/runner.mjs';
 import * as helper from '../dist/puzzles/early_csp.js';
 

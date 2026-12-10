@@ -39,11 +39,11 @@ export function cljs(options?: CljsPluginOptions): VitePlugin {
       return {
         resolve: {
           alias: {
-            'su/core.js': '@clojurewasm/su',
-            'clojure/string.js': '@clojurewasm/kiso/runtime/string',
-            'clojure/set.js': '@clojurewasm/kiso/runtime/set',
-            'clojure/edn.js': '@clojurewasm/kiso/runtime/edn',
-            'clojure/walk.js': '@clojurewasm/kiso/runtime/walk',
+            'su/core.js': '@thinking-functionally/su',
+            'clojure/string.js': '@thinking-functionally/kiso/runtime/string',
+            'clojure/set.js': '@thinking-functionally/kiso/runtime/set',
+            'clojure/edn.js': '@thinking-functionally/kiso/runtime/edn',
+            'clojure/walk.js': '@thinking-functionally/kiso/runtime/walk',
           },
         },
       };

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import test from 'node:test';
-import { compile } from '@clojurewasm/kiso/compiler';
-import { cljToJs } from '@clojurewasm/kiso/runtime';
+import { compile } from '@thinking-functionally/kiso/compiler';
+import { cljToJs } from '@thinking-functionally/kiso/runtime';
 import { q_of_a, solve as solveTree } from '../dist/puzzles/y2024m08.js';
 import { loss, loss_derivative, solve as solveRoad } from '../dist/puzzles/y2025m07.js';
 

@@ -93,11 +93,11 @@ npx tsc --build --noEmit packages/su # Type check su (with refs)
 
 ## Project Structure
 
-Monorepo with two packages (`@clojurewasm/kiso` and `@clojurewasm/su`).
+Monorepo with two packages (`@thinking-functionally/kiso` and `@thinking-functionally/su`).
 
 ```
 packages/
-├── kiso/                    @clojurewasm/kiso — compiler + runtime
+├── kiso/                    @thinking-functionally/kiso — compiler + runtime
 │   ├── src/
 │   │   ├── reader/          Clojure Reader (tokenizer, reader, form)
 │   │   ├── analyzer/        Analysis + macro expansion
@@ -105,7 +105,7 @@ packages/
 │   │   ├── runtime/         Persistent data structures (tree-shakeable)
 │   │   └── api/             Public API (compiler, vite plugin)
 │   └── test/
-└── su/                      @clojurewasm/su — component framework (depends on @clojurewasm/kiso)
+└── su/                      @thinking-functionally/su — component framework (depends on @thinking-functionally/kiso)
     ├── src/                 Component, reactive, hiccup, CSS, HMR
     └── test/
 examples/task-manager/       Example app

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { enableTrace, disableTrace } from '../src/devtools.js';
-import { atom, Atom } from '@clojurewasm/kiso/runtime';
+import { atom, Atom } from '@thinking-functionally/kiso/runtime';
 
 describe('DevTools Trace', () => {
   afterEach(() => {

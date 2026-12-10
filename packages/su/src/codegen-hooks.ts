@@ -1,6 +1,6 @@
 // Su codegen hooks — emit readable JS for defc/defstyle output.
 
-import type { CodegenHook, CodegenHelpers, Node } from '@clojurewasm/kiso/codegen';
+import type { CodegenHook, CodegenHelpers, Node } from '@thinking-functionally/kiso/codegen';
 
 function camelCase(s: string): string {
   return s.replace(/-([a-z])/g, (_, c) => c.toUpperCase());

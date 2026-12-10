@@ -26,7 +26,7 @@ for (const f of readdirSync(join(here, 'programs')).filter((x) => x.endsWith('.c
     entryPoints: [join(out, 'js-' + name, f.replace('.cljs', '.js'))],
     bundle: true, format: 'esm', platform: 'neutral', mainFields: ['module', 'main'], conditions: ['import'],
     outfile: join(out, name + '.mjs'),
-    alias: { '@clojurewasm/kiso/runtime': join(root, 'dist/runtime/index.js') },
+    alias: { '@thinking-functionally/kiso/runtime': join(root, 'dist/runtime/index.js') },
     logLevel: 'error',
   });
   const wasm = join(out, name + '.wasm');

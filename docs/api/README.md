@@ -1,6 +1,6 @@
 # API Reference
 
-Complete reference for `@clojurewasm/su` and `@clojurewasm/kiso` public APIs.
+Complete reference for `@thinking-functionally/su` and `@thinking-functionally/kiso` public APIs.
 
 ---
 
@@ -277,14 +277,14 @@ Called automatically during HMR. You typically do not call this manually.
 
 ---
 
-## Kiso Compiler (`@clojurewasm/kiso`)
+## Kiso Compiler (`@thinking-functionally/kiso`)
 
 ### `compile`
 
 Compile ClojureScript source to JavaScript.
 
 ```typescript
-import { compile } from '@clojurewasm/kiso/compiler';
+import { compile } from '@thinking-functionally/kiso/compiler';
 
 const result = compile(source, options?);
 // result.code  — JavaScript string
@@ -304,7 +304,7 @@ const result = compile(source, options?);
 Parse ClojureScript source into forms.
 
 ```typescript
-import { read, readAll } from '@clojurewasm/kiso/compiler';
+import { read, readAll } from '@thinking-functionally/kiso/compiler';
 
 const form = read('(+ 1 2)');      // single form
 const forms = readAll(source);      // all forms
@@ -315,7 +315,7 @@ const forms = readAll(source);      // all forms
 Analyze a parsed form into an AST node.
 
 ```typescript
-import { analyze } from '@clojurewasm/kiso/compiler';
+import { analyze } from '@thinking-functionally/kiso/compiler';
 
 const node = analyze(form);
 ```
@@ -325,7 +325,7 @@ const node = analyze(form);
 Generate JavaScript from an AST node.
 
 ```typescript
-import { generate } from '@clojurewasm/kiso/compiler';
+import { generate } from '@thinking-functionally/kiso/compiler';
 
 const js = generate(node);
 ```
@@ -335,7 +335,7 @@ const js = generate(node);
 Unified error class with phase and location context.
 
 ```typescript
-import { CompileError } from '@clojurewasm/kiso';
+import { CompileError } from '@thinking-functionally/kiso';
 
 // Properties: phase, filename, line, col, message
 // Methods: format(), formatLocation()
@@ -353,7 +353,7 @@ try {
 ### Vite Plugin
 
 ```typescript
-import { cljs } from '@clojurewasm/kiso/vite';
+import { cljs } from '@thinking-functionally/kiso/vite';
 
 export default {
   plugins: [cljs()],

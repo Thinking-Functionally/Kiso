@@ -216,7 +216,7 @@ export function emitModuleWithMappings(nodes: Node[], hooks?: Map<string, Codege
     const importParts = runtimeImports.map(name =>
       runtimeAliases.has(name) ? `${name} as ${runtimeAliases.get(name)!}` : name,
     );
-    preambleLines.push(`import { ${importParts.join(', ')} } from '@clojurewasm/kiso/runtime';`);
+    preambleLines.push(`import { ${importParts.join(', ')} } from '@thinking-functionally/kiso/runtime';`);
   }
 
   // Auto-generate namespace imports for hook-referenced namespaces

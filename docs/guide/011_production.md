@@ -10,7 +10,7 @@ Kiso uses Vite for both development and production builds.
 
 ```js
 // vite.config.js
-import { cljs } from '@clojurewasm/kiso/vite';
+import { cljs } from '@thinking-functionally/kiso/vite';
 
 export default {
   plugins: [cljs()],
@@ -46,8 +46,8 @@ end up in the final bundle.
 
 | Package             | Full Size | Typical (tree-shaken) |
 |---------------------|-----------|-----------------------|
-| `@clojurewasm/kiso` | ~146 KB   | ~20-40 KB             |
-| `@clojurewasm/su`   | ~21 KB    | ~8-12 KB              |
+| `@thinking-functionally/kiso` | ~146 KB   | ~20-40 KB             |
+| `@thinking-functionally/su`   | ~21 KB    | ~8-12 KB              |
 
 ## Preview Locally
 
@@ -65,7 +65,7 @@ For `https://<user>.github.io/<repo>/`, set the base path:
 
 ```js
 // vite.config.js
-import { cljs } from '@clojurewasm/kiso/vite';
+import { cljs } from '@thinking-functionally/kiso/vite';
 
 export default {
   plugins: [cljs()],

@@ -1,33 +1,37 @@
 # Kiso
 
-[![CI](https://github.com/clojurewasm/Kiso/actions/workflows/ci.yml/badge.svg)](https://github.com/clojurewasm/Kiso/actions/workflows/ci.yml)
-[![npm kiso](https://img.shields.io/npm/v/@clojurewasm/kiso.svg?label=@clojurewasm/kiso)](https://www.npmjs.com/package/@clojurewasm/kiso)
-[![npm su](https://img.shields.io/npm/v/@clojurewasm/su.svg?label=@clojurewasm/su)](https://www.npmjs.com/package/@clojurewasm/su)
-[![license](https://img.shields.io/github/license/clojurewasm/Kiso)](https://github.com/clojurewasm/Kiso/blob/main/LICENSE)
+[![CI](https://github.com/Thinking-Functionally/Kiso/actions/workflows/ci.yml/badge.svg)](https://github.com/Thinking-Functionally/Kiso/actions/workflows/ci.yml)
+[![npm kiso](https://img.shields.io/npm/v/@thinking-functionally/kiso.svg?label=@thinking-functionally/kiso)](https://www.npmjs.com/package/@thinking-functionally/kiso)
+[![npm su](https://img.shields.io/npm/v/@thinking-functionally/su.svg?label=@thinking-functionally/su)](https://www.npmjs.com/package/@thinking-functionally/su)
+[![license](https://img.shields.io/github/license/Thinking-Functionally/Kiso)](https://github.com/Thinking-Functionally/Kiso/blob/main/LICENSE)
 [![GitHub Sponsors](https://img.shields.io/github/sponsors/chaploud?logo=githubsponsors&logoColor=white&color=ea4aaa)](https://github.com/sponsors/chaploud)
 
 A ClojureScript compiler written in TypeScript with two backends: JavaScript and (experimental) AssemblyScript/WebAssembly. Zero dependencies.
 
 **Kiso** (基礎) — *foundation* in Japanese.
 
+This repository is the actively maintained Thinking-Functionally continuation of the closed
+`clojurewasm` project. Packages published from this fork use the
+`@thinking-functionally` npm scope.
+
 | Package             | Description              | Size    |
 |---------------------|--------------------------|---------|
-| `@clojurewasm/kiso` | Compiler + runtime       | ~146 KB |
-| `@clojurewasm/su`   | Component framework      | ~21 KB  |
+| `@thinking-functionally/kiso` | Compiler + runtime       | ~146 KB |
+| `@thinking-functionally/su`   | Component framework      | ~21 KB  |
 
-**[Live Showcase](https://clojurewasm.github.io/Kiso/)** — interactive demos with source code and compiled JS output.
+**[Live Showcase](https://Thinking-Functionally.github.io/Kiso/)** — interactive demos with source code and compiled JS output.
 
 ## Quick Start
 
 ```bash
-npm install @clojurewasm/kiso @clojurewasm/su
+npm install @thinking-functionally/kiso @thinking-functionally/su
 npm install -D vite
 ```
 
 **vite.config.js:**
 
 ```js
-import { cljs } from '@clojurewasm/kiso/vite';
+import { cljs } from '@thinking-functionally/kiso/vite';
 export default { plugins: [cljs()] };
 ```
 
@@ -107,7 +111,7 @@ subset: [`.dev/design/08-assemblyscript-backend.md`](.dev/design/08-assemblyscri
 ## Compiler API
 
 ```ts
-import { compile } from '@clojurewasm/kiso/compiler';
+import { compile } from '@thinking-functionally/kiso/compiler';
 const { code } = compile('(defn add [a b] (+ a b))');
 ```
 

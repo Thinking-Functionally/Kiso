@@ -1,5 +1,5 @@
 import { defineConfig } from 'vite';
-import { cljs } from '@clojurewasm/kiso/vite';
+import { cljs } from '@thinking-functionally/kiso/vite';
 
 // Bundles the ClojureScript research core into plain ES modules for the Node CLI shells.
 export default defineConfig({
@@ -17,5 +17,5 @@ export default defineConfig({
       output: { entryFileNames: '[name].mjs', chunkFileNames: 'chunks/[name]-[hash].mjs' },
     },
   },
-  ssr: { noExternal: ['@clojurewasm/kiso'] },
+  ssr: { noExternal: ['@thinking-functionally/kiso'] },
 });

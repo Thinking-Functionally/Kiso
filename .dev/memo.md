@@ -10,9 +10,9 @@ Session handover document. Read at session start.
 
 ## Current Task
 
-DONE (D83): Kiso and su 0.1.3 release metadata and `.github/workflows/publish.yml` are ready. The release
-workflow builds before testing and uses only tracked test fixtures. Both npm packages must first trust this
-exact workflow for OIDC publishing.
+DONE (D84): This fork is fully renamed to `@thinking-functionally/kiso` and
+`@thinking-functionally/su` at 0.1.3. Compiler imports, su, tracked consumers, docs, and OIDC publishing use
+the new scope. Tracked local consumers link workspace packages with `file:` dependencies.
 
 ## Task Queue
 

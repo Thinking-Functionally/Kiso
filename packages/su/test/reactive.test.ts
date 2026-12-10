@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { atom } from '@clojurewasm/kiso/runtime';
+import { atom } from '@thinking-functionally/kiso/runtime';
 import { track, effect, computed, initReactiveTracking } from '../src/reactive.js';
 
 // Initialize tracking hook on atom

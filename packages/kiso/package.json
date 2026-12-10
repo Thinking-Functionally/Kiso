@@ -1,5 +1,5 @@
 {
-  "name": "@clojurewasm/kiso",
+  "name": "@thinking-functionally/kiso",
   "version": "0.1.3",
   "description": "ClojureScript-to-JavaScript compiler in TypeScript",
   "type": "module",
@@ -51,10 +51,10 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/clojurewasm/Kiso.git",
+    "url": "git+https://github.com/Thinking-Functionally/Kiso.git",
     "directory": "packages/kiso"
   },
-  "homepage": "https://github.com/clojurewasm/Kiso",
+  "homepage": "https://github.com/Thinking-Functionally/Kiso",
   "author": "chaploud",
   "license": "MIT",
   "devDependencies": {

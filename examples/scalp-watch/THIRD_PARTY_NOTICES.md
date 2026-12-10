@@ -14,7 +14,7 @@ reference project or its author.
 
 ## Runtime and browser dependencies
 
-- `@clojurewasm/kiso` is provided by this repository and is MIT licensed.
+- `@thinking-functionally/kiso` is provided by this repository and is MIT licensed.
 - `@xterm/xterm` and `@xterm/addon-fit` are used through package dependencies and
   retain their package licenses.
 - Miniflare, Vite and esbuild are used through package dependencies and retain their

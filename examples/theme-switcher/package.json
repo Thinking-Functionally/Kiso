@@ -8,8 +8,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@clojurewasm/kiso": "^0.1.1",
-    "@clojurewasm/su": "^0.1.1"
+    "@thinking-functionally/kiso": "file:../../packages/kiso",
+    "@thinking-functionally/su": "file:../../packages/su"
   },
   "devDependencies": {
     "vite": "^6.0.0"

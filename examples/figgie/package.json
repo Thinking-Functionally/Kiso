@@ -16,8 +16,8 @@
     "research:report": "npm run build:research && node research/make-report.mjs"
   },
   "dependencies": {
-    "@clojurewasm/kiso": "file:../../packages/kiso",
-    "@clojurewasm/su": "file:../../packages/su"
+    "@thinking-functionally/kiso": "file:../../packages/kiso",
+    "@thinking-functionally/su": "file:../../packages/su"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.0",

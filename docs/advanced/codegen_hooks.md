@@ -7,8 +7,8 @@ tailored to the library's semantics.
 ## Quick Start
 
 ```typescript
-import { compile } from '@clojurewasm/kiso';
-import type { CodegenHook } from '@clojurewasm/kiso/codegen';
+import { compile } from '@thinking-functionally/kiso';
+import type { CodegenHook } from '@thinking-functionally/kiso/codegen';
 
 const myHook: CodegenHook = (args, helpers) => {
   const name = helpers.emit(args[0]!);
@@ -28,7 +28,7 @@ instead of emitting `my.ns.create_thing("foo")`.
 ## Types
 
 ```typescript
-// Imported from '@clojurewasm/kiso/codegen'
+// Imported from '@thinking-functionally/kiso/codegen'
 
 type CodegenHook = (args: Node[], helpers: CodegenHelpers) => string;
 
@@ -99,8 +99,8 @@ compile(source, {
 ### Vite plugin
 
 ```typescript
-import { cljs } from '@clojurewasm/kiso/vite';
-import { suCodegenHooks } from '@clojurewasm/su';
+import { cljs } from '@thinking-functionally/kiso/vite';
+import { suCodegenHooks } from '@thinking-functionally/su';
 
 export default defineConfig({
   plugins: [
@@ -111,10 +111,10 @@ export default defineConfig({
 
 ## Example: su Hooks
 
-The `@clojurewasm/su` package provides hooks for its macros:
+The `@thinking-functionally/su` package provides hooks for its macros:
 
 ```typescript
-import { suCodegenHooks } from '@clojurewasm/su';
+import { suCodegenHooks } from '@thinking-functionally/su';
 // Keys: 'su.core/define-component', 'su.core/create-stylesheet'
 ```
 

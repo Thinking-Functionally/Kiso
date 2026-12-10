@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile, writeFile } from 'node:fs/promises';
-import { compile } from '@clojurewasm/kiso/compiler';
-import { cljToJs, vector } from '@clojurewasm/kiso/runtime';
+import { compile } from '@thinking-functionally/kiso/compiler';
+import { cljToJs, vector } from '@thinking-functionally/kiso/runtime';
 import { runModule } from '../scripts/runner.mjs';
 
 const names = ['y2022m11', 'y2023m05', 'y2023m09', 'y2023m10', 'y2023m11'];

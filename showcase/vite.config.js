@@ -1,4 +1,4 @@
-import { cljs } from '@clojurewasm/kiso/vite';
+import { cljs } from '@thinking-functionally/kiso/vite';
 
 export default {
   base: '/Kiso/',

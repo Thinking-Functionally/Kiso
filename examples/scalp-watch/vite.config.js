@@ -1,5 +1,5 @@
 import { defineConfig } from 'vite';
-import { cljs } from '@clojurewasm/kiso/vite';
+import { cljs } from '@thinking-functionally/kiso/vite';
 
 export default defineConfig({
   plugins: [cljs()],

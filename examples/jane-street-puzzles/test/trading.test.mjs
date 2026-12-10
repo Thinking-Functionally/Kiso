@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { cljToJs, jsToClj, keyword } from '@clojurewasm/kiso/runtime';
+import { cljToJs, jsToClj, keyword } from '@thinking-functionally/kiso/runtime';
 import * as t from '../dist/puzzles/trading.js';
 
 const clj = (x) => jsToClj(x, keyword('keywordize-keys'), true);

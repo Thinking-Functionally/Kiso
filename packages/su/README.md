@@ -1,18 +1,21 @@
-# @clojurewasm/su
+# @thinking-functionally/su
 
-[![npm version](https://img.shields.io/npm/v/@clojurewasm/su.svg)](https://www.npmjs.com/package/@clojurewasm/su)
-[![license](https://img.shields.io/npm/l/@clojurewasm/su.svg)](https://github.com/clojurewasm/Kiso/blob/main/LICENSE)
+[![npm version](https://img.shields.io/npm/v/@thinking-functionally/su.svg)](https://www.npmjs.com/package/@thinking-functionally/su)
+[![license](https://img.shields.io/npm/l/@thinking-functionally/su.svg)](https://github.com/Thinking-Functionally/Kiso/blob/main/LICENSE)
 
-Reactive Web Component framework for ClojureScript, powered by [Kiso](https://www.npmjs.com/package/@clojurewasm/kiso).
+Reactive Web Component framework for ClojureScript, powered by [Kiso](https://www.npmjs.com/package/@thinking-functionally/kiso).
 
 **su** (素) — *plain, essential* in Japanese.
 
-**[Live Showcase](https://clojurewasm.github.io/Kiso/)** | **[Documentation](https://github.com/clojurewasm/Kiso/tree/main/docs)**
+This package is maintained in the Thinking-Functionally fork and continues the closed
+`@clojurewasm/su` project under the `@thinking-functionally` scope.
+
+**[Live Showcase](https://Thinking-Functionally.github.io/Kiso/)** | **[Documentation](https://github.com/Thinking-Functionally/Kiso/tree/main/docs)**
 
 ## Install
 
 ```bash
-npm install @clojurewasm/kiso @clojurewasm/su
+npm install @thinking-functionally/kiso @thinking-functionally/su
 npm install -D vite
 ```
 
@@ -20,7 +23,7 @@ npm install -D vite
 
 ```js
 // vite.config.js
-import { cljs } from '@clojurewasm/kiso/vite';
+import { cljs } from '@thinking-functionally/kiso/vite';
 export default { plugins: [cljs()] };
 ```
 
@@ -87,4 +90,4 @@ The renderer realizes the whole sequence, so never pass an infinite one (use `ta
 
 ## License
 
-[MIT](https://github.com/clojurewasm/Kiso/blob/main/LICENSE)
+[MIT](https://github.com/Thinking-Functionally/Kiso/blob/main/LICENSE)

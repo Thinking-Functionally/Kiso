@@ -25,14 +25,14 @@ for (const f of readdirSync(join(here, 'ffi')).filter((x) => x.endsWith('.cljs')
   const jsDir = join(out, 'js-' + name);
   execFileSync('node', [kiso, 'compile', src, '--out-dir', jsDir]);
   const entry = join(out, name + '.entry.mjs');
-  writeFileSync(entry, `import { registerWasm } from '@clojurewasm/kiso/runtime';
+  writeFileSync(entry, `import { registerWasm } from '@thinking-functionally/kiso/runtime';
 import { readFileSync } from 'node:fs';
 await registerWasm('fixture', readFileSync(${JSON.stringify(join(root, 'test/fixtures/ffi_fixture.wasm'))}));
 export const mod = await import(${JSON.stringify(join(jsDir, name + '.js'))});
 `);
   await build({
     entryPoints: [entry], bundle: true, format: 'esm', platform: 'node', outfile: join(out, name + '.mjs'),
-    alias: { '@clojurewasm/kiso/runtime': join(root, 'dist/runtime/index.js'), 'clojure/string.js': join(root, 'dist/runtime/string.js') }, logLevel: 'error',
+    alias: { '@thinking-functionally/kiso/runtime': join(root, 'dist/runtime/index.js'), 'clojure/string.js': join(root, 'dist/runtime/string.js') }, logLevel: 'error',
   });
   const wasm = join(out, name + '.wasm');
   execFileSync('node', [kiso, 'build', src, '-o', wasm]);

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { cljToJs, get, keyword } from '@clojurewasm/kiso/runtime';
+import { cljToJs, get, keyword } from '@thinking-functionally/kiso/runtime';
 import { runModule } from '../scripts/runner.mjs';
 import * as digits from '../dist/puzzles/y2014m01.js';
 import * as hooks from '../dist/puzzles/y2014m02.js';

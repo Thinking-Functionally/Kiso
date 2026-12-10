@@ -72,7 +72,7 @@ function workerEntrySource(wasmFile: string, linked: (readonly [string, string])
   const imports = linked.map(([, file], i) => `import ffi${i} from './${file}';\n`).join('');
   const opts = linked.length ? `, { wasm: { ${linked.map(([name], i) => `${JSON.stringify(name)}: ffi${i}`).join(', ')} } }` : '';
   return `import wasm from './${wasmFile}';
-${imports}import { createWorker } from '@clojurewasm/kiso/host/worker';
+${imports}import { createWorker } from '@thinking-functionally/kiso/host/worker';
 
 export default createWorker(wasm${opts});
 `;

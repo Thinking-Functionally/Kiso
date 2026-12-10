@@ -7,7 +7,7 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      '@clojurewasm/kiso/runtime': path.resolve(__dirname, '../kiso/src/runtime/index.ts'),
+      '@thinking-functionally/kiso/runtime': path.resolve(__dirname, '../kiso/src/runtime/index.ts'),
     },
   },
 });

@@ -13,7 +13,7 @@
     "collector:deploy": "scripts/deploy-collector-hetzner.sh"
   },
   "dependencies": {
-    "@clojurewasm/kiso": "file:../../packages/kiso",
+    "@thinking-functionally/kiso": "file:../../packages/kiso",
     "@xterm/addon-fit": "^0.10.0",
     "@xterm/xterm": "^5.5.0",
     "esbuild": "^0.25.12",

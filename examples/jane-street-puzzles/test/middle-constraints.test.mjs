@@ -1,8 +1,8 @@
 import test, { before } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
-import { compile } from '@clojurewasm/kiso/compiler';
-import { cljToJs, jsToClj } from '@clojurewasm/kiso/runtime';
+import { compile } from '@thinking-functionally/kiso/compiler';
+import { cljToJs, jsToClj } from '@thinking-functionally/kiso/runtime';
 import { runModuleWithRecovery } from '../scripts/runner.mjs';
 import { root } from '../scripts/build.mjs';
 

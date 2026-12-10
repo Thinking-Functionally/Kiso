@@ -1,7 +1,7 @@
 # Kiso Roadmap
 
 ClojureScript-to-JavaScript compiler in TypeScript. Zero dependencies.
-Monorepo: `@clojurewasm/kiso` (compiler + runtime), `@clojurewasm/su` (component framework).
+Monorepo: `@thinking-functionally/kiso` (compiler + runtime), `@thinking-functionally/su` (component framework).
 
 ## Phase Tracker
 

@@ -41,7 +41,7 @@
    {:title "What is the su framework?"
     :content "A component framework built on web components with Shadow DOM, reactive atoms, and CSS-in-CLJS."}
    {:title "How do I get started?"
-    :content "Install @clojurewasm/kiso and @clojurewasm/su, add the Vite plugin, and write .cljs files."}])
+    :content "Install @thinking-functionally/kiso and @thinking-functionally/su, add the Vite plugin, and write .cljs files."}])
 
 (defc sample-accordion
   {:style [accordion-styles]}

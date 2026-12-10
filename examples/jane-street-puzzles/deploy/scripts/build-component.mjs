@@ -8,7 +8,7 @@ import { spawn } from 'node:child_process';
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const deploy = join(root, 'deploy');
 const output = join(deploy, 'dist');
-const kiso = join(root, 'node_modules/@clojurewasm/kiso/bin/kiso.js');
+const kiso = join(root, 'node_modules/@thinking-functionally/kiso/bin/kiso.js');
 
 function run(command, args) {
   return new Promise((resolve, reject) => {

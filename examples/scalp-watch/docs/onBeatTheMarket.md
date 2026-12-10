@@ -1464,7 +1464,7 @@ The test is the smallest truthful statement about behavior.
 Kiso can compile ClojureScript to JavaScript:
 
 ```javascript
-import { compile } from "@clojurewasm/kiso/compiler";
+import { compile } from "@thinking-functionally/kiso/compiler";
 
 const output = compile(source, {
   filename: "market-lab.cljs",

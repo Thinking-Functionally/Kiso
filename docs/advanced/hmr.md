@@ -55,7 +55,7 @@ No special HMR configuration is needed. The Kiso Vite plugin handles
 everything:
 
 ```js
-import { cljs } from '@clojurewasm/kiso/vite';
+import { cljs } from '@thinking-functionally/kiso/vite';
 
 export default {
   plugins: [cljs()],

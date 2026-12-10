@@ -94,10 +94,10 @@ Symbol-based dispatch avoids name collisions.
 ### npm Package Structure
 
 ```
-@clojurewasm/kiso/
+@thinking-functionally/kiso/
 ├── package.json
 │   {
-│     "name": "@clojurewasm/kiso",
+│     "name": "@thinking-functionally/kiso",
 │     "version": "0.1.0",
 │     "type": "module",
 │     "exports": {
@@ -136,14 +136,14 @@ export function cljs(options = {}): Plugin {
 ### su Package (Separate)
 
 ```
-@clojurewasm/su/
-├── package.json    { peerDependencies: { "@clojurewasm/kiso": "^0.1.0" } }
+@thinking-functionally/su/
+├── package.json    { peerDependencies: { "@thinking-functionally/kiso": "^0.1.3" } }
 ├── clj/su/core.cljs    defc, defstyle macros
 ├── runtime/            component, reactive, hiccup, css (~3KB)
 └── vite-plugin.ts      su-specific Vite config
 ```
 
-su is a regular consumer of `@clojurewasm/kiso`.
+su is a regular consumer of `@thinking-functionally/kiso`.
 
 ---
 
@@ -160,7 +160,7 @@ Total:                ~118 KB minified, ~40-50 KB gzipped
 ### Browser Bundle (after tree-shaking)
 ```
 Typical su app:    ~35 KB minified → ~12 KB gzipped
-@clojurewasm/su:          +3 KB gzipped
+@thinking-functionally/su:          +3 KB gzipped
 Total:             ~15 KB gzipped
 
 Comparison: React ~42KB, Vue ~33KB, Svelte ~2KB, CLJS ~100+KB

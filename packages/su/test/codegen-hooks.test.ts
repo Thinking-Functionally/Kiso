@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { compile } from '@clojurewasm/kiso/compiler';
+import { compile } from '@thinking-functionally/kiso/compiler';
 import { suCodegenHooks } from '../src/codegen-hooks.js';
 
 function compileWithHooks(src: string): string {

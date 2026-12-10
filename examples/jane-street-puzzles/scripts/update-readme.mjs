@@ -1,7 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { jsToClj } from '@clojurewasm/kiso/runtime';
+import { jsToClj } from '@thinking-functionally/kiso/runtime';
 import { build, root } from './build.mjs';
 import { inventory } from './inventory.mjs';
 

@@ -33,8 +33,8 @@
 
 | 層級 | 技術 | 選型理由 |
 |---|---|---|
-| 語言 / 編譯器 | **Kiso** (`@clojurewasm/kiso`) | ClojureScript → JS，零依賴，~146 KB，immutable data structures 天然適合離線數據一致性 |
-| UI 框架 | **Su** (`@clojurewasm/su`) | ~21 KB 組件框架，`defc` + `defstyle` + reactive `atom`，輕量 |
+| 語言 / 編譯器 | **Kiso** (`@thinking-functionally/kiso`) | ClojureScript → JS，零依賴，~146 KB，immutable data structures 天然適合離線數據一致性 |
+| UI 框架 | **Su** (`@thinking-functionally/su`) | ~21 KB 組件框架，`defc` + `defstyle` + reactive `atom`，輕量 |
 | 構建工具 | **Vite** + Kiso Vite plugin | Kiso 原生支援 `cljs()` Vite plugin，HMR 開發體驗好 |
 | 跨平台運行時 | **Capacitor** | Web → iOS / Android / PWA，直接存取 Native API |
 | 本地資料庫 | **@capacitor-community/sqlite** | SQLite on device，bundled Bible data + 用戶數據 |
@@ -873,7 +873,7 @@ export default config;
 ```javascript
 // vite.config.js
 import { defineConfig } from 'vite';
-import { cljs } from '@clojurewasm/kiso/vite';
+import { cljs } from '@thinking-functionally/kiso/vite';
 
 export default defineConfig({
   plugins: [cljs()],
@@ -886,8 +886,8 @@ export default defineConfig({
       output: {
         manualChunks: {
           // 將 Kiso runtime 獨立 chunk，方便 cache
-          'kiso-runtime': ['@clojurewasm/kiso'],
-          'su-runtime': ['@clojurewasm/su'],
+          'kiso-runtime': ['@thinking-functionally/kiso'],
+          'su-runtime': ['@thinking-functionally/su'],
         },
       },
     },
@@ -1224,7 +1224,7 @@ Kiso AS backend 用於 Web Worker 內嘅搜索索引預建立、optional 翻譯�
 ```bash
 # 初始化項目
 npm init -y
-npm install @clojurewasm/kiso @clojurewasm/su
+npm install @thinking-functionally/kiso @thinking-functionally/su
 npm install @capacitor/cli @capacitor/core
 npm install @capacitor/ios @capacitor/android
 npm install @capacitor-community/sqlite

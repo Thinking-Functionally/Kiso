@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { defineComponent, mount, type ComponentConfig } from '../src/component.js';
 import { onMount, onUnmount } from '../src/lifecycle.js';
-import { vector, keyword, hashMap } from '@clojurewasm/kiso/runtime';
+import { vector, keyword, hashMap } from '@thinking-functionally/kiso/runtime';
 
 describe('defineComponent', () => {
   it('creates a component definition', () => {

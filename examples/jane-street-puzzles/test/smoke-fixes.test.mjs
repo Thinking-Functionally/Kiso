@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import * as r from '@clojurewasm/kiso/runtime';
+import * as r from '@thinking-functionally/kiso/runtime';
 import * as jump from '../dist/puzzles/y2023m03.js';
 import * as hooks from '../dist/puzzles/y2024m03.js';
 import * as h from '../dist/puzzles/recent_helpers.js';

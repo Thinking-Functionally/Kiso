@@ -31,10 +31,10 @@ Use a self-implemented mini evaluator for defmacro expansion instead of SCI depe
 **Date**: 2026-03-03 (updated 2026-03-04)
 
 npm workspaces monorepo with two packages:
-- `packages/kiso/` → `@clojurewasm/kiso` — compiler + runtime
-- `packages/su/` → `@clojurewasm/su` — Web Components framework (depends on @clojurewasm/kiso)
+- `packages/kiso/` → `@thinking-functionally/kiso` — compiler + runtime
+- `packages/su/` → `@thinking-functionally/su` — Web Components framework (depends on @thinking-functionally/kiso)
 
-TypeScript project references: `@clojurewasm/su` references `@clojurewasm/kiso` (composite).
+TypeScript project references: `@thinking-functionally/su` references `@thinking-functionally/kiso` (composite).
 Scoped packages (`@clojurewasm/*`) to avoid npm name conflicts.
 
 **Affected**: root `package.json` (workspaces), `tsconfig.base.json`, per-package configs.
@@ -168,8 +168,8 @@ Custom Element re-registration is not possible — HMR uses render function repl
 
 **Design**: See `.dev/design/07-su-framework.md` for full specification.
 
-**Affected**: `@clojurewasm/su` package (separate from `@clojurewasm/kiso`).
-`@clojurewasm/kiso` impact: atom tracking hook (F1), watch unsubscribe (F2),
+**Affected**: `@thinking-functionally/su` package (separate from `@thinking-functionally/kiso`).
+`@thinking-functionally/kiso` impact: atom tracking hook (F1), watch unsubscribe (F2),
 CE tag validation and hiccup ns-keyword resolution (F8) — see design doc.
 
 ### D9: Codegen Readability — Short Munging + Codegen Hooks
@@ -403,7 +403,7 @@ Clojure-correct output directly instead of diffing against JS.
 
 **Decision**: (1) `kiso build app.cljs --worker [--handler handle] [--out-dir dist]` compiles with `worker: <def>` and emits
 `export function kiso_handle(req: string): string` = `jsonStringify(handler(jsonParse(req)))`, plus `worker.js`
-(`createWorker(wasm)` from `@clojurewasm/kiso/host/worker`). (2) Request map `{:method :url :path :query :headers :body}`;
+(`createWorker(wasm)` from `@thinking-functionally/kiso/host/worker`). (2) Request map `{:method :url :path :query :headers :body}`;
 response map `{:status :headers :body}`; non-string body is JSON-encoded with default `application/json`. JSON objects parse
 to **keyword-keyed** maps (so use `(:x-t (:headers req))`, not `(get headers "x-t")`). (3) **Fresh wasm instance per request**
 because the recommended `minimal`/`stub` GC never frees; instantiating a compiled Module is cheap. (4) Host split into
@@ -543,3 +543,4 @@ and compile during build (requires self-hosted compilation / namespace loading i
 - D81: prepared a local-only 0.1.3 release for Kiso and su: stable metadata, aligned dependency ranges, changelog, package/API version parity, and verified tarballs. No npm publish or remote tag push.
 - D82: GitHub Actions OIDC publish workflow for `v*` tags. It requires the local `vX` tag to match both package versions, runs install/tests/typecheck/build plus `npm publish --dry-run`, then publishes Kiso before su. npm package owners must configure `publish.yml` as a trusted publisher for both packages.
 - D83: make the OIDC publish run reproducible from a fresh checkout: build before tests so su can resolve Kiso's compiler export, and move the MVU cljs test source from an untracked example into a tracked package test fixture.
+- D84: rename the frozen upstream packages to `@thinking-functionally/kiso` and `@thinking-functionally/su` across package metadata, generated runtime/host imports, Vite aliases, tests, tracked consumers, lockfiles, docs, and GitHub release workflow. Tracked local consumers use `file:` workspace dependencies so the unreleased scope remains installable without npm.

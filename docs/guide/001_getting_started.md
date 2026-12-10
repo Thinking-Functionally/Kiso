@@ -18,7 +18,7 @@ npm init -y
 Install Kiso, su, and Vite:
 
 ```bash
-npm install @clojurewasm/kiso @clojurewasm/su
+npm install @thinking-functionally/kiso @thinking-functionally/su
 npm install -D vite
 ```
 
@@ -27,7 +27,7 @@ npm install -D vite
 Create `vite.config.js`:
 
 ```js
-import { cljs } from '@clojurewasm/kiso/vite';
+import { cljs } from '@thinking-functionally/kiso/vite';
 
 export default {
   plugins: [cljs()],

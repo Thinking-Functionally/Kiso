@@ -1,4 +1,4 @@
-import { cljToJs, jsToClj } from '@clojurewasm/kiso/runtime';
+import { cljToJs, jsToClj } from '@thinking-functionally/kiso/runtime';
 import { schedule } from '../dist/puzzles/batch.js';
 
 export async function runBounded(entries, concurrency, runOne, onResult = () => {}, onStart = () => {}) {

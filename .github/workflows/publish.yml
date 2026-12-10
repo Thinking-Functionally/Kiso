@@ -43,11 +43,11 @@ jobs:
 
       - name: Verify package contents
         run: |
-          npm publish --workspace @clojurewasm/kiso --dry-run
-          npm publish --workspace @clojurewasm/su --dry-run
+          npm publish --workspace @thinking-functionally/kiso --dry-run
+          npm publish --workspace @thinking-functionally/su --dry-run
 
       - name: Publish Kiso
-        run: npm publish --workspace @clojurewasm/kiso --access public
+        run: npm publish --workspace @thinking-functionally/kiso --access public
 
       - name: Publish su
-        run: npm publish --workspace @clojurewasm/su --access public
+        run: npm publish --workspace @thinking-functionally/su --access public

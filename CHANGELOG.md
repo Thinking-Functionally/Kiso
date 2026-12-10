@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Packages and repository references moved from the closed `@clojurewasm/*` project to `@thinking-functionally/kiso` and `@thinking-functionally/su`
 - Local releases of the feature branch are explicitly versioned; package metadata and the API/CLI version stay in sync
 - Benchmark generated output directories are ignored and no longer tracked
 
@@ -40,7 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 Initial public release.
 
-### @clojurewasm/kiso
+### @thinking-functionally/kiso
 
 - ClojureScript-to-JavaScript compiler with reader, analyzer, and codegen
 - 330 ClojureScript vars/functions supported (100% of target coverage)
@@ -51,7 +52,7 @@ Initial public release.
 - Unified `CompileError` with phase (read/analyze/codegen) and source location
 - Tree-shakeable runtime (~134 KB full, ~20-40 KB typical)
 
-### @clojurewasm/su
+### @thinking-functionally/su
 
 - `defc` — define Custom Elements with Shadow DOM
 - `defstyle` — scoped CSS with Garden-like DSL
@@ -63,6 +64,6 @@ Initial public release.
 - DevTools: `enable-trace` for atom state logging
 - ~17 KB package size
 
-[0.1.3]: https://github.com/clojurewasm/Kiso/releases/tag/v0.1.3
-[0.1.1]: https://github.com/clojurewasm/Kiso/releases/tag/v0.1.1
-[0.1.0]: https://github.com/clojurewasm/Kiso/releases/tag/v0.1.0
+[0.1.3]: https://github.com/Thinking-Functionally/Kiso/releases/tag/v0.1.3
+[0.1.1]: https://github.com/Thinking-Functionally/Kiso/releases/tag/v0.1.1
+[0.1.0]: https://github.com/Thinking-Functionally/Kiso/releases/tag/v0.1.0
