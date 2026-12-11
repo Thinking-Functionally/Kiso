@@ -3,7 +3,7 @@
 (def default-cost-bps [0 2 5 10 20])
 (def default-reference-targets [2 5 10])
 (def default-early-closes {"2026-11-27" 780})
-(def module-names ["parity" "costs" "reference-orb" "statistics" "early-close" "optimization" "paper-findings" "fixed-index-microstructure" "dynamic-exits"])
+(def module-names ["parity" "costs" "reference-orb" "statistics" "early-close" "optimization" "paper-findings" "fixed-index-microstructure" "dynamic-exits" "entry-confirmation" "index-regime-exits"])
 
 (defn finite-number? [value]
   (and (number? value)
@@ -48,8 +48,12 @@
                                         "paper-findings" :paperFindings
                                         "fixed-index-microstructure" :fixedIndexMicrostructure
                                         "dynamic-exits" :dynamicExits
+                                        "entry-confirmation" :entryConfirmation
+                                        "index-regime-exits" :indexRegimeExits
                                         (keyword module-name))
-                            default-value (not= module-name "dynamic-exits")
+                            default-value (and (not= module-name "dynamic-exits")
+                                               (not= module-name "entry-confirmation")
+                                               (not= module-name "index-regime-exits"))
                             value (get enabled (keyword module-name)
                                        (get enabled camel-key default-value))]
                         (if (boolean? value) value default-value))))
@@ -1041,6 +1045,198 @@
      "trailing-half-r" {:positions trailing-positions
                         :summary (summarize-positions trailing-positions)}}))
 
+(def entry-confirmation-indexes
+  #{"SP500.US" "XYZ100.US" "JP225.US" "KR200.US"
+    "NIFTY.US" "DXY.US" "H100.US" "IBOV.US"})
+
+(defn entry-bar [position lookup]
+  (let [dataset (get lookup [(signal-metric position :symbol)
+                             (position-day position)])]
+    (when dataset
+      (first (filter #(= (:minute %) (signal-metric position :minute))
+                     (cumulative-vwap (vec (:bars dataset))))))))
+
+(defn entry-vwap-slope-pass? [position lookup lookback]
+  (let [dataset (get lookup [(signal-metric position :symbol)
+                             (position-day position)])
+        bars (if dataset (vec (cumulative-vwap (vec (:bars dataset)))) [])
+        index (first (keep-indexed (fn [i bar]
+                                     (when (= (:minute bar) (signal-metric position :minute))
+                                       i))
+                                   bars))
+        prior-index (when index (- index lookback))]
+    (if (and (integer? index) (integer? prior-index) (>= prior-index 0))
+      (let [now (:vwap (get bars index))
+            prior (:vwap (get bars prior-index))]
+        (if (= (signal-metric position :side) "long")
+          (>= now prior)
+          (<= now prior)))
+      false)))
+
+(defn entry-candle-strength-pass? [position lookup threshold]
+  (when-let [bar (entry-bar position lookup)]
+    (let [range (- (:high bar) (:low bar))]
+      (and (> range 0)
+           (>= (if (= (signal-metric position :side) "long")
+                 (/ (- (:close bar) (:low bar)) range)
+                 (/ (- (:high bar) (:close bar)) range))
+               threshold)))))
+
+(defn entry-feature-pass? [position lookup feature]
+  (case feature
+    "V" (>= (number-value (signal-metric position :vol-ratio) 0) 2)
+    "S" (entry-vwap-slope-pass? position lookup 3)
+    "C" (entry-candle-strength-pass? position lookup 0.7)
+    true))
+
+(defn cost-summary [positions config]
+  (mapv (fn [cost-bps]
+          {:costBps cost-bps
+           :summary (summarize-positions (apply-cost positions cost-bps))})
+        (:cost-bps config)))
+
+(defn confirmation-cohorts [positions]
+  {:long (summarize-positions (filter #(= (signal-metric % :side) "long") positions))
+   :short (summarize-positions (filter #(= (signal-metric % :side) "short") positions))
+   :index (summarize-positions
+           (filter #(contains? entry-confirmation-indexes
+                               (signal-metric % :symbol))
+                   positions))
+   :nonIndex (summarize-positions
+              (filter #(not (contains? entry-confirmation-indexes
+                                       (signal-metric % :symbol)))
+                      positions))})
+
+(defn confirmation-variant [name features positions lookup config]
+  (let [selected (vec (filter (fn [position]
+                                (every? #(entry-feature-pass? position lookup %)
+                                        features))
+                              positions))]
+    {:name name
+     :features features
+     :gross (summarize-positions selected)
+     :cohorts (confirmation-cohorts selected)
+     :costs (cost-summary selected config)
+     :walkForward (rolling-validation selected)}))
+
+(defn entry-confirmation-research [positions datasets config]
+  (let [lookup (dataset-index datasets)
+        variants
+        [(confirmation-variant "baseline" [] positions lookup config)
+         (confirmation-variant "V" ["V"] positions lookup config)
+         (confirmation-variant "S" ["S"] positions lookup config)
+         (confirmation-variant "C" ["C"] positions lookup config)
+         (confirmation-variant "V+S" ["V" "S"] positions lookup config)
+         (confirmation-variant "V+C" ["V" "C"] positions lookup config)
+         (confirmation-variant "S+C" ["S" "C"] positions lookup config)
+         (confirmation-variant "V+S+C" ["V" "S" "C"] positions lookup config)
+         (let [shorts (vec (filter #(= (signal-metric % :side) "short") positions))]
+           (confirmation-variant "short-only-S+C" ["S" "C"] shorts lookup config))]
+        by-name (into {} (map (juxt :name identity) variants))]
+    {:variants variants
+     :bestGross (first (sort-by #(get-in % [:gross :averageR]) > variants))
+     :shortCandidate (get by-name "short-only-S+C")}))
+
+(def index-regime-symbols ["SP500.US" "XYZ100.US"])
+
+(defn index-state-at [bars minute lookback side]
+  (let [ordered (vec (cumulative-vwap (vec (sort-by :minute bars))))
+        index (first (keep-indexed (fn [i bar]
+                                     (when (= (:minute bar) minute) i))
+                                   ordered))
+        prior (when (integer? index) (- index lookback))]
+    (if (and (integer? index) (integer? prior) (>= prior 0))
+      (let [bar (get ordered index)
+            old (get ordered prior)]
+        (if (= side "long")
+          (and (>= (:close bar) (:vwap bar))
+               (>= (:vwap bar) (:vwap old)))
+          (and (<= (:close bar) (:vwap bar))
+               (<= (:vwap bar) (:vwap old)))))
+      true)))
+
+(defn index-regime-aligned? [index-bars day minute lookback side mode]
+  (let [states (mapv (fn [symbol]
+                       (index-state-at (get index-bars [day symbol] [])
+                                       minute lookback side))
+                     index-regime-symbols)]
+    (case mode
+      "sp500" (get states 0)
+      "xyz100" (get states 1)
+      "any" (some true? states)
+      "both" (every? true? states)
+      true)))
+
+(defn index-regime-exit [position dataset index-bars mode persistence activation-r]
+  (let [signal (:signal position)
+        side (:side signal)
+        direction (if (= side "long") 1 -1)
+        bars (vec (filter #(> (:minute %) (:minute signal))
+                          (sort-by :minute (:bars dataset))))]
+    (loop [remaining bars activated? false disagreement 0]
+      (if-let [bar (first remaining)]
+        (let [stopped? (if (= side "long")
+                         (<= (:low bar) (:stop signal))
+                         (>= (:high bar) (:stop signal)))
+              current-r (/ (* direction (- (:close bar) (:price signal)))
+                           (:risk signal))
+              next-activated? (or activated? (>= current-r activation-r))
+              aligned? (index-regime-aligned? index-bars (:day position)
+                                             (:minute bar) 3 side mode)
+              next-disagreement (if (and next-activated? (not aligned?))
+                                  (inc disagreement)
+                                  0)]
+          (cond
+            stopped?
+            (dynamic-exit-result position (:stop signal) (:minute bar) "stop")
+
+            (>= next-disagreement persistence)
+            (dynamic-exit-result position (:close bar) (:minute bar) "index-regime-flip")
+
+            :else
+            (recur (next remaining) next-activated? next-disagreement)))
+        (let [final-bar (last bars)]
+          (dynamic-exit-result position
+                               (if final-bar (:close final-bar) (:price signal))
+                               (if final-bar (:minute final-bar) (:minute signal))
+                               "close"))))))
+
+(defn index-regime-exits [positions datasets config]
+  (let [lookup (dataset-index datasets)
+        index-bars
+        (into {}
+              (keep (fn [dataset]
+                      (when (contains? (set index-regime-symbols) (:symbol dataset))
+                        [[(:day dataset) (:symbol dataset)] (:bars dataset)]))
+                    datasets))
+        variants
+        (vec
+         (for [mode ["sp500" "xyz100" "any" "both"]
+               persistence [1 2 3]
+               activation-r [0.25 0.5 0.75]]
+           (let [selected
+                 (vec
+                  (keep (fn [position]
+                          (when-let [dataset
+                                     (get lookup [(signal-metric position :symbol)
+                                                  (position-day position)])]
+                            (index-regime-exit position dataset index-bars
+                                               mode persistence activation-r)))
+                        positions))]
+             {:name (str mode "-persistence" persistence
+                         "-activate" activation-r "R")
+              :mode mode
+              :persistence persistence
+              :activationR activation-r
+              :positions selected
+              :gross (summarize-positions selected)
+              :costs (cost-summary selected config)
+              :walkForward (rolling-validation selected)})))]
+    {:symbols index-regime-symbols
+     :lookback 3
+     :variants variants
+     :bestGross (first (sort-by #(get-in % [:gross :averageR]) > variants))}))
+
 (defn enabled? [config module-name]
   (get-in config [:enabled module-name] true))
 
@@ -1093,6 +1289,12 @@
 
       (enabled? config "dynamic-exits")
       (assoc :dynamicExits (dynamic-exit-runs positions datasets))
+
+      (enabled? config "entry-confirmation")
+      (assoc :entryConfirmation (entry-confirmation-research positions datasets config))
+
+      (enabled? config "index-regime-exits")
+      (assoc :indexRegimeExits (index-regime-exits positions datasets config))
 
       (enabled? config "early-close")
       (assoc :earlyClose

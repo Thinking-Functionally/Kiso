@@ -373,6 +373,10 @@ switchable research-only modules to backtests:
   These variants have no fixed profit target; the original stop remains a
   catastrophic cap. This module defaults off because early exits can remove
   profitable EOD drift.
+- `entry-confirmation`: reports Volume 2×, 3-bar VWAP slope, 70% candle
+  strength, every pair/triple combination, short-only cohorts and cost sweeps.
+- `index-regime-exits`: compares `SP500.US`/`XYZ100.US` disagreement exits
+  with 1/2/3-bar persistence and +0.25/+0.5/+0.75R activation thresholds.
 
 The ClojureScript baseline strategy remains unchanged. Shadow modules only append
 a `shadow` object to backtest responses and persist summaries under

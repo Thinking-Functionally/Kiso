@@ -91,6 +91,8 @@ test('shadow modules can be enabled independently', () => {
     'paper-findings': true,
     'fixed-index-microstructure': true,
     'dynamic-exits': false,
+    'entry-confirmation': false,
+    'index-regime-exits': false,
   });
 });
 
@@ -441,6 +443,103 @@ test('dynamic trailing stop activates only after a half-R gain', () => {
   assert.equal(trailing.exitMinute, 588);
   assert.equal(trailing.exitPrice, 101);
   assert.equal(trailing.r, 0.1);
+});
+
+test('entry confirmation matrix isolates volume, VWAP slope and candle strength', () => {
+  const dataset = {
+    symbol: 'XYZ100.US',
+    day: '2026-12-10',
+    bars: [
+      { minute: 582, high: 100.2, low: 99.8, close: 99.9, volume: 50 },
+      { minute: 583, high: 100.4, low: 99.9, close: 100.1, volume: 50 },
+      { minute: 584, high: 100.6, low: 100.0, close: 100.2, volume: 50 },
+      { minute: 585, high: 101.0, low: 100.0, close: 100.9, volume: 100 },
+    ],
+  };
+  const position = {
+    day: dataset.day,
+    reason: 'close',
+    r: 0.2,
+    signal: {
+      symbol: dataset.symbol,
+      side: 'long',
+      minute: 585,
+      time: `${dataset.day}T09:45:00`,
+      price: 100.9,
+      stop: 100,
+      risk: 0.9,
+      'vol-ratio': 2.1,
+    },
+  };
+  const result = shadowResearch({
+    datasets: [dataset],
+    baseline: { positions: [position] },
+    options: { shadowResearch: {
+      parity: false, costs: true, costBps: [0, 2], 'reference-orb': false,
+      statistics: false, 'early-close': false, optimization: false,
+      'paper-findings': false, 'fixed-index-microstructure': false,
+      'dynamic-exits': false, 'entry-confirmation': true,
+    } },
+  });
+  const variants = result.entryConfirmation.variants;
+  assert.equal(variants.find((item) => item.name === 'V+S+C').gross.trades, 1);
+  assert.equal(variants.find((item) => item.name === 'short-only-S+C').gross.trades, 0);
+  assert.equal(variants.find((item) => item.name === 'V+S+C').costs[1].costBps, 2);
+});
+
+test('index regime exit waits for activation and persistent SP500/XYZ100 disagreement', () => {
+  const candidate = {
+    symbol: 'AMD.US',
+    day: '2026-12-10',
+    bars: [
+      { minute: 585, high: 101, low: 99, close: 100, volume: 100 },
+      { minute: 586, high: 106, low: 101, close: 106, volume: 100 },
+      { minute: 587, high: 107, low: 105, close: 107, volume: 100 },
+      { minute: 588, high: 107, low: 105, close: 105, volume: 100 },
+    ],
+  };
+  const indexBars = [
+    { minute: 570, high: 100, low: 99, close: 99, volume: 1 },
+    { minute: 571, high: 100, low: 99, close: 100, volume: 1 },
+    { minute: 585, high: 102, low: 101, close: 102, volume: 1 },
+    { minute: 586, high: 104, low: 103, close: 104, volume: 1 },
+    { minute: 587, high: 103, low: 101, close: 101, volume: 1 },
+    { minute: 588, high: 102, low: 100, close: 100, volume: 1 },
+  ];
+  const datasets = [
+    candidate,
+    { symbol: 'SP500.US', day: candidate.day, bars: indexBars },
+    { symbol: 'XYZ100.US', day: candidate.day, bars: indexBars },
+  ];
+  const position = {
+    day: candidate.day,
+    reason: 'close',
+    r: 0.7,
+    signal: {
+      symbol: candidate.symbol,
+      side: 'long',
+      minute: 585,
+      price: 100,
+      stop: 90,
+      risk: 10,
+    },
+  };
+  const result = shadowResearch({
+    datasets,
+    baseline: { positions: [position] },
+    options: { shadowResearch: {
+      parity: false, costs: false, 'reference-orb': false,
+      statistics: false, 'early-close': false, optimization: false,
+      'paper-findings': false, 'fixed-index-microstructure': false,
+      'dynamic-exits': false, 'entry-confirmation': false,
+      indexRegimeExits: true,
+    } },
+  });
+  const variant = result.indexRegimeExits.variants
+    .find((item) => item.name === 'both-persistence2-activate0.5R');
+  assert.equal(variant.positions[0].reason, 'index-regime-flip');
+  assert.equal(variant.positions[0].exitMinute, 588);
+  assert.equal(variant.gross.trades, 1);
 });
 
 test('paper findings apply 14-day ATR, leverage cap, sizing and commission', () => {

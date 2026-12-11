@@ -25,7 +25,9 @@ import './style.css';")
                     "optimization" true
                     "paper-findings" true
                     "fixed-index-microstructure" false
-                    "dynamic-exits" false}
+                    "dynamic-exits" false
+                    "entry-confirmation" false
+                    "index-regime-exits" false}
    :provider "hyperliquid"
    :speed 35})
 
@@ -1162,7 +1164,8 @@ import './style.css';")
 ; Dispatches explicit dashboard commands such as demo, fake, run, config and backtest.
 (def shadow-module-keys
   ["parity" "costs" "reference-orb" "statistics" "early-close" "optimization"
-   "paper-findings" "fixed-index-microstructure" "dynamic-exits"])
+   "paper-findings" "fixed-index-microstructure" "dynamic-exits"
+   "entry-confirmation" "index-regime-exits"])
 
 (defn report-shadow-config! []
   (line!)
