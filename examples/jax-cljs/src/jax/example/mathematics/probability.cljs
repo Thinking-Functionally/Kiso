@@ -8,6 +8,23 @@
   (:require [jax.core :as jax]
             [jax.numpy :as np]))
 
+(defn bin-probability-to-density
+  "D2L 24.1.1.1: dart CDF F(r)=r^2 and density at a bin center.
+
+  For every width epsilon, the centered interval probability is
+  (r+epsilon/2)^2-(r-epsilon/2)^2 and its probability-per-width limit is 2r.
+  Returned plain maps are intended for reporting exact reference values."
+  [radius widths]
+  (mapv
+    (fn [width]
+      (let [lower (- radius (/ width 2))
+            upper (+ radius (/ width 2))
+            probability (- (* upper upper) (* lower lower))]
+        {:width width
+         :probability probability
+         :density (/ probability width)}))
+    widths))
+
 (defn sample-moments
   "Returns population mean and maximum-likelihood variance of a sample."
   [samples]
@@ -188,3 +205,53 @@
   (let [log-ratio (* -0.5 (- (* proposal proposal) (* current current)))
         acceptance (min 1.0 (js/Math.exp log-ratio))]
     (if (< accept-uniform acceptance) proposal current)))
+
+(defn fit-bernoulli-nb
+  "D2L 24.11.2: fit a binary-feature Bernoulli Naive Bayes classifier.
+
+  For class y, theta_iy=(n_iy+alpha)/(n_y+2alpha). alpha=0 is raw maximum
+  likelihood; alpha=1 is Laplace smoothing. Priors are n_y/n."
+  [x y alpha]
+  (jax/scoped
+    (fn []
+      (let [rows (jax/shape x 0)
+            features (jax/shape x 1)
+            classes 2
+            mask0 (np/astype (np/equal y 0) :int32)
+            mask1 (np/astype (np/equal y 1) :int32)
+            n0 (np/sum mask0)
+            n1 (np/sum mask1)
+            active0 (np/sum (np/multiply (np/expand-dims mask0 1) x) 0)
+            active1 (np/sum (np/multiply (np/expand-dims mask1 1) x) 0)
+            denom0 (np/add n0 (np/multiply 2 alpha))
+            denom1 (np/add n1 (np/multiply 2 alpha))
+            theta0 (np/divide (np/add active0 alpha) denom0)
+            theta1 (np/divide (np/add active1 alpha) denom1)]
+        {:classes classes
+         :features features
+         :priors (np/stack [(np/divide n0 rows) (np/divide n1 rows)] 0)
+         :theta (np/stack [theta0 theta1] 0)}))))
+
+(defn bernoulli-nb-log-scores
+  "D2L 24.11.2.2: log prior + sum_i log p(x_i|y) for each query and class."
+  [model queries]
+  (jax/scoped
+    (fn []
+      (let [theta (:theta model)
+            priors (:priors model)
+            weights (np/log (np/divide theta (np/subtract 1 theta)))
+            offsets (np/add (np/log priors)
+                            (np/sum (np/log (np/subtract 1 theta)) 1))]
+        (np/squeeze
+          (np/add (np/matmul queries (np/transpose weights))
+                  (np/expand-dims offsets 0)))))))
+
+(defn bernoulli-nb-weights
+  "D2L 24.11.2.3 affine representation weights and offsets of class scores."
+  [model]
+  (jax/scoped
+    (fn []
+      (let [theta (:theta model)]
+        {:weights (np/log (np/divide theta (np/subtract 1 theta)))
+         :offsets (np/add (np/log (:priors model))
+                          (np/sum (np/log (np/subtract 1 theta)) 1))}))))

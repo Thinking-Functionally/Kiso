@@ -3,6 +3,9 @@ import { get, keyword, nth, pr_str } from '@thinking-functionally/kiso/runtime';
 import { dispose, init, to_clj } from '../src/jax/core.cljs';
 import { array } from '../src/jax/numpy.cljs';
 import {
+  bernoulli_nb_log_scores,
+  bernoulli_nb_weights,
+  fit_bernoulli_nb,
   bernoulli_fisher_information,
   bernoulli_posterior_mean,
   gaussian_log_likelihood,
@@ -84,6 +87,37 @@ describe('D2L 24 probability and statistics', () => {
     expect(nth(to_clj(get(em, keyword('means'))), 0)).toBeCloseTo(0.1, 1);
     expect(nth(to_clj(get(em, keyword('means'))), 1)).toBeCloseTo(9.9, 1);
     dispose([point, logPdf, logPmf, samples, interval, observations, em]);
+  });
+
+  it('implements D2L 24.11.2 Bernoulli Naive Bayes counting and log scores', () => {
+    const x = array([
+      [1, 0],
+      [1, 0],
+      [1, 0],
+      [0, 0],
+      [1, 0],
+      [0, 1],
+      [0, 1],
+      [0, 1],
+      [0, 1],
+      [0, 0],
+    ]);
+    const y = array([1, 1, 1, 1, 0, 0, 0, 0, 0, 0]);
+    const smoothed = fit_bernoulli_nb(x, y, 1);
+    const unsmoothed = fit_bernoulli_nb(x, y, 0);
+    const query = array([[1, 1], [1, 0]]);
+
+    const smoothedTheta = to_clj(get(smoothed, keyword('theta')));
+    const unsmoothedTheta = to_clj(get(unsmoothed, keyword('theta')));
+    expect(nth(nth(smoothedTheta, 1), 0)).toBeCloseTo(4 / 6, 6);
+    expect(nth(nth(smoothedTheta, 1), 1)).toBeCloseTo(1 / 6, 6);
+    expect(nth(nth(unsmoothedTheta, 1), 1)).toBeCloseTo(0, 6);
+
+    const scores = bernoulli_nb_log_scores(smoothed, query);
+    const affine = bernoulli_nb_weights(smoothed);
+    expect(Number.isFinite(nth(nth(to_clj(scores), 0), 0))).toBe(true);
+    expect(get(affine, keyword('weights'))).toBeDefined();
+    dispose([x, y, smoothed, unsmoothed, query, scores, affine]);
   });
 
   it('performs a deterministic Metropolis-Hastings kernel step', () => {
