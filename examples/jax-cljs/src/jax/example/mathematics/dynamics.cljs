@@ -79,14 +79,20 @@
             prediction velocity]
         (np/mean (np/square (np/subtract prediction velocity)))))))
 
-(defn- neural-ode-loss [rate _steps step-size]
+(defn- neural-ode-one-step-loss
+  "Loss after one RK4 step of x'=rate*x, starting from x0=1."
+  [rate step-size]
   (let [initial (np/array [1])
         field (fn [x _time] (np/multiply rate x))
         final (rk4-step field initial step-size)]
     (np/sum (np/square (np/subtract final 1.5)))))
 
-(def neural-ode-rate-gradient
-  "Gradient through one RK4 step of a neural-ODE-style solve."
+(def neural-ode-one-step-rate-gradient
+  "Reverse-mode autodiff of a one-step RK4 Neural ODE objective.
+
+  jax/grad differentiates the RK4 stage graph with respect to rate. This is
+  deliberately one fixed step; a continuous-adjoint solver is a separate
+  numerical system and is not represented by this function."
   (jax/grad
-    (fn [rate steps step-size]
-      (neural-ode-loss rate steps step-size))))
+    (fn [rate step-size]
+      (neural-ode-one-step-loss rate step-size))))

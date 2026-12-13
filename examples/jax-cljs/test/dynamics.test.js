@@ -8,7 +8,7 @@ import {
   euler_step,
   exponential_decay,
   integrate,
-  neural_ode_rate_gradient,
+  neural_ode_one_step_rate_gradient,
   ou_exact_step,
   rotation_field,
   rk4_step,
@@ -49,12 +49,12 @@ describe('D2L 26 dynamics and flows', () => {
     const source = array([1, 2]);
     const target = array([3, 4]);
     const flowLoss = flow_matching_loss(source, target);
-    const neuralGradient = neural_ode_rate_gradient(array(0.2), 4, 0.1);
+    const neuralGradient = neural_ode_one_step_rate_gradient(array(0.2), 0.1);
 
     expect(to_clj(stable)).toBeCloseTo(0.5, 6);
     expect(to_clj(ou)).toBeCloseTo(2 * Math.exp(-0.1), 5);
     expect(to_clj(flowLoss)).toBeCloseTo(0, 5);
-    expect(Number.isFinite(to_clj(neuralGradient))).toBe(true);
+    expect(to_clj(neuralGradient)).toBeCloseTo(-0.09789824, 5);
     dispose([stable, ou, source, target, flowLoss, neuralGradient]);
   });
 });
