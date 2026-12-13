@@ -118,3 +118,17 @@
             feasibility (np/subtract (np/sum point) target)]
         (np/add (np/dot stationarity stationarity)
                 (np/square feasibility))))))
+
+(defn bfgs-inverse-update
+  "BFGS inverse-Hessian update satisfying the secant equation Hnew*y=s."
+  [inverse displacement gradient-change]
+  (jax/scoped
+    (fn []
+      (let [rho (np/reciprocal (np/dot gradient-change displacement))
+            rank-one-sy (np/outer displacement gradient-change)
+            rank-one-ys (np/outer gradient-change displacement)
+            identity (np/identity (count (jax/shape inverse)))
+            left (np/subtract identity (np/multiply rho rank-one-sy))
+            right (np/subtract identity (np/multiply rho rank-one-ys))
+            correction (np/multiply rho (np/outer displacement displacement))]
+        (np/add (np/matmul (np/matmul left inverse) right) correction)))))

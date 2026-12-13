@@ -4,6 +4,7 @@ import { dispose, init, to_clj } from '../src/jax/core.cljs';
 import { array } from '../src/jax/numpy.cljs';
 import {
   adam_step,
+  bfgs_inverse_update,
   condition_number_diag,
   convexity_gap,
   fixed_step_noise_floor,
@@ -75,6 +76,15 @@ describe('D2L 23 optimization', () => {
     expect(to_clj(noiseFloor)).toBeCloseTo(0.002, 6);
     expect(to_clj(lagrangian)).toBeCloseTo(0, 6);
     dispose([condition, safe, noiseFloor, lagrangian]);
+  });
+
+  it('performs the BFGS secant inverse-Hessian update', () => {
+    const h0 = array([[1, 0], [0, 1]]);
+    const displacement = array([1, 0]);
+    const gradientChange = array([2, 0]);
+    const h1 = bfgs_inverse_update(h0, displacement, gradientChange);
+    expect(pr_str(to_clj(h1))).toBe('[[0.5 0] [0 1]]');
+    dispose([h0, displacement, gradientChange, h1]);
   });
 });
 
