@@ -16,6 +16,59 @@ The wrapper implementation is in `src/jax/` and is written in Kiso
 ClojureScript. `src/jax/bridge.js` only re-exports the npm package because Kiso
 does not currently compile string module specs in `:require`.
 
+## Machine-learning examples
+
+### Primal linear SVM
+
+The linear SVM follows the hinge-loss + L2 derivation:
+
+```clojure
+(def loss-and-grad (jax/value-and-grad svm/loss))
+
+(def [params loss]
+  (svm/train-linear-svm
+    {:w (np/zeros [2]) :b (np/array 0)}
+    x y
+    0.01 0.2 20))
+```
+
+The implementation JIT-compiles `value-and-grad`, treats `lambda` and the
+learning rate as traced jax values, regularizes `w` but not the intercept, and
+disposes generated training history while retaining only the current
+params/loss. Open `svm.html` for a browser demonstration using automatic
+backend selection.
+
+The kernel path implements the constrained dense C-SVM dual:
+
+```text
+maximize  1^T alpha - 1/2 (alpha*y)^T K (alpha*y)
+subject   0 <= alpha <= C
+          y^T alpha = 0
+```
+
+`train-dual-svm` uses JIT-compiled projected-gradient ascent. A fixed
+48-iteration bisection projects each candidate onto the box/equality feasible
+set, then `dual-intercept` computes the bias from numerically free support
+vectors. `extract-support-vectors` produces the deployment arrays.
+
+RBF helper functions compute the Gram matrix and kernel
+decision/prediction:
+
+```clojure
+(svm/rbf-gram a b gamma)
+(svm/train-dual-svm initial-alpha gram y c learning-rate epochs)
+(svm/dual-intercept gram trained-alpha y c)
+(svm/extract-support-vectors x y trained-alpha 1e-4)
+(svm/kernel-decision x support-vectors alpha-y intercept gamma)
+(svm/kernel-predict x support-vectors alpha-y intercept gamma)
+```
+
+This is a full dense binary C-SVM formulation with linear/RBF kernels. It uses
+projected gradient rather than LIBSVM's SMO solver, does not provide dual-gap
+certificates or sparse shrinking, and does not bundle multiclass OVO/OVR policy.
+Those production optimizer features should not be confused with the model
+constraints or inference implementation already covered here.
+
 ## Automatic backend selection
 
 Use `init-best` when the application should select the fastest supported

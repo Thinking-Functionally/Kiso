@@ -12,6 +12,7 @@ export default {
       input: {
         main: resolve(import.meta.dirname, 'index.html'),
         gpu: resolve(import.meta.dirname, 'gpu.html'),
+        svm: resolve(import.meta.dirname, 'svm.html'),
       },
     },
   },

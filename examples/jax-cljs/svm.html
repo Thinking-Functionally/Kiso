@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Kiso jax-js SVM</title>
+    <style>
+      body { font: 14px ui-monospace, monospace; margin: 2rem; }
+      pre { white-space: pre-wrap; }
+      #result[data-status="passed"] { color: #087f23; }
+      #result[data-status="failed"] { color: #b42318; }
+    </style>
+  </head>
+  <body>
+    <!--
+      This example trains a primal linear SVM with jax-js. It intentionally uses
+      init-best and a single final readback so it reflects normal GPU application
+      behavior rather than a benchmark-specific backend.
+    -->
+    <h1>Primal linear SVM</h1>
+    <p>JIT hinge loss + L2, trained on four separable points.</p>
+    <pre id="result" data-status="idle">Not started</pre>
+    <script type="module" src="/src/jax/example/svm_main.cljs"></script>
+  </body>
+</html>
