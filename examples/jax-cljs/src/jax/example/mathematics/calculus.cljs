@@ -173,3 +173,39 @@
         (np/exp (np/multiply -0.5 (np/square x)))
         (Math/sqrt (* 2 js/Math.PI))))
     lower upper width))
+
+(defn dual-number
+  "Constructs a D2L dual number a+b*epsilon with epsilon^2=0."
+  [value tangent]
+  {:value value :tangent tangent})
+
+(defn dual-add
+  "Adds dual numbers using tangent addition."
+  [left right]
+  {:value (+ (:value left) (:value right))
+   :tangent (+ (:tangent left) (:tangent right))})
+
+(defn dual-mul
+  "Multiplies dual numbers using the product rule."
+  [left right]
+  {:value (* (:value left) (:value right))
+   :tangent (+ (* (:value left) (:tangent right))
+               (* (:tangent left) (:value right)))})
+
+(defn dual-exp
+  "Applies exp and its derivative to a dual number."
+  [x]
+  (let [value (js/Math.exp (:value x))]
+    {:value value :tangent (* value (:tangent x))}))
+
+(defn dual-sin
+  "Applies sin and its derivative to a dual number."
+  [x]
+  {:value (js/Math.sin (:value x))
+   :tangent (* (js/Math.cos (:value x)) (:tangent x))})
+
+(defn dual-log
+  "Applies log and its derivative to a positive dual number."
+  [x]
+  {:value (js/Math.log (:value x))
+   :tangent (/ (:tangent x) (:value x))})

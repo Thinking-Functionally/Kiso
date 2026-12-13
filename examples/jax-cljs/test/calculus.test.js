@@ -7,6 +7,11 @@ import {
   normal_integral,
   newton_scalar,
   directional_derivative,
+  dual_add,
+  dual_exp,
+  dual_mul,
+  dual_number,
+  dual_sin,
   finite_difference,
   gradient_quadratic,
   graph_output_and_gradient,
@@ -106,6 +111,16 @@ describe('D2L 22 calculus and autodiff', () => {
     expect(pr_str(to_clj(vjp))).toBe('[[3 4]]');
     expect(gaussian).toBeCloseTo(0.682689, 3);
     dispose([x, weights, vjp]);
+  });
+
+  it('implements D2L dual-number forward mode from scratch', () => {
+    const x = dual_number(1.3, 1);
+    const x2 = dual_mul(x, x);
+    const result = dual_add(dual_sin(x2), dual_exp(x));
+    const exact = 2 * 1.3 * Math.cos(1.3 * 1.3) + Math.exp(1.3);
+
+    expect(get(result, keyword('value'))).toBeCloseTo(Math.sin(1.3 * 1.3) + Math.exp(1.3), 12);
+    expect(get(result, keyword('tangent'))).toBeCloseTo(exact, 12);
   });
 });
 
