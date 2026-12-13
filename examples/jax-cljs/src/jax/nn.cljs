@@ -1,4 +1,10 @@
 (ns jax.nn
+  "Ownership-safe neural-network primitives from jax-js.nn.
+
+  Array inputs are retained by the shared call layer and returned activations
+  are owned by the caller. dot-product-attention accepts query, key, and value
+  trees plus an optional options map. Option keys are converted from kebab-case
+  to camelCase, while array-valued options keep their normal reference rules."
   (:require [jax.runtime :as rt]))
 
 (def raw rt/raw-nn)

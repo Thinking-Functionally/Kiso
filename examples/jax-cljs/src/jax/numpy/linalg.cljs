@@ -1,4 +1,10 @@
 (ns jax.numpy.linalg
+  "Linear-algebra operations from jax-js.numpy.linalg.
+
+  Batched matrices and vectors are accepted as jax arrays. Caller arguments are
+  retained, so decomposition and solve operations do not consume references.
+  Outputs are caller-owned and must be disposed, including multi-array outputs
+  such as eigh or svd. Option maps use Kiso keywords with kebab-case keys."
   (:require [jax.runtime :as rt]))
 
 (def raw rt/raw-linalg)

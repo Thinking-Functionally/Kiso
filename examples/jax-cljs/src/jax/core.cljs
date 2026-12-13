@@ -1,4 +1,18 @@
 (ns jax.core
+  "Public lifecycle, transformation, readback, and memory API for jax-js.
+
+  Wrapped calls retain caller-owned arguments. Returned arrays belong to the
+  caller and must be passed to dispose, or created inside scoped so temporary
+  references are released automatically. Scopes are synchronous and must not
+  cross a Promise boundary.
+
+  init-best selects and stores the best available backend in this priority:
+  WebGPU, WASM, WebGL, CPU. Repeated calls share one initialization Promise.
+  init remains available when tests or deployments require an explicit backend.
+
+  Use to-clj for synchronous WASM readback and to-clj-async for GPU readback.
+  Metadata accessors do not consume references. Raw and call are intentional
+  escape hatches for new jax-js APIs that are not yet wrapped."
   (:require [jax.runtime :as rt]))
 
 (def profiler-start rt/profiler-start)

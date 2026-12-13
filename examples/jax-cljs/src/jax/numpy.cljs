@@ -1,4 +1,16 @@
 (ns jax.numpy
+  "Ownership-safe NumPy-style operations over jax-js arrays.
+
+  Array arguments are retained before every wrapped call, so passing an array
+  does not invalidate the caller's reference. Results carry a caller-owned
+  reference and must be disposed directly or returned from jax.core/scoped.
+  Kiso vectors are converted to JS arrays, maps to option objects, and keyword
+  dtype values to jax-js dtype constants.
+
+  Most functions mirror jax-js names. add/subtract/multiply/divide additionally
+  support variadic use; their intermediate values are collected by an internal
+  scope. Use call for an operation that is not explicitly wrapped. raw exposes
+  the original jax-js numpy module for cases where the wrapper is unsuitable."
   (:refer-clojure :exclude [array + - * / < > <= >= max min abs mod])
   (:require [jax.runtime :as rt]))
 
@@ -8,6 +20,10 @@
 (def invoke-method rt/invoke-method)
 
 (defn add
+  "Adds values without consuming array arguments.
+
+  Zero arguments return 0; one argument is returned unchanged. More than two
+  arguments are folded in an internal scope so fold intermediates are disposed."
   ([] 0)
   ([x] x)
   ([x y] (rt/call-numpy "add" x y))
@@ -16,12 +32,14 @@
 (declare negative reciprocal)
 
 (defn subtract
+  "Negates one value or subtracts successive values with scoped intermediates."
   ([x] (negative x))
   ([x y] (rt/call-numpy "subtract" x y))
   ([x y & more]
    (rt/scoped #(reduce subtract (subtract x y) more))))
 
 (defn multiply
+  "Multiplies values without consuming caller arrays; folds inside a scope."
   ([] 1)
   ([x] x)
   ([x y] (rt/call-numpy "multiply" x y))
@@ -29,6 +47,7 @@
    (rt/scoped #(reduce multiply (multiply x y) more))))
 
 (defn divide
+  "Takes a reciprocal for one value or divides successive values with cleanup."
   ([x] (reciprocal x))
   ([x y] (rt/call-numpy "divide" x y))
   ([x y & more]

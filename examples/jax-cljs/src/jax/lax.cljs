@@ -1,4 +1,11 @@
 (ns jax.lax
+  "Ownership-safe low-level GPU-oriented jax-js.lax primitives.
+
+  lhs/rhs shapes, strides, dilation, feature groups, and padding follow the
+  jax-js API. Kiso vectors are converted to JS arrays and option-map keys to
+  camelCase. conv uses JAX NCHW input and OIHW kernel ordering. These operations
+  are suitable inside jit/grad callbacks; all array inputs remain reusable and
+  every returned array belongs to the caller."
   (:require [jax.runtime :as rt]))
 
 (def raw rt/raw-lax)

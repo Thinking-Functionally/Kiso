@@ -1,4 +1,21 @@
 (ns jax.runtime
+  "Internal ownership and JavaScript-boundary implementation for the wrapper.
+
+  jax-js uses move semantics for array arguments: a call decrements every
+  array reference it receives. This layer adds one reference before crossing
+  the boundary, then tracks every result in the active scope. scoped binds a
+  temporary ownership list and disposes values not returned to the caller.
+
+  Pytrees are recursively mapped between Kiso maps/vectors and plain JS
+  objects/arrays. Transform callbacks are lifted in the opposite direction:
+  JS tracer inputs become Kiso trees, and the callback result becomes a JS
+  tree. lower-fn performs the inverse for a transformed callable and forwards
+  dispose when the returned jax-js function owns compiled resources.
+
+  The generic call helpers are the only dynamic JS dispatch point. They retain
+  arguments, convert options, register results, and throw a named error when an
+  export is absent. Public namespaces should prefer explicit wrappers that
+  delegate to these helpers."
   (:require [clojure.string :as str]
             [jax.bridge :as bridge]))
 
@@ -111,7 +128,14 @@
                    (throw error)))]
     (finalize! owned result)))
 
-(defn scoped [f]
+(defn scoped
+  "Runs a synchronous computation and disposes every temporary array it creates.
+
+  Array references present in the returned pytree are transferred to the
+  caller. All other tracked references are disposed, including on exception.
+  Do not let a scope span a Promise; asynchronous continuations execute after
+  the scope has already disposed its temporaries."
+  [f]
   (track! (run-owned (js* "[]") f)))
 
 (defn tree->js [tree]
@@ -184,7 +208,9 @@
       (throw (js/Error. (str "jax-js has no function named " name))))
     (track! (js->tree (.apply f target (into-array (mapv arg->js args)))))))
 
-(defn once-async [f]
+(defn once-async
+  "Wraps an async or sync initializer so all calls share one cached Promise."
+  [f]
   (let [pending (atom nil)]
     (fn [& args]
       (or @pending
@@ -192,7 +218,9 @@
             (reset! pending promise)
             promise)))))
 
-(defn init [& backends]
+(defn init
+  "Initializes explicitly requested jax-js backends and returns a Promise."
+  [& backends]
   (.then
     (.apply bridge/init nil (into-array (mapv name backends)))
     (fn [ds] (mapv keyword ds))))
@@ -219,6 +247,12 @@
   (once-async #(initialize-best preferred-devices)))
 
 (defn init-best
+  "Initializes jax-js, selects the first available backend, and returns it.
+
+  The no-argument priority is [:webgpu :wasm :webgl :cpu]. It is cached as an
+  async singleton, so repeated or concurrent calls return the same Promise.
+  Supplying priority performs a policy-specific initialization without using
+  that default cache. A selected backend becomes jax-js's default device."
   ([] (initialize-best-once))
   ([priority] (initialize-best priority)))
 
@@ -272,16 +306,22 @@
 
 (defn device [x] (keyword (str (.-device x))))
 
-(defn to-clj [tree]
+(defn to-clj
+  "Synchronously reads every jax array leaf without consuming its reference."
+  [tree]
   (tree-map #(if (jax-array? %) (read-array %) %) tree))
 
-(defn lift-fn [f]
+(defn lift-fn
+  "Lifts a Kiso function into the ownership convention expected by transforms."
+  [f]
   (fn [& js-args]
     (let [args (mapv js->tree js-args)
           owned (into-array (array-leaves args))]
       (tree->js (run-owned owned #(apply f args))))))
 
-(defn lower-fn [js-f]
+(defn lower-fn
+  "Lowers a jax-js transformed function to an ownership-safe Kiso callable."
+  [js-f]
   (let [wrapped (fn [& args]
                   (track!
                     (js->tree
@@ -344,7 +384,9 @@
   ([f options]
    (transform bridge/valueAndGrad f options)))
 
-(defn to-clj-async [tree]
+(defn to-clj-async
+  "Asynchronously reads all array leaves and reconstructs the original pytree."
+  [tree]
   (let [xs (leaves tree)
         promises (into-array
                    (mapv

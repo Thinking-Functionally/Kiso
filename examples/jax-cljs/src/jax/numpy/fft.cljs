@@ -1,4 +1,11 @@
 (ns jax.numpy.fft
+  "FFT operations from jax-js.numpy.fft.
+
+  Real-to-complex results are JS objects converted to Kiso maps with :real and
+  :imag array values. Complex inputs and outputs therefore remain pytrees;
+  disposing the returned map disposes both component arrays. Wrapped calls
+  retain their inputs. Arguments and shape/axis vectors are converted to the
+  JS forms expected by jax-js."
   (:require [jax.runtime :as rt]))
 
 (def raw rt/raw-fft)
