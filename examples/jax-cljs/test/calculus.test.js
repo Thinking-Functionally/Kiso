@@ -1,8 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { get, keyword, nth, pr_str } from '@thinking-functionally/kiso/runtime';
 import { dispose, init, to_clj } from '../src/jax/core.cljs';
-import { add, array, divide, square } from '../src/jax/numpy.cljs';
+import { add, array, divide, square, subtract } from '../src/jax/numpy.cljs';
 import {
+  matrix_product_vjp,
+  normal_integral,
+  newton_scalar,
   directional_derivative,
   finite_difference,
   gradient_quadratic,
@@ -90,6 +93,19 @@ describe('D2L 22 calculus and autodiff', () => {
     expect(to_clj(pathwise)).toBeCloseTo(3, 5);
     expect(Number.isFinite(to_clj(score))).toBe(true);
     dispose([samples]);
+  });
+
+  it('checks Newton, matrix VJP, and Gaussian integration', () => {
+    const root = newton_scalar(2, (x) => subtract(square(x), 2), 5);
+    const x = array([[1, 2]]);
+    const weights = array([[3], [4]]);
+    const vjp = matrix_product_vjp(x, weights);
+    const gaussian = normal_integral(-1, 1, 0.002);
+
+    expect(to_clj(root)).toBeCloseTo(Math.sqrt(2), 6);
+    expect(pr_str(to_clj(vjp))).toBe('[[3 4]]');
+    expect(gaussian).toBeCloseTo(0.682689, 3);
+    dispose([x, weights, vjp]);
   });
 });
 

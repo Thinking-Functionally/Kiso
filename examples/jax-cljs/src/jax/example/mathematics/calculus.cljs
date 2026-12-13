@@ -146,3 +146,30 @@
   [noise theta]
   (jax/scoped
     #(np/mean (np/multiply 2 (np/add theta noise)))))
+
+(defn newton-scalar
+  "Newton iteration x-f(x)/f'(x), with exact reverse-mode derivative."
+  [initial f iterations]
+  (let [derivative (jax/grad f)
+        x0 (np/array initial)]
+    (loop [x x0 index 0]
+      (if (>= index iterations)
+        x
+        (let [next-x (np/subtract x (np/divide (f x) (derivative x)))]
+          (jax/dispose x)
+          (recur next-x (inc index)))))))
+
+(defn matrix-product-vjp
+  "Gradient w.r.t. X of sum(XW), namely 1*W^T."
+  [x weights]
+  ((jax/grad (fn [matrix] (np/sum (np/matmul matrix weights)))) x))
+
+(defn normal-integral
+  "Riemann integral of the standard-normal density on [lower,upper]."
+  [lower upper width]
+  (left-riemann-sum
+    (fn [x]
+      (np/divide
+        (np/exp (np/multiply -0.5 (np/square x)))
+        (Math/sqrt (* 2 js/Math.PI))))
+    lower upper width))
