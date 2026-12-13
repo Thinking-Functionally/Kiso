@@ -121,3 +121,20 @@
   (jax/grad
     (fn [rate step-size]
       (neural-ode-one-step-loss rate step-size))))
+
+(defn ou-variance-evolution
+  "Exact OU/Fokker-Planck variance under dX=-theta*X dt+sigma dW.
+
+  v(t+h)=e^(-2theta h)v(t)+sigma^2(1-e^(-2theta h))/(2theta)."
+  [initial-variance theta sigma step-size]
+  (jax/scoped
+    (fn []
+      (let [decay (np/exp (np/multiply -2 theta step-size))
+            stationary (np/divide (np/square sigma) (np/multiply 2 theta))]
+        (np/add (np/multiply decay initial-variance)
+                (np/multiply stationary (np/subtract 1 decay)))))))
+
+(defn gaussian-score
+  "Score derivative of log density N(0,variance): -x/variance."
+  [x variance]
+  (np/divide (np/negative x) variance))

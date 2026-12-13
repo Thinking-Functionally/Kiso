@@ -4,6 +4,8 @@ import { dispose, init, to_clj } from '../src/jax/core.cljs';
 import { array } from '../src/jax/numpy.cljs';
 import {
   flow_matching_loss,
+  gaussian_score,
+  ou_variance_evolution,
   euler_maruyama_step,
   euler_step,
   exponential_decay,
@@ -78,5 +80,14 @@ describe('D2L 26 dynamics and flows', () => {
     expect(to_clj(flowLoss)).toBeCloseTo(0, 5);
     expect(to_clj(neuralGradient)).toBeCloseTo(-0.09789824, 5);
     dispose([stable, ou, source, target, flowLoss, neuralGradient]);
+  });
+
+  it('tracks OU Fokker-Planck variance and Gaussian score', () => {
+    const stateVariance = ou_variance_evolution(0, 1, 1, 0.5);
+    const score = gaussian_score(array([1, -1]), stateVariance);
+
+    expect(to_clj(stateVariance)).toBeCloseTo((1 - Math.exp(-1)) / 2, 6);
+    expect(nth(to_clj(score), 0)).toBeCloseTo(-2 / (1 - Math.exp(-1)), 6);
+    dispose([stateVariance, score]);
   });
 });
