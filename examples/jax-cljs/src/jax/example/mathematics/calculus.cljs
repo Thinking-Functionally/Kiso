@@ -209,3 +209,15 @@
   [x]
   {:value (js/Math.log (:value x))
    :tangent (/ (:tangent x) (:value x))})
+
+(defn leibniz-uniform-derivative
+  "Derivative pieces for E[X], X~Uniform(0,theta).
+
+  The integrand is x/theta, so differentiating only inside the integral gives
+  -1/2; the moving upper boundary contributes +1. Their sum is the true +1/2."
+  [theta]
+  (let [interior (- (/ theta (* 2 theta)))
+        boundary (/ theta theta)]
+    {:interior interior
+     :boundary boundary
+     :total (+ interior boundary)}))

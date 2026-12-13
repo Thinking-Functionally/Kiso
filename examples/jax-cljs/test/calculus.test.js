@@ -19,6 +19,7 @@ import {
   left_riemann_sum,
   jacobian_rotation,
   logsumexp_gradient,
+  leibniz_uniform_derivative,
   relu_network_gradient,
   score_function_estimate,
   softplus_derivatives,
@@ -121,6 +122,13 @@ describe('D2L 22 calculus and autodiff', () => {
 
     expect(get(result, keyword('value'))).toBeCloseTo(Math.sin(1.3 * 1.3) + Math.exp(1.3), 12);
     expect(get(result, keyword('tangent'))).toBeCloseTo(exact, 12);
+  });
+
+  it('adds the moving-boundary term from the Leibniz rule', () => {
+    const derivative = leibniz_uniform_derivative(2);
+    expect(get(derivative, keyword('interior'))).toBeCloseTo(-0.5, 12);
+    expect(get(derivative, keyword('boundary'))).toBeCloseTo(1, 12);
+    expect(get(derivative, keyword('total'))).toBeCloseTo(0.5, 12);
   });
 });
 
