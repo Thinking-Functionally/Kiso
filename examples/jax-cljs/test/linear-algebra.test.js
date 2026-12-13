@@ -7,6 +7,8 @@ import {
   cauchy_margin,
   compose_maps,
   gershgorin_radii,
+  matrix_power_vector,
+  pseudoresolvent_norm,
   eigenpair_residual,
   hyperplane_distance,
   inverse_roundtrip,
@@ -127,6 +129,17 @@ describe('D2L 21 linear algebra', () => {
     expect(nth(to_clj(afterFifty), 0)).toBeCloseTo(1 / 3, 6);
     expect(nth(to_clj(afterFifty), 1)).toBeCloseTo(2 / 3, 6);
     dispose([p, stationary, decaying, initial, stationaryResidual, decayingResidual, afterFifty]);
+  });
+
+  it('exposes non-normal transient growth despite stable eigenvalues', () => {
+    const jordan = array([[0.99, 10], [0, 0.99]]);
+    const initial = array([0, 1]);
+    const transient = matrix_power_vector(jordan, initial, 50);
+    const norm = pseudoresolvent_norm(jordan, 0.5);
+
+    expect(to_clj(nth(to_clj(transient), 0))).toBeGreaterThan(1);
+    expect(to_clj(norm)).toBeGreaterThan(1);
+    dispose([jordan, initial, transient, norm]);
   });
 });
 

@@ -138,6 +138,20 @@
         (when (pos? index) (jax/dispose v))
         (recur next-v (inc index))))))
 
+(defn matrix-power-vector
+  "Applies the same matrix repeatedly to expose transient behavior."
+  [matrix vector exponent]
+  (markov-power matrix vector exponent))
+
+(defn pseudoresolvent-norm
+  "Returns ||(A-zI)^-1||_2=1/sigma_min(A-zI) for a real z."
+  [matrix z]
+  (let [shifted (np/subtract matrix
+                            (np/multiply z (np/identity (count (jax/shape matrix)))))
+        [_ singular-values _] (linalg/svd shifted)]
+    (jax/scoped
+      #(np/divide 1 (np/min singular-values)))))
+
 (defn gershgorin-radii
   "Returns each row's off-diagonal absolute-value sum."
   [matrix]
