@@ -8,7 +8,8 @@
   dominant-eigenpair experiment is implemented with matrix-vector products."
   (:require [jax.core :as jax]
             [jax.numpy :as np]
-            [jax.numpy.linalg :as linalg]))
+            [jax.numpy.linalg :as linalg]
+            [jax.random :as random]))
 
 (defn vector-geometry
   "Returns dot-product length facts used throughout D2L 21.1."
@@ -38,6 +39,33 @@
             coordinates (linalg/solve (np/matmul basis-t basis)
                                       (np/matmul basis-t v))]
         (np/matmul basis coordinates)))))
+
+(defn random-cosine-magnitude
+  "Mean |cos(u,v)| for seeded standard-normal vectors in R^d.
+
+  D2L predicts typical magnitude 1/sqrt(d). Random generation, normalization,
+  and reduction stay on the selected backend; only the final scalar is read."
+  [sample-count dimension]
+  (let [a (random/normal (random/key 11) [sample-count dimension])
+        b (random/normal (random/key 29) [sample-count dimension])
+        result (jax/scoped
+                 (fn []
+                   (let [dots (np/sum (np/multiply a b) 1)
+                         norms (np/multiply
+                                 (np/sqrt (np/sum (np/square a) 1))
+                                 (np/sqrt (np/sum (np/square b) 1)))]
+                     (np/mean (np/abs (np/divide dots norms))))))]
+    (let [value (jax/to-clj result)]
+      (jax/dispose [a b result])
+      value)))
+
+(defn orthogonality-residual
+  "Reports ||Qx||^2-||x||^2; zero for an orthogonal Q."
+  [matrix point]
+  (jax/scoped
+    #(let [transformed (np/matmul matrix point)]
+       (np/subtract (np/dot transformed transformed)
+                    (np/dot point point)))))
 
 (defn hyperplane-distance
   "Signed Euclidean distance (normal.point+bias)/||normal||."

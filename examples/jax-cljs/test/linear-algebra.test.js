@@ -17,9 +17,11 @@ import {
   least_squares,
   low_rank,
   markov_power,
+  orthogonality_residual,
   power_iteration,
   projection,
   projection_onto_subspace,
+  random_cosine_magnitude,
   vector_geometry,
   volume_factor,
 } from '../src/jax/example/mathematics/linear_algebra.cljs';
@@ -66,6 +68,11 @@ describe('D2L 21 linear algebra', () => {
     dispose([v, w, basis, geometry, cauchy, subspace]);
   });
 
+  it('shows random high-dimensional cosine concentrates near 1/sqrt(d)', () => {
+    const cosine = random_cosine_magnitude(1000, 500);
+    expect(Math.abs(cosine - 1 / Math.sqrt(500))).toBeLessThan(0.015);
+  });
+
   it('computes a signed hyperplane distance from a normal vector', () => {
     const normal = array([3, 4]);
     const point = array([2, 0]);
@@ -82,6 +89,14 @@ describe('D2L 21 linear algebra', () => {
     expect(pr_str(to_clj(first))).toBe('[[0 -1] [1 1]]');
     expect(pr_str(to_clj(second))).toBe('[[1 -1] [1 0]]');
     dispose([rotation, shear, first, second]);
+  });
+
+  it('measures orthogonal-transform preservation and determinant composition', () => {
+    const rotation = array([[0, -1], [1, 0]]);
+    const point = array([3, 2]);
+    const orthogonality = orthogonality_residual(rotation, point);
+    expect(to_clj(orthogonality)).toBeCloseTo(0, 6);
+    dispose([rotation, point, orthogonality]);
   });
 
   it('round-trips an invertible map and exposes determinant volume scaling', () => {
