@@ -58,3 +58,91 @@
                              0.5
                              (np/dot delta (np/matmul hessian delta)))]
         (np/add (quadratic center) linear quadratic-term)))))
+
+(defn softplus
+  "Softplus log(1+exp(x)), implemented with jax operations."
+  [x]
+  (np/log (np/add 1 (np/exp x))))
+
+(defn softplus-derivatives
+  "Returns first and second derivatives of softplus at x."
+  [x]
+  (let [first ((jax/grad softplus) x)
+        second ((jax/grad (jax/grad softplus)) x)]
+    {:first first :second second}))
+
+(defn logsumexp
+  "Basic log-sum-exp; use a stable max-shift in numerically extreme workloads."
+  [x]
+  (np/log (np/sum (np/exp x))))
+
+(def logsumexp-gradient
+  "Gradient of log-sum-exp, equal to softmax."
+  (jax/grad logsumexp))
+
+(defn- index32 [values index]
+  (np/reshape
+    (np/call "take" values (np/array [index] {:dtype :int32}))
+    []))
+
+(defn graph-output
+  "D2L 22.3 scalar path graph over four inputs."
+  [inputs]
+  (let [w (index32 inputs 0)
+        x (index32 inputs 1)
+        y (index32 inputs 2)
+        z (index32 inputs 3)
+        a (np/square (np/add w x y z))
+        b (np/square (np/subtract (np/add w x) (np/add y z)))
+        u (np/square (np/add a b))
+        v (np/square (np/subtract a b))]
+    (np/square (np/add u v))))
+
+(def graph-gradient (jax/grad graph-output))
+
+(defn graph-output-and-gradient
+  "Returns graph output and reverse-mode gradient together."
+  [inputs]
+  [(graph-output inputs) (graph-gradient inputs)])
+
+(defn relu-network-output
+  "D2L 22.4 two-input, two-ReLU-unit, one-output network."
+  [x]
+  (jax/scoped
+    (fn []
+      (let [w1 (np/array [[1 2] [3 -1]])
+            bias (np/array [0 -4])
+            w2 (np/array [2 -1])]
+        (np/dot w2 (np/maximum 0 (np/add (np/matmul w1 x) bias)))))))
+
+(def relu-network-gradient
+  "Input gradient of the ReLU network; zero derivative is used at inactive units."
+  (jax/grad relu-network-output))
+
+(defn left-riemann-sum
+  "Numerically integrates f on [a,b] with left-endpoint rectangles.
+
+  This is a host-controlled experiment; the vectorized function evaluation and
+  reduction remain on jax-js. The returned JS number is a reporting readback."
+  [f a b width]
+  (let [count (js/Math.round (/ (- b a) width))
+        grid (np/linspace a (np/subtract b width) count)
+        result (np/multiply width (np/sum (f grid)))]
+    (let [value (jax/to-clj result)]
+      (jax/dispose [grid result])
+      value)))
+
+(defn score-function-estimate
+  "Single-batch REINFORCE-style estimate for E[X^2], X=theta+Z."
+  [noise theta]
+  (jax/scoped
+    (fn []
+      (let [samples (np/add theta noise)
+            score (np/subtract samples theta)]
+        (np/mean (np/multiply (np/square samples) score))))))
+
+(defn pathwise-estimate
+  "Reparameterized gradient estimate mean(2(theta+Z))."
+  [noise theta]
+  (jax/scoped
+    #(np/mean (np/multiply 2 (np/add theta noise)))))
