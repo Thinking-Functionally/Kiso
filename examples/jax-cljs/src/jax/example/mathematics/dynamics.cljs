@@ -56,3 +56,37 @@
         (euler-step drift state step-size)
         (np/multiply (np/multiply diffusion (np/sqrt step-size))
                      standard-noise)))))
+
+(defn stability-multiplier
+  "Euler amplification factor 1+h*lambda for a linear mode."
+  [eigenvalue step-size]
+  (np/add 1 (np/multiply eigenvalue step-size)))
+
+(defn ou-exact-step
+  "Mean transition for OU: mu+(x0-mu)*exp(-theta*h)."
+  [state theta long-run-mean step-size]
+  (jax/scoped
+    #(np/add long-run-mean
+       (np/multiply (np/subtract state long-run-mean)
+                    (np/exp (np/negative (np/multiply theta step-size)))))))
+
+(defn flow-matching-loss
+  "Zero-noise transport loss for straight-line source-target velocity."
+  [source target]
+  (jax/scoped
+    (fn []
+      (let [velocity (np/subtract target source)
+            prediction velocity]
+        (np/mean (np/square (np/subtract prediction velocity)))))))
+
+(defn- neural-ode-loss [rate _steps step-size]
+  (let [initial (np/array [1])
+        field (fn [x _time] (np/multiply rate x))
+        final (rk4-step field initial step-size)]
+    (np/sum (np/square (np/subtract final 1.5)))))
+
+(def neural-ode-rate-gradient
+  "Gradient through one RK4 step of a neural-ODE-style solve."
+  (jax/grad
+    (fn [rate steps step-size]
+      (neural-ode-loss rate steps step-size))))

@@ -3,12 +3,16 @@ import { nth, pr_str } from '@thinking-functionally/kiso/runtime';
 import { dispose, init, to_clj } from '../src/jax/core.cljs';
 import { array } from '../src/jax/numpy.cljs';
 import {
+  flow_matching_loss,
   euler_maruyama_step,
   euler_step,
   exponential_decay,
   integrate,
+  neural_ode_rate_gradient,
+  ou_exact_step,
   rotation_field,
   rk4_step,
+  stability_multiplier,
 } from '../src/jax/example/mathematics/dynamics.cljs';
 
 beforeAll(() => init('wasm'));
@@ -37,5 +41,20 @@ describe('D2L 26 dynamics and flows', () => {
     expect(Math.hypot(nth(end, 0), nth(end, 1))).toBeCloseTo(1, 2);
     expect(nth(to_clj(sde), 0)).toBeCloseTo(1.958113883, 5);
     dispose([initial, orbit, state, noise, sde]);
+  });
+
+  it('checks linear stability, OU transition, and flow/Neural ODE gradients', () => {
+    const stable = stability_multiplier(-10, 0.05);
+    const ou = ou_exact_step(array(2), 1, 0, 0.1);
+    const source = array([1, 2]);
+    const target = array([3, 4]);
+    const flowLoss = flow_matching_loss(source, target);
+    const neuralGradient = neural_ode_rate_gradient(array(0.2), 4, 0.1);
+
+    expect(to_clj(stable)).toBeCloseTo(0.5, 6);
+    expect(to_clj(ou)).toBeCloseTo(2 * Math.exp(-0.1), 5);
+    expect(to_clj(flowLoss)).toBeCloseTo(0, 5);
+    expect(Number.isFinite(to_clj(neuralGradient))).toBe(true);
+    dispose([stable, ou, source, target, flowLoss, neuralGradient]);
   });
 });
