@@ -71,3 +71,30 @@
       (let [positive (np/diag similarities)
             log-partition (np/log (np/sum (np/exp similarities) 1))]
         (np/mean (np/subtract log-partition positive))))))
+
+(defn wasserstein-1d
+  "Empirical 1D W1 distance: mean absolute quantile difference."
+  [source target]
+  (jax/scoped
+    #(np/mean (np/abs (np/subtract (np/sort source) (np/sort target))))))
+
+(defn score-matching-1d
+  "1D Hyvärinen objective for linear score s(x)=alpha*x: 0.5*s^2+s'."
+  [samples alpha]
+  (jax/scoped
+    (fn []
+      (let [score (np/multiply alpha samples)]
+        (np/mean (np/add (np/multiply 0.5 (np/square score)) alpha))))))
+
+(defn fano-bound
+  "Fano lower bound H_b(error)+error*log(classes-1) for a classifier."
+  [error-rate classes]
+  (jax/scoped
+    (fn []
+      (let [success (np/subtract 1 error-rate)
+            entropy-value (np/negative
+                            (np/add
+                              (np/multiply error-rate (safe-log error-rate))
+                              (np/multiply success (safe-log success))))]
+        (np/add entropy-value
+                (np/multiply error-rate (np/log (np/subtract classes 1))))))))

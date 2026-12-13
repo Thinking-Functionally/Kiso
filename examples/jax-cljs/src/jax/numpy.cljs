@@ -11,7 +11,7 @@
   support variadic use; their intermediate values are collected by an internal
   scope. Use call for an operation that is not explicitly wrapped. raw exposes
   the original jax-js numpy module for cases where the wrapper is unsuitable."
-  (:refer-clojure :exclude [array + - * / < > <= >= max min abs mod identity])
+  (:refer-clojure :exclude [array + - * / < > <= >= max min abs mod identity sort])
   (:require [jax.runtime :as rt]))
 
 (def raw rt/raw-numpy)
@@ -120,6 +120,8 @@
 (defn squeeze [& args] (apply rt/call-numpy "squeeze" args))
 (defn expand-dims [& args] (apply rt/call-numpy "expandDims" args))
 (defn broadcast-to [& args] (apply rt/call-numpy "broadcastTo" args))
+(defn sort [& args] (apply rt/call-numpy "sort" args))
+
 (defn tile [& args] (apply rt/call-numpy "tile" args))
 (defn split [& args] (apply rt/call-numpy "split" args))
 (defn astype [& args] (apply rt/call-numpy "astype" args))
