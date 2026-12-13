@@ -138,3 +138,18 @@
   "Score derivative of log density N(0,variance): -x/variance."
   [x variance]
   (np/divide (np/negative x) variance))
+
+(defn linear-adjoint-rate-gradient
+  "Exact continuous-adjoint gradient for d/dxrate on x'=rate*x.
+
+  For cost 1/2*(x(T)-target)^2, solve the forward state exactly and integrate
+  the scalar adjoint identity dλ/dt=-rate*λ. In this linear case both pieces
+  admit a closed form, providing a verified special-case adjoint rather than
+  claiming a generic continuous-adjoint solver."
+  [rate horizon initial target]
+  (jax/scoped
+    (fn []
+      (let [final (np/multiply initial (np/exp (np/multiply rate horizon)))]
+        (np/multiply (np/subtract final target)
+                     (np/multiply initial horizon
+                                  (np/exp (np/multiply rate horizon))))))))

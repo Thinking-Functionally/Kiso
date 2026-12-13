@@ -10,6 +10,7 @@ import {
   gaussian_mle,
   gaussian_naive_bayes,
   mixture_em_step,
+  metropolis_normal_step,
   hoeffding_tail_bound,
   sample_moments,
   standard_error,
@@ -83,6 +84,13 @@ describe('D2L 24 probability and statistics', () => {
     expect(nth(to_clj(get(em, keyword('means'))), 0)).toBeCloseTo(0.1, 1);
     expect(nth(to_clj(get(em, keyword('means'))), 1)).toBeCloseTo(9.9, 1);
     dispose([point, logPdf, logPmf, samples, interval, observations, em]);
+  });
+
+  it('performs a deterministic Metropolis-Hastings kernel step', () => {
+    const accepted = metropolis_normal_step(0, 0.5, 0.5);
+    const rejected = metropolis_normal_step(0, 5, 0.99);
+    expect(accepted).toBe(0.5);
+    expect(rejected).toBe(0);
   });
 });
 

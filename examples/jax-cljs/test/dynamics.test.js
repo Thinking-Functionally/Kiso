@@ -5,6 +5,7 @@ import { array } from '../src/jax/numpy.cljs';
 import {
   flow_matching_loss,
   gaussian_score,
+  linear_adjoint_rate_gradient,
   ou_variance_evolution,
   euler_maruyama_step,
   euler_step,
@@ -89,5 +90,13 @@ describe('D2L 26 dynamics and flows', () => {
     expect(to_clj(stateVariance)).toBeCloseTo((1 - Math.exp(-1)) / 2, 6);
     expect(nth(to_clj(score), 0)).toBeCloseTo(-2 / (1 - Math.exp(-1)), 6);
     dispose([stateVariance, score]);
+  });
+
+  it('checks a closed-form continuous adjoint gradient for a linear ODE', () => {
+    const gradient = linear_adjoint_rate_gradient(0.2, 1.5, 1, 1);
+    const terminal = Math.exp(0.2 * 1.5);
+    const direct = (terminal - 1) * terminal * 1.5;
+    expect(to_clj(gradient)).toBeCloseTo(direct, 6);
+    dispose(gradient);
   });
 });

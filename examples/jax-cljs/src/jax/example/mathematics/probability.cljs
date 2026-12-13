@@ -178,3 +178,13 @@
         {:responsibilities responsibilities
          :means next-means
          :weights next-weights}))))
+
+(defn metropolis-normal-step
+  "One symmetric-proposal Metropolis step targeting N(0,1).
+
+  accept-uniform is supplied explicitly to make the kernel deterministic in
+  tests. Production callers can draw it from a uniform random sampler."
+  [current proposal accept-uniform]
+  (let [log-ratio (* -0.5 (- (* proposal proposal) (* current current)))
+        acceptance (min 1.0 (js/Math.exp log-ratio))]
+    (if (< accept-uniform acceptance) proposal current)))
