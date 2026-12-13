@@ -3,7 +3,10 @@ import { nth, pr_str } from '@thinking-functionally/kiso/runtime';
 import { dispose, init, to_clj } from '../src/jax/core.cljs';
 import { array } from '../src/jax/numpy.cljs';
 import {
+  adam_step,
+  convexity_gap,
   gradient_descent_step,
+  kkt_residual,
   momentum_step,
   narrow_quadratic,
   newton_step,
@@ -38,6 +41,21 @@ describe('D2L 23 optimization', () => {
     const projected = project_nonnegative(point);
     expect(pr_str(to_clj(projected))).toBe('[0 3]');
     dispose([point, projected]);
+  });
+
+  it('checks convexity, KKT projection, and Adam per-coordinate scaling', () => {
+    const point = array([-2, 3]);
+    const other = array([4, -1]);
+    const gap = convexity_gap(point, other, 0.25);
+    const kkt = kkt_residual(point);
+    const m = array([0, 0]);
+    const v = array([0, 0]);
+    const adam = adam_step(point, m, v, 0.1, 0.9, 0.999, 1, 1e-8);
+
+    expect(to_clj(gap)).toBeGreaterThanOrEqual(0);
+    expect(to_clj(kkt)).toBeCloseTo(0, 5);
+    expect(pr_str(to_clj(nth(adam, 0)))).toBe('[-1.8999993801116943 2.8999993801116943]');
+    dispose([point, other, gap, kkt, m, v, adam]);
   });
 });
 

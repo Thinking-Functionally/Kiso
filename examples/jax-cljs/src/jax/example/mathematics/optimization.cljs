@@ -49,3 +49,44 @@
   "Euclidean projection onto the convex orthant x>=0."
   [point]
   (np/maximum 0 point))
+
+(defn convexity-gap
+  "Returns theta*f(x)+(1-theta)*f(y)-f(theta*x+(1-theta)*y)."
+  [x y theta]
+  (jax/scoped
+    (fn []
+      (let [mixture (np/add (np/multiply theta x)
+                            (np/multiply (np/subtract 1 theta) y))]
+        (np/subtract
+          (np/add (np/multiply theta (narrow-quadratic x))
+                  (np/multiply (np/subtract 1 theta) (narrow-quadratic y)))
+          (narrow-quadratic mixture))))))
+
+(defn kkt-residual
+  "KKT complementary-slackness residual for projection onto x>=0."
+  [point]
+  (jax/scoped
+    (fn []
+      (let [projected (project-nonnegative point)
+            multiplier (np/subtract projected point)]
+        (np/sum (np/abs (np/multiply projected multiplier)))))))
+
+(defn adam-step
+  "One Adam update returning [parameters, first-moment, second-moment]."
+  [point first-moment second-moment learning-rate beta1 beta2 step epsilon]
+  (jax/scoped
+    (fn []
+      (let [gradient (narrow-gradient point)
+            next-m (np/add (np/multiply beta1 first-moment)
+                           (np/multiply (np/subtract 1 beta1) gradient))
+            next-v (np/add (np/multiply beta2 second-moment)
+                           (np/multiply (np/subtract 1 beta2)
+                                        (np/square gradient)))
+            m-hat (np/divide next-m (- 1 (Math/pow beta1 step)))
+            v-hat (np/divide next-v (- 1 (Math/pow beta2 step)))
+            next-point (np/subtract
+                         point
+                         (np/divide
+                           (np/multiply learning-rate m-hat)
+                           (np/add (np/sqrt v-hat) epsilon)))]
+        [next-point next-m next-v]))))
