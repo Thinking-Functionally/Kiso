@@ -7,10 +7,12 @@ import {
   cauchy_margin,
   compose_maps,
   gershgorin_radii,
+  eigenpair_residual,
   hyperplane_distance,
   inverse_roundtrip,
   least_squares,
   low_rank,
+  markov_power,
   power_iteration,
   projection,
   projection_onto_subspace,
@@ -109,6 +111,22 @@ describe('D2L 21 linear algebra', () => {
     expect(pr_str(to_clj(get(approximation, keyword('matrix'))))).toBe('[[3 0] [0 0]]');
     expect(to_clj(get(approximation, keyword('relative-error')))).toBeCloseTo(2 / Math.sqrt(13), 5);
     dispose([matrix, approximation]);
+  });
+
+  it('checks eigendirections and Markov power convergence', () => {
+    const p = array([[0.5, 0.25], [0.5, 0.75]]);
+    const stationary = array([1, 2]);
+    const decaying = array([1, -1]);
+    const initial = array([1, 0]);
+    const stationaryResidual = eigenpair_residual(p, stationary, 1);
+    const decayingResidual = eigenpair_residual(p, decaying, 0.25);
+    const afterFifty = markov_power(p, initial, 50);
+
+    expect(to_clj(stationaryResidual)).toBeCloseTo(0, 6);
+    expect(to_clj(decayingResidual)).toBeCloseTo(0, 6);
+    expect(nth(to_clj(afterFifty), 0)).toBeCloseTo(1 / 3, 6);
+    expect(nth(to_clj(afterFifty), 1)).toBeCloseTo(2 / 3, 6);
+    dispose([p, stationary, decaying, initial, stationaryResidual, decayingResidual, afterFifty]);
   });
 });
 

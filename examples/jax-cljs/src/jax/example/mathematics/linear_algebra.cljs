@@ -101,6 +101,24 @@
          :max-normal-equation-residual
          (np/max (np/abs normal-equation-residual))}))))
 
+(defn eigenpair-residual
+  "Returns ||A v-lambda v||, a direct eigenpair equation check."
+  [matrix vector eigenvalue]
+  (jax/scoped
+    #(linalg/norm
+       (np/subtract (np/matmul matrix vector)
+                    (np/multiply eigenvalue vector)))))
+
+(defn markov-power
+  "Applies a Markov matrix k times, disposing each prior intermediate state."
+  [matrix initial iterations]
+  (loop [state initial index 0]
+    (if (>= index iterations)
+      state
+      (let [next-state (np/matmul matrix state)]
+        (when (pos? index) (jax/dispose state))
+        (recur next-state (inc index))))))
+
 (defn power-iteration
   "Estimates a dominant eigenpair using normalized matrix-vector products.
 
