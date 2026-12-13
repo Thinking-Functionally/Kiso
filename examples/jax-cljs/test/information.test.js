@@ -4,8 +4,12 @@ import { array } from '../src/jax/numpy.cljs';
 import {
   cross_entropy,
   entropy,
+  infonce_loss,
+  jensen_shannon,
   kl_divergence,
   mutual_information,
+  perplexity,
+  total_variation,
 } from '../src/jax/example/mathematics/information.cljs';
 
 beforeAll(() => init('wasm'));
@@ -27,5 +31,26 @@ describe('D2L 25 information theory', () => {
     const joint = array([[0.25, 0.25], [0.25, 0.25]]);
     expect(to_clj(mutual_information(joint))).toBeCloseTo(0, 5);
     dispose(joint);
+  });
+
+  it('connects perplexity, JS divergence, and total variation', () => {
+    const p = array([0.5, 0.5]);
+    const q = array([1, 0]);
+    const pp = perplexity(p, q);
+    const tv = total_variation(p, q);
+    const js = jensen_shannon(p, q);
+
+    expect(Number.isFinite(to_clj(pp))).toBe(true);
+    expect(to_clj(tv)).toBeCloseTo(0.5, 6);
+    expect(to_clj(js)).toBeGreaterThanOrEqual(0);
+    dispose([p, q, pp, tv, js]);
+  });
+
+  it('computes a stable InfoNCE loss and mutual-information lower bound', () => {
+    const similarities = array([[2, 0.2], [0.1, 1.8]]);
+    const loss = infonce_loss(similarities);
+    expect(to_clj(loss)).toBeLessThan(0.5);
+    expect(Math.log(2) - to_clj(loss)).toBeGreaterThanOrEqual(0);
+    dispose([similarities, loss]);
   });
 });

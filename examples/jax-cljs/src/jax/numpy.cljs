@@ -108,6 +108,8 @@
 
 (defn matmul [x y] (rt/call-numpy "matmul" x y))
 (defn dot [x y] (rt/call-numpy "dot" x y))
+(defn diag [& args] (apply rt/call-numpy "diag" args))
+
 (defn outer [x y] (rt/call-numpy "outer" x y))
 (defn tensordot [& args] (apply rt/call-numpy "tensordot" args))
 (defn einsum [& args] (apply rt/call-numpy "einsum" args))

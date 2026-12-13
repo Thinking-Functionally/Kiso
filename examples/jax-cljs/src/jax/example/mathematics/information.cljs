@@ -43,3 +43,31 @@
             independent (np/multiply px-expanded py-expanded)
             ratio (np/divide joint (np/maximum independent epsilon))]
         (np/sum (np/multiply joint (safe-log ratio)))))))
+
+(defn perplexity
+  "exp(H(p,q)), the equivalent uniform vocabulary size for cross-entropy."
+  [p q]
+  (np/exp (cross-entropy p q)))
+
+(defn total-variation
+  "Bounded distance 1/2*sum |p-q|."
+  [p q]
+  (jax/scoped #(np/multiply 0.5 (np/sum (np/abs (np/subtract p q))))))
+
+(defn jensen-shannon
+  "Symmetric, bounded Jensen-Shannon divergence with log base e."
+  [p q]
+  (jax/scoped
+    (fn []
+      (let [m (np/multiply 0.5 (np/add p q))]
+        (np/multiply 0.5
+          (np/add (kl-divergence p m) (kl-divergence q m)))))))
+
+(defn infonce-loss
+  "Mean softmax cross-entropy for paired positives on the matrix diagonal."
+  [similarities]
+  (jax/scoped
+    (fn []
+      (let [positive (np/diag similarities)
+            log-partition (np/log (np/sum (np/exp similarities) 1))]
+        (np/mean (np/subtract log-partition positive))))))
