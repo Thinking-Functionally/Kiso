@@ -16,6 +16,40 @@ The wrapper implementation is in `src/jax/` and is written in Kiso
 ClojureScript. `src/jax/bridge.js` only re-exports the npm package because Kiso
 does not currently compile string module specs in `:require`.
 
+## Automatic backend selection
+
+Use `init-best` when the application should select the fastest supported
+backend:
+
+```clojure
+(-> (jax/init-best)
+    (.then
+      (fn [backend]
+        (println "selected backend:" backend))))
+```
+
+The default priority is:
+
+```text
+WebGPU → WASM → WebGL → CPU
+```
+
+Initialization is an async singleton. Concurrent and later calls to
+`init-best` share the same Promise and do not repeatedly initialize jax-js.
+
+An explicit priority can still be supplied:
+
+```clojure
+(jax/init-best [:webgl :wasm])
+```
+
+Use `init` only when the backend must be fixed, for example in correctness
+tests:
+
+```clojure
+(jax/init :wasm)
+```
+
 ## Run
 
 ```bash

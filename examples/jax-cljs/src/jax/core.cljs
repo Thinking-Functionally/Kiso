@@ -14,6 +14,10 @@
 (def raw-lax rt/raw-lax)
 
 (def raw rt/raw)
+(def init-best rt/init-best)
+
+(def once-async rt/once-async)
+
 (def init rt/init)
 (def dispose rt/dispose)
 (def retain rt/retain-tree)

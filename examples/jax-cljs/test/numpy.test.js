@@ -7,6 +7,8 @@ import {
   devices,
   dispose,
   dtype,
+  init_best as initBest,
+  once_async as onceAsync,
   init,
   item,
   shape,
@@ -67,6 +69,31 @@ describe('jax.numpy wrapper', () => {
     expect(moved).toBe(x);
     expect(x.refCount).toBe(2);
     dispose([x, moved]);
+  });
+
+  it('selects the best available backend with a safe default priority', async () => {
+    const firstInitialization = initBest();
+    const repeatedInitialization = initBest();
+    expect(firstInitialization).toBe(repeatedInitialization);
+    const selected = await firstInitialization;
+
+    expect(['webgpu', 'wasm', 'webgl', 'cpu']).toContain(selected.name);
+    expect(default_device()).toBe(selected);
+  });
+
+  it('runs an async singleton only once and shares its promise', async () => {
+    let calls = 0;
+    const initialize = onceAsync(async () => {
+      calls += 1;
+      return 'ready';
+    });
+
+    const first = initialize();
+    const second = initialize();
+
+    expect(first).toBe(second);
+    expect(await first).toBe('ready');
+    expect(calls).toBe(1);
   });
 });
 

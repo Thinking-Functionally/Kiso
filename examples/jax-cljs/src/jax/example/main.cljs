@@ -4,9 +4,10 @@
             [jax.numpy :as np]))
 
 (defn start []
-  (-> (jax/init :wasm)
+  (-> (jax/init-best)
       (.then
-       (fn [_]
+       (fn [backend]
+         (println "jax-js backend:" (name backend))
          (let [params {:w (np/array [[0]])
                        :b (np/array [0])}
                xs (np/array [[0] [1]])

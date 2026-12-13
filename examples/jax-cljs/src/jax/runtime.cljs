@@ -184,10 +184,43 @@
       (throw (js/Error. (str "jax-js has no function named " name))))
     (track! (js->tree (.apply f target (into-array (mapv arg->js args)))))))
 
+(defn once-async [f]
+  (let [pending (atom nil)]
+    (fn [& args]
+      (or @pending
+          (let [promise (.resolve js/Promise (apply f args))]
+            (reset! pending promise)
+            promise)))))
+
 (defn init [& backends]
   (.then
     (.apply bridge/init nil (into-array (mapv name backends)))
     (fn [ds] (mapv keyword ds))))
+
+(declare set-default-device)
+
+(def ^:private preferred-devices [:webgpu :wasm :webgl :cpu])
+
+(defn- first-available [available priority]
+  (some #(when (some #{%} available) %) priority))
+
+(defn- initialize-best [priority]
+  (-> (init)
+      (.then
+        (fn [available]
+          (let [selected (first-available available priority)]
+            (when-not selected
+              (throw (js/Error.
+                       (str "No usable jax-js backend was initialized. Preferred: "
+                            (pr-str priority) ", available: " (pr-str available)))))
+            (set-default-device selected))))))
+
+(def ^:private initialize-best-once
+  (once-async #(initialize-best preferred-devices)))
+
+(defn init-best
+  ([] (initialize-best-once))
+  ([priority] (initialize-best priority)))
 
 (defn devices []
   (mapv keyword bridge/devices))
