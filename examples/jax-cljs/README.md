@@ -9,6 +9,7 @@ the raw modules while handling the repetitive parts of jax-js interop:
 - Clojure functions passed to transforms
 - synchronous and asynchronous readback
 - common NumPy, NN, and random operations
+- convolution, attention, FFT, and linear algebra wrappers
 - kebab-case options and keyword dtypes/devices
 
 The wrapper implementation is in `src/jax/` and is written in Kiso
@@ -23,6 +24,25 @@ npm test
 npm run dev
 npm run build
 ```
+
+The browser GPU smoke is available after `npm run dev`:
+
+```text
+http://127.0.0.1:5173/gpu.html?backend=webgpu&size=512
+http://127.0.0.1:5173/gpu.html?backend=webgl&size=512
+http://127.0.0.1:5173/gpu.html?backend=wasm&size=512
+```
+
+It verifies the requested device with:
+
+- a warm JIT-compiled matrix multiplication benchmark
+- an NCHW convolution
+- scaled dot-product attention
+- correct output values
+- steady-state duration and GFLOP/s
+
+An unsupported backend is reported as a failure. It is not silently replaced
+with another backend.
 
 ## Basic use
 
@@ -77,6 +97,20 @@ Generic calls are also available:
 (jax/invoke-method x "astype" :float32)
 ```
 
+GPU-oriented namespaces:
+
+```clojure
+(:require [jax.lax :as lax]
+          [jax.nn :as nn]
+          [jax.numpy.fft :as fft]
+          [jax.numpy.linalg :as linalg])
+
+(lax/conv input kernel [1 1] "VALID")
+(nn/dot-product-attention query key value {:is-causal true})
+(fft/rfft signal)
+(linalg/solve matrix rhs)
+```
+
 ## Kiso-specific differences
 
 This example stays entirely within `examples/jax-cljs`, so it does not extend
@@ -91,3 +125,22 @@ Kiso's compiler or runtime. Consequently:
 
 The verified jax-js contract is pinned to 0.1.30. New APIs remain available
 through the raw module exports and generic call helpers.
+
+## GPU performance notes
+
+Use WebGPU as the primary backend for transformer, CNN, and large linear
+algebra workloads. WebGL is a compatibility fallback and WASM is the
+deterministic CPU baseline.
+
+For meaningful measurements:
+
+- warm the JIT function once before timing
+- wait for readiness before reading the timer
+- avoid readback between GPU operations
+- retain parameters on the target device
+- measure multiple executions
+- dispose old outputs and transformed functions
+
+The benchmark page reports the selected runtime's actual device. Performance
+depends on browser, adapter, driver, GPU, matrix size, and first-compilation
+cache state; the page separates warm-up from steady-state execution.

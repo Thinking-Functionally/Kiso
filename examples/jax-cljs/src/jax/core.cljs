@@ -1,12 +1,17 @@
 (ns jax.core
   (:require [jax.runtime :as rt]))
 
+(def profiler-start rt/profiler-start)
+(def profiler-stop rt/profiler-stop)
+
 (def devices rt/devices)
 (def default-device rt/default-device)
 (def set-default-device rt/set-default-device)
 (def device-put rt/device-put)
 (def item rt/item)
 (def block-until-ready rt/block-until-ready)
+
+(def raw-lax rt/raw-lax)
 
 (def raw rt/raw)
 (def init rt/init)

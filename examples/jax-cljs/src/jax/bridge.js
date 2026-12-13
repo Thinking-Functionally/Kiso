@@ -2,8 +2,12 @@ import * as jax from '@jax-js/jax';
 
 export const raw = jax;
 export const numpy = jax.numpy;
+export const numpyLinalg = jax.numpy.linalg;
+export const numpyFft = jax.numpy.fft;
 export const nn = jax.nn;
 export const random = jax.random;
+export const lax = jax.lax;
+export const profiler = jax.profiler;
 
 export const init = jax.init;
 export const defaultDevice = jax.defaultDevice;

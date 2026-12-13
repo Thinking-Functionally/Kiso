@@ -18,3 +18,9 @@
 (defn hard-sigmoid [x] (rt/call-nn "hardSigmoid" x))
 (defn hard-swish [x] (rt/call-nn "hardSwish" x))
 (defn mish [x] (rt/call-nn "mish" x))
+
+(defn dot-product-attention
+  ([query key value]
+   (rt/call-nn "dotProductAttention" query key value))
+  ([query key value options]
+   (rt/call-nn "dotProductAttention" query key value options)))

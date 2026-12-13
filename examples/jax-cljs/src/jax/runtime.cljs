@@ -362,3 +362,24 @@
 
 (defn hessian [f]
   (lower-fn (bridge/hessian (lift-fn f))))
+
+(def raw-lax bridge/lax)
+(def raw-profiler bridge/profiler)
+
+(defn call-lax [name & args]
+  (call-op bridge/lax (str name) args))
+
+(defn profiler-start []
+  (.startTrace bridge/profiler))
+
+(defn profiler-stop []
+  (.stopTrace bridge/profiler))
+
+(def raw-linalg bridge/numpyLinalg)
+(def raw-fft bridge/numpyFft)
+
+(defn call-linalg [name & args]
+  (call-op bridge/numpyLinalg (str name) args))
+
+(defn call-fft [name & args]
+  (call-op bridge/numpyFft (str name) args))
