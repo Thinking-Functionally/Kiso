@@ -6,12 +6,16 @@ import {
   bernoulli_fisher_information,
   bernoulli_posterior_mean,
   gaussian_log_likelihood,
+  gaussian_log_pdf,
   gaussian_mle,
   gaussian_naive_bayes,
+  mixture_em_step,
   hoeffding_tail_bound,
   sample_moments,
   standard_error,
   toy_elbo,
+  confidence_interval,
+  bernoulli_log_pmf,
 } from '../src/jax/example/mathematics/probability.cljs';
 
 beforeAll(() => init('wasm'));
@@ -62,6 +66,23 @@ describe('D2L 24 probability and statistics', () => {
     expect(to_clj(elbo)).toBeLessThanOrEqual(0.01);
     expect(pr_str(to_clj(prediction))).toBe('[0 1]');
     dispose([trainX, trainY, query, prediction]);
+  });
+
+  it('covers named densities, confidence intervals, and EM updates', () => {
+    const point = array(0);
+    const logPdf = gaussian_log_pdf(point, 0, 1);
+    const logPmf = bernoulli_log_pmf(array(1), 0.7);
+    const samples = array([1, 2, 3, 4]);
+    const interval = confidence_interval(samples, 1.96);
+    const observations = array([0, 0.2, 9.8, 10]);
+    const em = mixture_em_step(observations, array([0, 10]), array([0.5, 0.5]), 1);
+
+    expect(to_clj(logPdf)).toBeCloseTo(-0.5 * Math.log(2 * Math.PI), 5);
+    expect(to_clj(logPmf)).toBeCloseTo(Math.log(0.7), 5);
+    expect(to_clj(get(interval, keyword('lower')))).toBeLessThan(2.5);
+    expect(nth(to_clj(get(em, keyword('means'))), 0)).toBeCloseTo(0.1, 1);
+    expect(nth(to_clj(get(em, keyword('means'))), 1)).toBeCloseTo(9.9, 1);
+    dispose([point, logPdf, logPmf, samples, interval, observations, em]);
   });
 });
 

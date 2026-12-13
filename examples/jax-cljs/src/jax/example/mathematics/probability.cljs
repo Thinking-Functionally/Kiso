@@ -121,3 +121,60 @@
             score0 (np/subtract q0 (np/multiply 2 (np/log prior0)))
             score1 (np/subtract q1 (np/multiply 2 (np/log prior1)))]
         (np/call "argmin" (np/stack [score0 score1] 1) 1)))))
+
+(defn gaussian-log-pdf
+  "Univariate Gaussian log-density at x."
+  [x mean-value variance]
+  (jax/scoped
+    #(np/multiply -0.5
+       (np/add (np/log (np/multiply 2 js/Math.PI variance))
+               (np/divide (np/square (np/subtract x mean-value)) variance)))))
+
+(defn bernoulli-log-pmf
+  "Elementwise Bernoulli log mass x*log(p)+(1-x)*log(1-p)."
+  [x p]
+  (jax/scoped
+    #(np/add (np/multiply x (np/log p))
+             (np/multiply (np/subtract 1 x) (np/log (np/subtract 1 p))))))
+
+(defn confidence-interval
+  "Normal approximation mean +/- z * standard error."
+  [samples z-value]
+  (jax/scoped
+    (fn []
+      (let [mean-value (np/mean samples)
+            radius (np/multiply z-value (standard-error samples))]
+        {:mean mean-value
+         :lower (np/subtract mean-value radius)
+         :upper (np/add mean-value radius)}))))
+
+(defn mixture-em-step
+  "One EM update for a two-component 1D Gaussian mixture with shared variance.
+
+  The E step computes softmax responsibilities from component densities. The
+  M step updates mixing weights and means. This is a full dense E/M iteration,
+  not a hidden optimizer approximation."
+  [observations means weights variance]
+  (jax/scoped
+    (fn []
+      (let [x (np/expand-dims observations 1)
+            mu (np/expand-dims means 0)
+            log-density (np/add
+                          (np/log weights)
+                          (np/multiply -0.5
+                            (np/add
+                              (np/log (np/multiply 2 js/Math.PI variance))
+                              (np/divide (np/square (np/subtract x mu)) variance))))
+            maxima (np/max log-density 1 {:keepdims true})
+            stable (np/subtract log-density maxima)
+            exp-stable (np/exp stable)
+            responsibilities (np/divide exp-stable
+                              (np/expand-dims (np/sum exp-stable 1) 1))
+            counts (np/sum responsibilities 0)
+            next-means (np/divide
+                         (np/sum (np/multiply responsibilities x) 0)
+                         counts)
+            next-weights (np/divide counts (np/call "size" observations))]
+        {:responsibilities responsibilities
+         :means next-means
+         :weights next-weights}))))
