@@ -1,0 +1,33 @@
+(ns jax.example.mathematics.dynamics
+  "Runnable deterministic examples following D2L Chapter 26, Dynamics.
+
+  The numerical comparison starts with dx/dt=f(x,t) and contrasts forward
+  Euler with fourth-order Runge-Kutta. Integrator inputs and outputs retain
+  jax ownership, so internal stage states are disposed by a scoped computation."
+  (:require [jax.core :as jax]
+            [jax.numpy :as np]))
+
+(defn exponential-decay
+  "Returns the vector field f(x,t)=rate*x for constant linear dynamics."
+  [rate]
+  (fn [x _time] (np/multiply rate x)))
+
+(defn euler-step
+  "Advances x by one explicit Euler step: x+h*f(x,t)."
+  [field x step-size]
+  (jax/scoped
+    (fn []
+      (np/add x (np/multiply step-size (field x 0))))))
+
+(defn rk4-step
+  "Advances x by one classical fourth-order Runge-Kutta step."
+  [field x step-size]
+  (jax/scoped
+    (fn []
+      (let [half (np/multiply 0.5 step-size)
+            k1 (field x 0)
+            k2 (field (np/add x (np/multiply half k1)) half)
+            k3 (field (np/add x (np/multiply half k2)) half)
+            k4 (field (np/add x (np/multiply step-size k3)) step-size)
+            weighted (np/add k1 (np/multiply 2 k2) (np/multiply 2 k3) k4)]
+        (np/add x (np/multiply (np/divide step-size 6) weighted))))))

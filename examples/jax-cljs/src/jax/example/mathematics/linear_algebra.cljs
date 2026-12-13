@@ -1,0 +1,98 @@
+(ns jax.example.mathematics.linear-algebra
+  "Runnable examples following D2L Chapter 21, Linear Algebra.
+
+  The examples cover geometric projection and least squares (21.1), matrices as
+  maps and composition (21.2), eigendirections via power iteration (21.3-21.4),
+  and SVD/Eckart-Young low-rank approximation (21.5). Full general eig for
+  non-symmetric matrices is not exported by jax-js, so the chapter's practical
+  dominant-eigenpair experiment is implemented with matrix-vector products."
+  (:require [jax.core :as jax]
+            [jax.numpy :as np]
+            [jax.numpy.linalg :as linalg]))
+
+(defn projection
+  "Projects v onto span(w) and reports the orthogonal residual identity."
+  [v w]
+  (jax/scoped
+    (fn []
+      (let [coefficient (np/divide (np/dot v w) (np/dot w w))
+            projected (np/multiply coefficient w)
+            residual (np/subtract v projected)]
+        {:vector projected
+         :residual residual
+         :residual-dot (np/dot residual w)}))))
+
+(defn angle
+  "Returns the angle in [0, pi], clipping roundoff before arccos."
+  [v w]
+  (jax/scoped
+    (fn []
+      (let [cosine (np/divide (np/dot v w)
+                              (np/multiply (linalg/norm v) (linalg/norm w)))]
+        (np/call "arccos" (np/clip cosine -1 1))))))
+
+(defn least-squares
+  "Solves min ||A x-b||^2 with normal equations and checks orthogonality."
+  [design target]
+  (jax/scoped
+    (fn []
+      (let [design-t (np/transpose design)
+            gram (np/matmul design-t design)
+            rhs (np/matmul design-t target)
+            coefficients (linalg/solve gram rhs)
+            fitted (np/matmul design coefficients)
+            residual (np/subtract target fitted)
+            normal-equation-residual (np/matmul design-t residual)]
+        {:coefficients coefficients
+         :fitted fitted
+         :residual residual
+         :max-normal-equation-residual
+         (np/max (np/abs normal-equation-residual))}))))
+
+(defn power-iteration
+  "Estimates a dominant eigenpair using normalized matrix-vector products.
+
+  The jax arrays produced at every iteration are disposed before replacement;
+  only the final vector and Rayleigh quotient remain caller-owned."
+  [matrix initial iterations]
+  (loop [v (np/divide initial (linalg/norm initial))
+         index 0]
+    (if (>= index iterations)
+      (let [matrix-v (np/matmul matrix v)
+            eigenvalue (np/divide (np/dot v matrix-v)
+                                  (np/dot v v))]
+        (jax/dispose matrix-v)
+        {:vector v :eigenvalue eigenvalue})
+      (let [matrix-v (np/matmul matrix v)
+            next-v (np/divide matrix-v (linalg/norm matrix-v))]
+        (when (pos? index) (jax/dispose v))
+        (recur next-v (inc index))))))
+
+(defn gershgorin-radii
+  "Returns each row's off-diagonal absolute-value sum."
+  [matrix]
+  (jax/scoped
+    (fn []
+      (np/subtract (np/sum (np/abs matrix) 1)
+                   (np/abs (np/call "diag" matrix))))))
+
+(defn low-rank
+  "Returns the Eckart-Young rank-r SVD truncation and relative Frobenius error."
+  [matrix rank]
+  (let [[u singular-values vh] (linalg/svd matrix)]
+    (jax/scoped
+      (fn []
+        (let [indices (range rank)
+              u-r (np/call "take" u indices 1)
+              s-r (np/call "take" singular-values indices)
+              vh-r (np/call "take" vh indices 0)
+              reconstruction (np/matmul
+                               (np/multiply u-r s-r)
+                               vh-r)
+              error (np/divide
+                      (linalg/norm (np/subtract matrix reconstruction))
+                      (linalg/norm matrix))]
+          (jax/dispose [u singular-values vh])
+          {:matrix reconstruction
+           :relative-error error
+           :singular-values s-r})))))

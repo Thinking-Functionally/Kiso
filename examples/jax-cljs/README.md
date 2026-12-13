@@ -18,6 +18,41 @@ does not currently compile string module specs in `:require`.
 
 ## Machine-learning examples
 
+### D2L Mathematics for Deep Learning
+
+The mathematics examples follow the reference chapter order rather than
+inventing a separate curriculum:
+
+1. Linear algebra: `linear-algebra.html`
+2. Calculus and autodiff
+3. Optimization
+4. Probability and statistics
+5. Information theory
+6. Dynamics, flows, and diffusion
+
+Chapter 21 currently implements D2L Sections 21.1–21.5 through projection and
+angles, normal-equation least squares, power iteration, Gershgorin row bounds,
+and SVD low-rank approximation. Where jax-js does not expose a general
+non-symmetric eigensolver, the runnable example uses D2L's matrix-vector power
+iteration rather than fabricating an eigen API.
+
+Current computational coverage:
+
+| D2L chapter | Implemented runnable material |
+|---|---|
+| 21 Linear Algebra | Projection/angle, least squares, power iteration, Gershgorin radii, SVD low-rank |
+| 22 Calculus | Finite differences, reverse-mode gradient, JVP, Jacobian, Hessian, Taylor model |
+| 23 Optimization | Narrow quadratic, gradient descent, momentum, Newton step, nonnegative projection |
+| 24 Probability | Sample moments, Gaussian MLE, Beta-Bernoulli posterior |
+| 25 Information Theory | Entropy, cross-entropy, KL, mutual information |
+| 26 Dynamics | Exponential vector field, Euler, classical RK4 |
+
+The page and tests intentionally do not claim to implement every derivation in
+the full appendix. Advanced topics that require additional training systems or
+solvers—such as optimal transport, Bayesian posterior engines, continuous
+adjoints, and score/diffusion training—are documented as future work rather
+than represented by simplified substitutes.
+
 ### Primal linear SVM
 
 The linear SVM follows the hinge-loss + L2 derivation:

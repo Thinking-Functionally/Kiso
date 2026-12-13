@@ -1,0 +1,65 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { get, keyword, nth, pr_str } from '@thinking-functionally/kiso/runtime';
+import { dispose, init, to_clj } from '../src/jax/core.cljs';
+import { array } from '../src/jax/numpy.cljs';
+import {
+  angle,
+  gershgorin_radii,
+  least_squares,
+  low_rank,
+  power_iteration,
+  projection,
+} from '../src/jax/example/mathematics/linear_algebra.cljs';
+
+beforeAll(() => init('wasm'));
+
+describe('D2L 21 linear algebra', () => {
+  it('projects a vector and computes its angle with a clipped cosine', () => {
+    const v = array([1, 3]);
+    const w = array([2, 1]);
+    const projected = projection(v, w);
+    const residualDot = get(projected, keyword('residual-dot'));
+
+    expect(pr_str(to_clj(get(projected, keyword('vector'))))).toBe('[2 1]');
+    expect(to_clj(residualDot)).toBeCloseTo(0, 6);
+    expect(to_clj(angle(v, w))).toBeCloseTo(Math.PI / 4, 6);
+    dispose([v, w, projected]);
+  });
+
+  it('solves least squares by normal equations and gives an orthogonal residual', () => {
+    const design = array([[1, 0], [1, 1], [1, 2]]);
+    const target = array([1, 2, 2]);
+    const fit = least_squares(design, target);
+
+    expect(pr_str(to_clj(get(fit, keyword('coefficients')))))
+      .toBe('[1.1666666269302368 0.5]');
+    expect(
+      to_clj(get(fit, keyword('max-normal-equation-residual'))),
+    ).toBeLessThan(1e-5);
+    dispose([design, target, fit]);
+  });
+
+  it('uses power iteration and Gershgorin bounds', () => {
+    const matrix = array([[2, 1], [1, 2]]);
+    const start = array([1, 0]);
+    const result = power_iteration(matrix, start, 24);
+    const radii = gershgorin_radii(
+      array([[4, 1, 0], [-1, 4, 0.5], [0.5, 0, 1]]),
+    );
+
+    expect(to_clj(get(result, keyword('eigenvalue')))).toBeCloseTo(3, 5);
+    expect(pr_str(to_clj(radii))).toBe('[1 1.5 0.5]');
+    dispose([matrix, start, result, radii]);
+  });
+
+  it('constructs an Eckart-Young low-rank approximation from SVD', () => {
+    const matrix = array([[3, 0], [0, 2]]);
+    const approximation = low_rank(matrix, 1);
+
+    expect(pr_str(to_clj(get(approximation, keyword('matrix'))))).toBe('[[3 0] [0 0]]');
+    expect(to_clj(get(approximation, keyword('relative-error')))).toBeCloseTo(2 / Math.sqrt(13), 5);
+    dispose([matrix, approximation]);
+  });
+});
+
+afterAll(() => {});
