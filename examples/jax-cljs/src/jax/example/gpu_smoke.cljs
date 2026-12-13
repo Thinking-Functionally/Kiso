@@ -1,18 +1,37 @@
 (ns jax.example.gpu-smoke
+  "Browser and Node-compatible compute verification for jax-js backends.
+
+  This namespace contains two deliberately different workloads. run-smoke is
+  a correctness-first benchmark: every operation is synchronized before the
+  next one starts, making failures attributable to one kernel and avoiding
+  ambiguous pending execution. run-throughput submits a bounded number of
+  operations and waits at the end of each window, representing HPC usage more
+  realistically while preventing an unbounded GPU queue.
+
+  Both paths warm the JIT function before measurement. The benchmark therefore
+  reports steady-state execution rather than first-compilation latency. Results
+  are ordinary Kiso data so the same runner can be called from Vitest or a
+  browser page."
   (:require [jax.core :as jax]
             [jax.lax :as lax]
             [jax.nn :as nn]
             [jax.numpy :as np]))
 
-(defn- backend-keyword [backend]
+(defn- backend-keyword
+  "Normalizes JS/URL strings and keywords to a backend keyword."
+  [backend]
   (if (keyword? backend) backend (keyword backend)))
 
-(defn- gflops [n iterations elapsed-ms]
+(defn- gflops
+  "Computes square-matmul GFLOP/s from 2*n^3 operations per call."
+  [n iterations elapsed-ms]
   (if (pos? elapsed-ms)
     (/ (* 2 n n n iterations) (* elapsed-ms 1000000))
     0))
 
-(defn- run-iterations [multiply a b remaining outputs]
+(defn- run-iterations
+  "Runs correctness iterations with one readiness barrier per operation."
+  [multiply a b remaining outputs]
   (if (zero? remaining)
     (.resolve js/Promise outputs)
     (let [output (multiply a b)]
@@ -20,12 +39,19 @@
           (.then (fn [_]
                    (run-iterations multiply a b (dec remaining) (conj outputs output))))))))
 
-(defn- run-window [multiply a b depth]
+(defn- run-window
+  "Submits depth operations and synchronizes on the final FIFO member.
+
+  Blocking only the final output avoids concurrent readiness requests against
+  one pending execution graph while still allowing bounded overlap."
+  [multiply a b depth]
   (let [outputs (mapv (fn [_] (multiply a b)) (range depth))]
     (-> (jax/block-until-ready (peek outputs))
         (.then (fn [_] outputs)))))
 
-(defn- run-throughput-windows [multiply a b depth windows outputs]
+(defn- run-throughput-windows
+  "Runs finite bounded windows and retains outputs for explicit disposal."
+  [multiply a b depth windows outputs]
   (if (zero? windows)
     (.resolve js/Promise outputs)
     (-> (run-window multiply a b depth)
@@ -35,6 +61,9 @@
               multiply a b depth (dec windows)
               (conj outputs batch)))))))
 
+;; Throughput is measured only after warm-up and with queue depth capped at 16.
+;; One barrier per window allows overlap without creating an unbounded queue.
+;; Readback is intentionally after timing so host transfer is not counted.
 (defn run-throughput [backend size depth]
   (when (or (not (integer? depth)) (< depth 1) (> depth 16))
     (throw (js/Error. "GPU queue depth must be an integer from 1 to 16")))
@@ -78,6 +107,9 @@
                                    :throughput-gflops
                                    (gflops n iterations elapsed-ms)}))))))))))))))
 
+;; Correctness mode favors attribution over throughput. Each matmul completes
+;; before the next submission, then convolution and attention are checked on
+;; the same explicitly selected device.
 (defn run-smoke [backend size]
   (let [backend-key (backend-keyword backend)]
     (-> (jax/init backend-key)
@@ -132,6 +164,9 @@
                                              :iterations iterations
                                              :gflops (gflops n iterations elapsed-ms)}))))))))))))))))))
 
+;; Browser entrypoints expose plain JSON-friendly globals for Playwright and
+;; developer-console inspection. URL parameters keep the page reusable without
+;; baking a backend, matrix size, or queue depth into the test harness.
 (defn run-browser-smoke! []
   (let [params (js/URLSearchParams. (.-search js/location))
         backend (or (.get params "backend") "webgpu")

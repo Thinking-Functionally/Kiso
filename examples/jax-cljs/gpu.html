@@ -13,6 +13,11 @@
   </head>
   <body>
     <h1>jax-js backend smoke</h1>
+    <!--
+      This page is intentionally backend-explicit. Correctness and throughput
+      modes are controlled by query parameters and report unsupported devices
+      as failures rather than silently changing the benchmark target.
+    -->
     <p>
       Choose a backend with <code>?backend=webgpu</code>, <code>webgl</code>, or <code>wasm</code>.
       Add <code>mode=throughput&amp;depth=4</code> for bounded in-flight execution.

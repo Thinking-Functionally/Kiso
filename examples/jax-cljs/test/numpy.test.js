@@ -21,6 +21,8 @@ import { array, add, raw as rawNumpy, sum } from '../src/jax/numpy.cljs';
 
 beforeAll(() => init('wasm'));
 
+// Public namespace contract: conversion, metadata, device lifecycle, automatic
+// backend selection, and the once-async initialization primitive.
 describe('jax.numpy wrapper', () => {
   it('supports wrapped operations while retaining raw access', () => {
     const x = array([1, 2, 3]);

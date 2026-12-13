@@ -9,6 +9,8 @@ import { rfft } from '../src/jax/numpy/fft.cljs';
 
 beforeAll(() => init('wasm'));
 
+// WASM is the deterministic functional baseline for GPU-oriented primitives.
+// Browser backend placement and throughput are tested separately by gpu.html.
 describe('GPU-oriented primitives', () => {
   it('runs an ownership-safe NCHW convolution', () => {
     const input = array([[[[1, 2], [3, 4]]]]);

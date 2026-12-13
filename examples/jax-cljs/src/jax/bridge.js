@@ -1,5 +1,13 @@
 import * as jax from '@jax-js/jax';
 
+/**
+ * Minimal npm boundary for the Kiso wrapper.
+ *
+ * Kiso currently resolves `:require` namespaces to Kiso/relative modules and
+ * does not accept string npm module specs such as ["@jax-js/jax" :as jax].
+ * This file intentionally contains no ownership, conversion, or policy logic:
+ * it only exposes stable module handles that wrapper `.cljs` files can import.
+ */
 export const raw = jax;
 export const numpy = jax.numpy;
 export const numpyLinalg = jax.numpy.linalg;

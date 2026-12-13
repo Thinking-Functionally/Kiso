@@ -20,6 +20,9 @@ import {
   vjp,
 } from '../src/jax/runtime.cljs';
 
+// Correctness baseline for the move-semantics boundary. These tests verify that
+// wrapper calls retain caller inputs, transforms lower/lift pytrees, and
+// scope/compiled-function disposal preserve ownership on WASM deterministically.
 await init('wasm');
 
 describe('jax runtime ownership', () => {

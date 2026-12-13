@@ -7,6 +7,8 @@ import { key, normal } from '../src/jax/random.cljs';
 
 beforeAll(() => init('wasm'));
 
+// NN outputs and PRNG keys are both caller-owned jax arrays. These tests guard
+// the shared rule that wrapped functions never consume reusable operands.
 describe('jax nn and random wrappers', () => {
   it('keeps returned arrays owned by the caller', () => {
     const activated = relu(array([-2, 0, 3]));

@@ -6,6 +6,9 @@ import { train_step } from '../src/jax/example/linreg.cljs';
 
 beforeAll(() => init('wasm'));
 
+// End-to-end Kiso consumer test: JS only enters to construct/assert data, while
+// the model, value-and-grad transform, JIT, pytree update, and readback come
+// from .cljs source.
 describe('Kiso linear regression example', () => {
   it('runs a jitted value-and-grad step over a params map', () => {
     const params = {

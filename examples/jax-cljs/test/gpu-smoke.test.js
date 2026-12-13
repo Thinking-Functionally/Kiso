@@ -2,6 +2,9 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { get, keyword } from '@thinking-functionally/kiso/runtime';
 import { run_smoke, run_throughput } from '../src/jax/example/gpu_smoke.cljs';
 
+// Node cannot validate WebGPU/WebGL, so these tests pin the workload contract
+// and WASM correctness. The same exported runners are exercised on real browser
+// devices by gpu.html for hardware/backend coverage.
 beforeAll(() => {});
 
 describe('GPU smoke workload', () => {

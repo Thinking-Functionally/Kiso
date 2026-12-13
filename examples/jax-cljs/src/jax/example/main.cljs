@@ -1,4 +1,9 @@
 (ns jax.example.main
+  "Minimal end-to-end application using the wrapper and automatic backend policy.
+
+  init-best selects WebGPU, WASM, WebGL, or CPU according to availability. The
+  training step is jitted once at module load; this example reads only its final
+  loss and parameters, then disposes every caller-owned result."
   (:require [jax.core :as jax]
             [jax.example.linreg :as linreg]
             [jax.numpy :as np]))
