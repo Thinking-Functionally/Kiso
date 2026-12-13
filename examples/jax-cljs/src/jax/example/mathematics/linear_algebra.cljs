@@ -137,6 +137,32 @@
        (np/subtract (np/matmul matrix vector)
                     (np/multiply eigenvalue vector)))))
 
+(defn eigenvalues-2x2
+  "Closed-form eigenvalue pair of a real 2x2 matrix."
+  [matrix]
+  (let [rows (jax/to-clj matrix)
+        [a b] (nth rows 0)
+        [c d] (nth rows 1)
+        real (/ (+ a d) 2)
+        discriminant (- (* (- a d) (- a d)) (* -4 b c))]
+    {:real-part real
+     :imaginary-part (if (neg? discriminant)
+                       (js/Math.sqrt (/ (- discriminant) 4))
+                       0)
+     :real-offset (if (neg? discriminant)
+                    0
+                    (js/Math.sqrt (/ discriminant 4)))}))
+
+(defn jacobian-product-norm
+  "Spectral norm of a product of changing Jacobians in application order."
+  [jacobians]
+  (let [product (reduce np/matmul jacobians)
+        [_ singular-values _] (linalg/svd product)
+        result (np/max singular-values)]
+    (let [value (jax/to-clj result)]
+      (jax/dispose [product singular-values result])
+      value)))
+
 (defn markov-power
   "Applies a Markov matrix k times, disposing each prior intermediate state."
   [matrix initial iterations]

@@ -6,6 +6,7 @@ import {
   angle,
   cauchy_margin,
   compose_maps,
+  eigenvalues_2x2,
   gershgorin_radii,
   matrix_power_vector,
   pseudoresolvent_norm,
@@ -14,6 +15,7 @@ import {
   eigenpair_residual,
   hyperplane_distance,
   inverse_roundtrip,
+  jacobian_product_norm,
   least_squares,
   low_rank,
   markov_power,
@@ -157,6 +159,20 @@ describe('D2L 21 linear algebra', () => {
     expect(to_clj(nth(to_clj(transient), 0))).toBeGreaterThan(1);
     expect(to_clj(norm)).toBeGreaterThan(1);
     dispose([jordan, initial, transient, norm]);
+  });
+
+  it('finds complex 2x2 eigenvalues and measures changing Jacobian products', () => {
+    const matrix = array([[1, 2], [-1, 3]]);
+    const eigenvalues = eigenvalues_2x2(matrix);
+    const jacobians = [
+      array([[0.9, 0.2], [0, 1.1]]),
+      array([[1.1, 0], [0.1, 0.8]]),
+    ];
+
+    expect(get(eigenvalues, keyword('real-part'))).toBeCloseTo(2, 6);
+    expect(get(eigenvalues, keyword('imaginary-part'))).toBeCloseTo(1, 6);
+    expect(jacobian_product_norm(jacobians)).toBeGreaterThan(0);
+    dispose([matrix, ...jacobians]);
   });
 
   it('derives SVD norms, condition number, and pseudoinverse', () => {
