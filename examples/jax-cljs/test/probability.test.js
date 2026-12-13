@@ -3,9 +3,15 @@ import { get, keyword, nth, pr_str } from '@thinking-functionally/kiso/runtime';
 import { dispose, init, to_clj } from '../src/jax/core.cljs';
 import { array } from '../src/jax/numpy.cljs';
 import {
+  bernoulli_fisher_information,
   bernoulli_posterior_mean,
+  gaussian_log_likelihood,
   gaussian_mle,
+  gaussian_naive_bayes,
+  hoeffding_tail_bound,
   sample_moments,
+  standard_error,
+  toy_elbo,
 } from '../src/jax/example/mathematics/probability.cljs';
 
 beforeAll(() => init('wasm'));
@@ -30,6 +36,32 @@ describe('D2L 24 probability and statistics', () => {
   it('updates a beta prior for Bernoulli observations', () => {
     const posterior = bernoulli_posterior_mean(1, 1, 9, 13);
     expect(to_clj(posterior)).toBeCloseTo(10 / 15, 6);
+  });
+
+  it('connects likelihood, Fisher information, uncertainty, and concentration', () => {
+    const samples = array([1, 2, 3, 4]);
+    const likelihood = gaussian_log_likelihood(samples, 2.5, 1.25);
+    const fisher = bernoulli_fisher_information(0.5, 100);
+    const se = standard_error(samples);
+    const bound = hoeffding_tail_bound(100, 0.1, 0, 1);
+
+    expect(Number.isFinite(to_clj(likelihood))).toBe(true);
+    expect(to_clj(fisher)).toBeCloseTo(400, 6);
+    expect(to_clj(se)).toBeCloseTo(Math.sqrt(5 / 3) / 2, 5);
+    expect(to_clj(bound)).toBeCloseTo(2 * Math.exp(-2), 5);
+    dispose([samples, likelihood, fisher, se, bound]);
+  });
+
+  it('computes a toy ELBO and Gaussian Naive Bayes decision', () => {
+    const elbo = toy_elbo(2, 3, 0.5);
+    const trainX = array([[0, 0], [0.1, -0.1], [3, 3], [2.9, 3.1]]);
+    const trainY = array([0, 0, 1, 1]);
+    const query = array([[0.05, 0], [3.05, 3]]);
+    const prediction = gaussian_naive_bayes(trainX, trainY, query);
+
+    expect(to_clj(elbo)).toBeLessThanOrEqual(0.01);
+    expect(pr_str(to_clj(prediction))).toBe('[0 1]');
+    dispose([trainX, trainY, query, prediction]);
   });
 });
 

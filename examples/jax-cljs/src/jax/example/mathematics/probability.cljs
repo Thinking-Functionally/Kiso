@@ -27,3 +27,97 @@
   [alpha beta successes trials]
   (np/divide (np/add alpha successes)
              (np/add (np/add alpha beta) trials)))
+
+(defn gaussian-log-likelihood
+  "Summed log N(x|mu,variance) likelihood for one univariate Gaussian."
+  [samples mean-value variance]
+  (jax/scoped
+    (fn []
+      (let [n (np/call "size" samples)
+            squared (np/sum (np/square (np/subtract samples mean-value)))]
+        (np/subtract
+          (np/multiply -0.5
+            (np/add (np/multiply n (np/log (np/multiply 2 js/Math.PI variance)))
+                    (np/divide squared variance)))
+          0)))))
+
+(defn bernoulli-fisher-information
+  "Fisher information for n Bernoulli(p) observations."
+  [p trials]
+  (np/divide trials (np/multiply p (np/subtract 1 p))))
+
+(defn standard-error
+  "Unbiased sample standard deviation divided by sqrt(n)."
+  [samples]
+  (jax/scoped
+    (fn []
+      (let [n (np/call "size" samples)
+            mean-value (np/mean samples)
+            centered (np/subtract samples mean-value)
+            sample-variance (np/divide
+                              (np/sum (np/square centered))
+                              (np/subtract n 1))]
+        (np/divide (np/sqrt sample-variance) (np/sqrt n))))))
+
+(defn hoeffding-tail-bound
+  "Hoeffding two-sided bound 2*exp(-2*n*eps^2/(b-a)^2)."
+  [trials epsilon lower upper]
+  (jax/scoped
+    (fn []
+      (let [width (np/subtract upper lower)]
+        (np/multiply 2
+          (np/exp
+            (np/negative
+              (np/divide
+                (np/multiply 2 trials (np/square epsilon))
+                (np/square width)))))))))
+
+(defn toy-elbo
+  "Evidence bound -KL(N(qmean,qvar)||N(priormean,1)) for a toy model."
+  [qmean prior-mean qvar]
+  (jax/scoped
+    #(np/negative
+       (np/multiply 0.5
+         (np/add
+           (np/subtract (np/add qvar (np/square (np/subtract qmean prior-mean))) 1)
+           (np/negative (np/log qvar)))))))
+
+(defn gaussian-naive-bayes
+  "Two-class Gaussian Naive Bayes prediction from dense labeled examples.
+
+  Priors, means, and diagonal variances are computed for labels 0 and 1. A
+  variance floor prevents zero-width likelihoods for this small demonstration."
+  [x y query]
+  (jax/scoped
+    (fn []
+      (let [one y
+            zero (np/subtract 1 y)
+            n0 (np/sum zero)
+            n1 (np/sum one)
+            mean0 (np/divide (np/sum (np/multiply (np/expand-dims zero 1) x) 0) n0)
+            mean1 (np/divide (np/sum (np/multiply (np/expand-dims one 1) x) 0) n1)
+            centered0 (np/subtract x mean0)
+            centered1 (np/subtract x mean1)
+            variance0 (np/add 1e-6
+                       (np/divide
+                         (np/sum (np/multiply (np/expand-dims zero 1)
+                                              (np/square centered0)) 0)
+                         n0))
+            variance1 (np/add 1e-6
+                       (np/divide
+                         (np/sum (np/multiply (np/expand-dims one 1)
+                                              (np/square centered1)) 0)
+                         n1))
+            prior0 (np/divide n0 (np/add n0 n1))
+            prior1 (np/divide n1 (np/add n0 n1))
+            q0 (np/sum
+                 (np/add (np/log variance0)
+                         (np/divide (np/square (np/subtract query mean0))
+                                    variance0)) 1)
+            q1 (np/sum
+                 (np/add (np/log variance1)
+                         (np/divide (np/square (np/subtract query mean1))
+                                    variance1)) 1)
+            score0 (np/subtract q0 (np/multiply 2 (np/log prior0)))
+            score1 (np/subtract q1 (np/multiply 2 (np/log prior1)))]
+        (np/call "argmin" (np/stack [score0 score1] 1) 1)))))
