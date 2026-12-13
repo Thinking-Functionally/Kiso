@@ -67,6 +67,22 @@
                               (np/multiply (linalg/norm v) (linalg/norm w)))]
         (np/call "arccos" (np/clip cosine -1 1))))))
 
+(defn compose-maps
+  "Returns A*B, meaning apply B first and A second."
+  [a b]
+  (np/matmul a b))
+
+(defn inverse-roundtrip
+  "Computes A^-1(Ax), checking the undoable-map interpretation."
+  [matrix point]
+  (jax/scoped
+    #(linalg/solve matrix (np/matmul matrix point))))
+
+(defn volume-factor
+  "Returns absolute determinant, the volume scaling of a linear map."
+  [matrix]
+  (np/abs (linalg/det matrix)))
+
 (defn least-squares
   "Solves min ||A x-b||^2 with normal equations and checks orthogonality."
   [design target]

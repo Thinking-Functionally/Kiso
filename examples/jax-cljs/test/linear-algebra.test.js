@@ -5,14 +5,17 @@ import { array } from '../src/jax/numpy.cljs';
 import {
   angle,
   cauchy_margin,
+  compose_maps,
   gershgorin_radii,
   hyperplane_distance,
+  inverse_roundtrip,
   least_squares,
   low_rank,
   power_iteration,
   projection,
   projection_onto_subspace,
   vector_geometry,
+  volume_factor,
 } from '../src/jax/example/mathematics/linear_algebra.cljs';
 
 beforeAll(() => init('wasm'));
@@ -62,6 +65,28 @@ describe('D2L 21 linear algebra', () => {
     const point = array([2, 0]);
     const score = hyperplane_distance(point, normal, -1);
     expect(to_clj(score)).toBeCloseTo(1, 6);
+  });
+
+  it('composes linear maps in the documented right-to-left order', () => {
+    const rotation = array([[0, -1], [1, 0]]);
+    const shear = array([[1, 1], [0, 1]]);
+    const first = compose_maps(rotation, shear);
+    const second = compose_maps(shear, rotation);
+
+    expect(pr_str(to_clj(first))).toBe('[[0 -1] [1 1]]');
+    expect(pr_str(to_clj(second))).toBe('[[1 -1] [1 0]]');
+    dispose([rotation, shear, first, second]);
+  });
+
+  it('round-trips an invertible map and exposes determinant volume scaling', () => {
+    const matrix = array([[1, 2], [-1, 3]]);
+    const point = array([2, -1]);
+    const roundtrip = inverse_roundtrip(matrix, point);
+    const factor = volume_factor(matrix);
+
+    expect(pr_str(to_clj(roundtrip))).toBe('[2 -1]');
+    expect(to_clj(factor)).toBeCloseTo(5, 5);
+    dispose([matrix, point, roundtrip, factor]);
   });
 
   it('uses power iteration and Gershgorin bounds', () => {
