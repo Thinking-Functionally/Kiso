@@ -13,29 +13,54 @@
   (fn [x _time] (np/multiply rate x)))
 
 (defn euler-step
-  "Advances x by one explicit Euler step: x+h*f(x,t)."
-  [field x step-size]
-  (jax/scoped
-    (fn []
-      (np/add x (np/multiply step-size (field x 0))))))
+  "Advances x by one explicit Euler step.
+
+  Three-argument form assumes time 0. Four-argument form evaluates the field
+  at the absolute solver time, as required by a nonautonomous IVP."
+  ([field x step-size] (euler-step field 0 x step-size))
+  ([field time x step-size]
+   (jax/scoped
+     (fn []
+       (np/add x (np/multiply step-size (field x time)))))))
 
 (defn rk4-step
-  "Advances x by one classical fourth-order Runge-Kutta step."
-  [field x step-size]
-  (jax/scoped
-    (fn []
-      (let [half (np/multiply 0.5 step-size)
-            k1 (field x 0)
-            k2 (field (np/add x (np/multiply half k1)) half)
-            k3 (field (np/add x (np/multiply half k2)) half)
-            k4 (field (np/add x (np/multiply step-size k3)) step-size)
-            weighted (np/add k1 (np/multiply 2 k2) (np/multiply 2 k3) k4)]
-        (np/add x (np/multiply (np/divide step-size 6) weighted))))))
+  "Advances x by one classical fourth-order Runge-Kutta step.
+
+  Four-argument form propagates absolute stage times for nonautonomous IVPs."
+  ([field x step-size] (rk4-step field 0 x step-size))
+  ([field time x step-size]
+   (jax/scoped
+     (fn []
+       (let [half-time (/ step-size 2)
+             half-step (np/multiply 0.5 step-size)
+             k1 (field x time)
+             k2 (field (np/add x (np/multiply half-step k1)) (+ time half-time))
+             k3 (field (np/add x (np/multiply half-step k2)) (+ time half-time))
+             k4 (field (np/add x (np/multiply step-size k3)) (+ time step-size))
+             weighted (np/add k1 (np/multiply 2 k2) (np/multiply 2 k3) k4)]
+         (np/add x (np/multiply (np/divide step-size 6) weighted)))))))
 
 (def rotation-field
   "Rotation vector field dx/dt=(-y,x), a divergence-free flow."
   (let [rotation (np/array [[0 -1] [1 0]])]
     (fn [x _time] (np/matmul rotation x))))
+
+(defn solve-ivp
+  "Solves explicit IVP x'=f(x,t), x(t0)=x0 through end-time.
+
+  A shortened final step lands exactly at end-time. Returned metadata includes
+  :state, :time, and :steps. Generated states are disposed after acceptance."
+  [field start-time end-time initial max-step step]
+  (when (<= max-step 0)
+    (throw (js/Error. "IVP max-step must be positive")))
+  (loop [state initial time start-time steps 0]
+    (if (>= time end-time)
+      {:state state :time time :steps steps}
+      (let [h (min max-step (- end-time time))
+            next-state (step field time state h)
+            next-time (+ time h)]
+        (when (pos? steps) (jax/dispose state))
+        (recur next-state next-time (inc steps))))))
 
 (defn integrate
   "Applies a one-step solver repeatedly while disposing generated history."

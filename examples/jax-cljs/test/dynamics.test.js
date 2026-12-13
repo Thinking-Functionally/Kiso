@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { nth, pr_str } from '@thinking-functionally/kiso/runtime';
+import { get, keyword, nth, pr_str } from '@thinking-functionally/kiso/runtime';
 import { dispose, init, to_clj } from '../src/jax/core.cljs';
 import { array } from '../src/jax/numpy.cljs';
 import {
@@ -12,6 +12,7 @@ import {
   ou_exact_step,
   rotation_field,
   rk4_step,
+  solve_ivp,
   stability_multiplier,
 } from '../src/jax/example/mathematics/dynamics.cljs';
 
@@ -27,6 +28,27 @@ describe('D2L 26 dynamics and flows', () => {
     expect(nth(to_clj(euler), 0)).toBeCloseTo(0.9, 5);
     expect(nth(to_clj(rk4), 0)).toBeCloseTo(Math.exp(-0.1), 4);
     dispose([point, euler, rk4]);
+  });
+
+  it('solves an explicit initial-value problem with absolute time', () => {
+    const initial = array([1]);
+    const field = exponential_decay(-1);
+    const solution = solve_ivp(field, 2, 3, initial, 0.1, rk4_step);
+    const state = get(solution, keyword('state'));
+
+    expect(get(solution, keyword('time'))).toBeCloseTo(3, 10);
+    expect(get(solution, keyword('steps'))).toBe(10);
+    expect(nth(to_clj(state), 0)).toBeCloseTo(Math.exp(-1), 4);
+    dispose([initial, solution]);
+  });
+
+  it('uses absolute time for a nonautonomous IVP', () => {
+    const initial = array([0]);
+    const field = (_x, time) => array([time]);
+    const solution = solve_ivp(field, 0, 1, initial, 0.1, rk4_step);
+
+    expect(nth(to_clj(get(solution, keyword('state'))), 0)).toBeCloseTo(0.5, 6);
+    dispose([initial, solution]);
   });
 
   it('integrates a rotation and advances an Ornstein-Uhlenbeck SDE', () => {
