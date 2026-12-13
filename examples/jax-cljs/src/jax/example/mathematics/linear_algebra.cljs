@@ -160,6 +160,29 @@
       (np/subtract (np/sum (np/abs matrix) 1)
                    (np/abs (np/call "diag" matrix))))))
 
+(defn svd-diagnostics
+  "Returns singular-value-derived spectral/Frobenius norms and condition."
+  [matrix]
+  (let [[_ singular-values _] (linalg/svd matrix)]
+    (jax/scoped
+      (fn []
+        (let [largest (np/max singular-values)
+              smallest (np/min singular-values)]
+          {:singular-values singular-values
+           :spectral-norm largest
+           :frobenius-norm (np/sqrt (np/sum (np/square singular-values)))
+           :condition-number (np/divide largest smallest)})))))
+
+(defn pseudoinverse
+  "Moore-Penrose pseudoinverse V*diag(1/sigma)*U^T with a cutoff."
+  [matrix tolerance]
+  (let [[u singular-values vh] (linalg/svd matrix)
+        inverse-values (np/where (np/greater singular-values tolerance)
+                                (np/reciprocal singular-values) 0)]
+    (jax/scoped
+      #(np/matmul (np/transpose vh)
+                  (np/multiply inverse-values (np/transpose u))))))
+
 (defn low-rank
   "Returns the Eckart-Young rank-r SVD truncation and relative Frobenius error."
   [matrix rank]

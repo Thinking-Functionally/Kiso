@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { get, keyword, nth, pr_str } from '@thinking-functionally/kiso/runtime';
 import { dispose, init, to_clj } from '../src/jax/core.cljs';
-import { array } from '../src/jax/numpy.cljs';
+import { array, matmul } from '../src/jax/numpy.cljs';
 import {
   angle,
   cauchy_margin,
@@ -9,6 +9,8 @@ import {
   gershgorin_radii,
   matrix_power_vector,
   pseudoresolvent_norm,
+  pseudoinverse,
+  svd_diagnostics,
   eigenpair_residual,
   hyperplane_distance,
   inverse_roundtrip,
@@ -140,6 +142,20 @@ describe('D2L 21 linear algebra', () => {
     expect(to_clj(nth(to_clj(transient), 0))).toBeGreaterThan(1);
     expect(to_clj(norm)).toBeGreaterThan(1);
     dispose([jordan, initial, transient, norm]);
+  });
+
+  it('derives SVD norms, condition number, and pseudoinverse', () => {
+    const matrix = array([[3, 0], [0, 2]]);
+    const target = array([6, 4]);
+    const diagnostics = svd_diagnostics(matrix);
+    const inverse = pseudoinverse(matrix, 1e-6);
+    const recovered = matmul(inverse, target);
+
+    expect(to_clj(get(diagnostics, keyword('spectral-norm')))).toBeCloseTo(3, 5);
+    expect(to_clj(get(diagnostics, keyword('frobenius-norm')))).toBeCloseTo(Math.sqrt(13), 5);
+    expect(to_clj(get(diagnostics, keyword('condition-number')))).toBeCloseTo(1.5, 5);
+    expect(pr_str(to_clj(recovered))).toBe('[2 2]');
+    dispose([matrix, target, diagnostics, inverse, recovered]);
   });
 });
 
