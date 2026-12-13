@@ -33,7 +33,13 @@ http://127.0.0.1:5173/gpu.html?backend=webgl&size=512
 http://127.0.0.1:5173/gpu.html?backend=wasm&size=512
 ```
 
-It verifies the requested device with:
+For bounded in-flight throughput, add a queue depth:
+
+```text
+http://127.0.0.1:5173/gpu.html?backend=webgpu&size=512&mode=throughput&depth=4
+```
+
+The default correctness smoke verifies the requested device with:
 
 - a warm JIT-compiled matrix multiplication benchmark
 - an NCHW convolution
@@ -141,6 +147,12 @@ For meaningful measurements:
 - measure multiple executions
 - dispose old outputs and transformed functions
 
-The benchmark page reports the selected runtime's actual device. Performance
-depends on browser, adapter, driver, GPU, matrix size, and first-compilation
-cache state; the page separates warm-up from steady-state execution.
+The benchmark page reports the selected runtime's actual device. Its default
+mode uses sequential barriers for deterministic correctness and isolated
+operation latency. Throughput mode submits a bounded window of operations and
+synchronizes only when that window is full. Queue depth is constrained to 1–16
+to prevent unbounded memory growth and GPU queue accumulation.
+
+Performance depends on browser, adapter, driver, GPU, matrix size, queue depth,
+and first-compilation cache state. The page separates warm-up from
+steady-state execution.

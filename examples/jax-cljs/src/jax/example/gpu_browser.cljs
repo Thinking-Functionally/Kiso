@@ -8,10 +8,14 @@
 
 (render! "running" "Running GPU smoke...")
 
-(-> (smoke/run-browser-smoke!)
-    (.then (fn [report]
-             (render! "passed" (js/JSON.stringify (clj->js report) nil 2))))
-    (.catch (fn [error]
-              (let [message (or (.-message error) (str error))]
-                (set! (.-jaxGpuSmokeError js/globalThis) message)
-                (render! "failed" message)))))
+(let [params (js/URLSearchParams. (.-search js/location))
+      run (if (= "throughput" (.get params "mode"))
+            (smoke/run-throughput-browser!)
+            (smoke/run-browser-smoke!))]
+  (-> run
+      (.then (fn [report]
+               (render! "passed" (js/JSON.stringify (clj->js report) nil 2))))
+      (.catch (fn [error]
+                (let [message (or (.-message error) (str error))]
+                  (set! (.-jaxGpuSmokeError js/globalThis) message)
+                  (render! "failed" message))))))

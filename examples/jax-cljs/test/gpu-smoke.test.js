@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { get, keyword } from '@thinking-functionally/kiso/runtime';
-import { run_smoke } from '../src/jax/example/gpu_smoke.cljs';
+import { run_smoke, run_throughput } from '../src/jax/example/gpu_smoke.cljs';
 
 beforeAll(() => {});
 
@@ -17,5 +17,20 @@ describe('GPU smoke workload', () => {
     expect(get(report, keyword('average-ms'))).toBeGreaterThanOrEqual(0);
     expect(get(report, keyword('conv-correct'))).toBe(true);
     expect(get(report, keyword('attention-correct'))).toBe(true);
+  });
+
+  it('measures bounded in-flight throughput separately', async () => {
+    const report = await run_throughput('wasm', 64, 4);
+
+    expect(get(report, keyword('mode'))).toBe('throughput');
+    expect(get(report, keyword('queue-depth'))).toBe(4);
+    expect(get(report, keyword('iterations'))).toBe(12);
+    expect(get(report, keyword('correct'))).toBe(true);
+    expect(get(report, keyword('throughput-gflops'))).toBeGreaterThan(0);
+  });
+
+  it('rejects invalid queue depths', () => {
+    expect(() => run_throughput('wasm', 64, 0)).toThrow(/queue depth/);
+    expect(() => run_throughput('wasm', 64, 17)).toThrow(/queue depth/);
   });
 });

@@ -13,7 +13,10 @@
   </head>
   <body>
     <h1>jax-js backend smoke</h1>
-    <p>Choose a backend with <code>?backend=webgpu</code>, <code>webgl</code>, or <code>wasm</code>.</p>
+    <p>
+      Choose a backend with <code>?backend=webgpu</code>, <code>webgl</code>, or <code>wasm</code>.
+      Add <code>mode=throughput&amp;depth=4</code> for bounded in-flight execution.
+    </p>
     <pre id="result" data-status="idle">Not started</pre>
     <script type="module" src="/src/jax/example/gpu_browser.cljs"></script>
   </body>
