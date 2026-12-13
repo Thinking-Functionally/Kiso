@@ -4,13 +4,17 @@ import { dispose, init, to_clj } from '../src/jax/core.cljs';
 import { array } from '../src/jax/numpy.cljs';
 import {
   adam_step,
+  condition_number_diag,
   convexity_gap,
+  fixed_step_noise_floor,
   gradient_descent_step,
   kkt_residual,
   momentum_step,
   narrow_quadratic,
   newton_step,
   project_nonnegative,
+  safe_step_bound,
+  quadratic_lagrangian_residual,
 } from '../src/jax/example/mathematics/optimization.cljs';
 
 beforeAll(() => init('wasm'));
@@ -56,6 +60,21 @@ describe('D2L 23 optimization', () => {
     expect(to_clj(kkt)).toBeCloseTo(0, 5);
     expect(pr_str(to_clj(nth(adam, 0)))).toBe('[-1.8999993801116943 2.8999993801116943]');
     dispose([point, other, gap, kkt, m, v, adam]);
+  });
+
+  it('reports smoothness, noise floor, conditioning, and equality dual residual', () => {
+    const condition = condition_number_diag(array([1, 1000]));
+    const safe = safe_step_bound(1000);
+    const noiseFloor = fixed_step_noise_floor(0.001, 1, 4);
+    const lagrangian = quadratic_lagrangian_residual(
+      array([1, 1]), 2, -2,
+    );
+
+    expect(to_clj(condition)).toBeCloseTo(1000, 6);
+    expect(to_clj(safe)).toBeCloseTo(0.002, 6);
+    expect(to_clj(noiseFloor)).toBeCloseTo(0.002, 6);
+    expect(to_clj(lagrangian)).toBeCloseTo(0, 6);
+    dispose([condition, safe, noiseFloor, lagrangian]);
   });
 });
 

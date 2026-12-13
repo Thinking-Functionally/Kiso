@@ -90,3 +90,31 @@
                            (np/multiply learning-rate m-hat)
                            (np/add (np/sqrt v-hat) epsilon)))]
         [next-point next-m next-v]))))
+
+(defn condition-number-diag
+  "Condition number max(diag)/min(diag) for positive diagonal curvature."
+  [diagonal]
+  (np/divide (np/max diagonal) (np/min diagonal)))
+
+(defn safe-step-bound
+  "Classical smooth-gradient descent bound eta<2/L."
+  [smoothness]
+  (np/divide 2 smoothness))
+
+(defn fixed-step-noise-floor
+  "Approximate eta*sigma^2/(2*mu) fixed-step SGD excess loss floor."
+  [learning-rate strong-convexity variance]
+  (np/divide (np/multiply learning-rate variance)
+             (np/multiply 2 strong-convexity)))
+
+(defn quadratic-lagrangian-residual
+  "KKT residual for min ||x||^2 subject to sum(x)=target.
+
+  Stationarity is 2x+nu*1=0 and feasibility is sum(x)-target=0."
+  [point target multiplier]
+  (jax/scoped
+    (fn []
+      (let [stationarity (np/add (np/multiply 2 point) multiplier)
+            feasibility (np/subtract (np/sum point) target)]
+        (np/add (np/dot stationarity stationarity)
+                (np/square feasibility))))))
