@@ -31,3 +31,28 @@
             k4 (field (np/add x (np/multiply step-size k3)) step-size)
             weighted (np/add k1 (np/multiply 2 k2) (np/multiply 2 k3) k4)]
         (np/add x (np/multiply (np/divide step-size 6) weighted))))))
+
+(def rotation-field
+  "Rotation vector field dx/dt=(-y,x), a divergence-free flow."
+  (let [rotation (np/array [[0 -1] [1 0]])]
+    (fn [x _time] (np/matmul rotation x))))
+
+(defn integrate
+  "Applies a one-step solver repeatedly while disposing generated history."
+  [step field initial step-size steps]
+  (loop [state initial index 0]
+    (if (>= index steps)
+      state
+      (let [next-state (step field state step-size)]
+        (when (pos? index) (jax/dispose state))
+        (recur next-state (inc index))))))
+
+(defn euler-maruyama-step
+  "Euler-Maruyama: x+h*f(x,t)+sigma*sqrt(h)*standard-noise."
+  [drift state standard-noise step-size diffusion]
+  (jax/scoped
+    (fn []
+      (np/add
+        (euler-step drift state step-size)
+        (np/multiply (np/multiply diffusion (np/sqrt step-size))
+                     standard-noise)))))
