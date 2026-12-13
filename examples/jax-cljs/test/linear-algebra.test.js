@@ -4,11 +4,15 @@ import { dispose, init, to_clj } from '../src/jax/core.cljs';
 import { array } from '../src/jax/numpy.cljs';
 import {
   angle,
+  cauchy_margin,
   gershgorin_radii,
+  hyperplane_distance,
   least_squares,
   low_rank,
   power_iteration,
   projection,
+  projection_onto_subspace,
+  vector_geometry,
 } from '../src/jax/example/mathematics/linear_algebra.cljs';
 
 beforeAll(() => init('wasm'));
@@ -37,6 +41,27 @@ describe('D2L 21 linear algebra', () => {
       to_clj(get(fit, keyword('max-normal-equation-residual'))),
     ).toBeLessThan(1e-5);
     dispose([design, target, fit]);
+  });
+
+  it('covers vector geometry, Cauchy-Schwarz, and subspace projection', () => {
+    const v = array([1, 2, 3]);
+    const w = array([3, 0, 1]);
+    const basis = array([[1, 0], [0, 1], [0, 0]]);
+    const geometry = vector_geometry(v);
+    const cauchy = cauchy_margin(v, w);
+    const subspace = projection_onto_subspace(v, basis);
+
+    expect(to_clj(get(geometry, keyword('squared-norm')))).toBeCloseTo(14, 6);
+    expect(to_clj(get(cauchy, keyword('gap')))).toBeGreaterThanOrEqual(0);
+    expect(pr_str(to_clj(subspace))).toBe('[1 2 0]');
+    dispose([v, w, basis, geometry, cauchy, subspace]);
+  });
+
+  it('computes a signed hyperplane distance from a normal vector', () => {
+    const normal = array([3, 4]);
+    const point = array([2, 0]);
+    const score = hyperplane_distance(point, normal, -1);
+    expect(to_clj(score)).toBeCloseTo(1, 6);
   });
 
   it('uses power iteration and Gershgorin bounds', () => {

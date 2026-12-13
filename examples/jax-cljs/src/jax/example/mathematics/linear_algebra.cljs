@@ -10,6 +10,42 @@
             [jax.numpy :as np]
             [jax.numpy.linalg :as linalg]))
 
+(defn vector-geometry
+  "Returns dot-product length facts used throughout D2L 21.1."
+  [v]
+  (jax/scoped
+    (fn []
+      (let [squared-norm (np/dot v v)]
+        {:squared-norm squared-norm
+         :norm (np/sqrt squared-norm)}))))
+
+(defn cauchy-margin
+  "Returns the Cauchy-Schwarz upper-bound gap."
+  [v w]
+  (jax/scoped
+    (fn []
+      (let [lhs (np/multiply (np/dot v v) (np/dot w w))
+            rhs (np/square (np/dot v w))]
+        {:gap (np/subtract lhs rhs)
+         :tight? (np/less-equal (np/abs (np/subtract lhs rhs)) 1e-6)}))))
+
+(defn projection-onto-subspace
+  "Projects v onto a basis's column space using B(B^T B)^-1B^Tv."
+  [v basis]
+  (jax/scoped
+    (fn []
+      (let [basis-t (np/transpose basis)
+            coordinates (linalg/solve (np/matmul basis-t basis)
+                                      (np/matmul basis-t v))]
+        (np/matmul basis coordinates)))))
+
+(defn hyperplane-distance
+  "Signed Euclidean distance (normal.point+bias)/||normal||."
+  [point normal bias]
+  (jax/scoped
+    #(np/divide (np/add (np/dot normal point) bias)
+                (linalg/norm normal))))
+
 (defn projection
   "Projects v onto span(w) and reports the orthogonal residual identity."
   [v w]
