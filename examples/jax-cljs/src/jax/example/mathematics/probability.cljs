@@ -8,6 +8,7 @@
   (:require [jax.core :as jax]
             [jax.numpy :as np]))
 
+;; D2L 24.1.1.1 From Bins to a Density
 (defn bin-probability-to-density
   "D2L 24.1.1.1: dart CDF F(r)=r^2 and density at a bin center.
 
@@ -25,6 +26,7 @@
          :density (/ probability width)}))
     widths))
 
+;; D2L 24.5 Statistical Estimation: sample moments
 (defn sample-moments
   "Returns population mean and maximum-likelihood variance of a sample."
   [samples]
@@ -35,16 +37,19 @@
         {:mean mean
          :variance (np/mean (np/square centered))}))))
 
+;; D2L 24.6.1 Maximum Likelihood Gaussian parameters
 (def gaussian-mle
   "Alias for the Gaussian MLE: sample mean and n-divided variance."
   sample-moments)
 
+;; D2L 24.8 Bayesian Computation: Beta-Bernoulli posterior mean
 (defn bernoulli-posterior-mean
   "Beta(alpha,beta) posterior mean after successes/total Bernoulli trials."
   [alpha beta successes trials]
   (np/divide (np/add alpha successes)
              (np/add (np/add alpha beta) trials)))
 
+;; D2L 24.6.1 Gaussian Maximum Likelihood
 (defn gaussian-log-likelihood
   "Summed log N(x|mu,variance) likelihood for one univariate Gaussian."
   [samples mean-value variance]
@@ -58,11 +63,13 @@
                     (np/divide squared variance)))
           0)))))
 
+;; D2L 24.6.2 Fisher Information
 (defn bernoulli-fisher-information
   "Fisher information for n Bernoulli(p) observations."
   [p trials]
   (np/divide trials (np/multiply p (np/subtract 1 p))))
 
+;; D2L 24.5.1 Statistical Error Bars / Standard Error
 (defn standard-error
   "Unbiased sample standard deviation divided by sqrt(n)."
   [samples]
@@ -76,6 +83,7 @@
                               (np/subtract n 1))]
         (np/divide (np/sqrt sample-variance) (np/sqrt n))))))
 
+;; D2L 24.9.2 Hoeffding Concentration
 (defn hoeffding-tail-bound
   "Hoeffding two-sided bound 2*exp(-2*n*eps^2/(b-a)^2)."
   [trials epsilon lower upper]
@@ -89,6 +97,7 @@
                 (np/multiply 2 trials (np/square epsilon))
                 (np/square width)))))))))
 
+;; D2L 24.7 Latent Variables, ELBO, and EM
 (defn toy-elbo
   "Evidence bound -KL(N(qmean,qvar)||N(priormean,1)) for a toy model."
   [qmean prior-mean qvar]
@@ -99,6 +108,7 @@
            (np/subtract (np/add qvar (np/square (np/subtract qmean prior-mean))) 1)
            (np/negative (np/log qvar)))))))
 
+;; D2L 24.11 Naive Bayes: Gaussian decision path
 (defn gaussian-naive-bayes
   "Two-class Gaussian Naive Bayes prediction from dense labeled examples.
 
@@ -139,6 +149,7 @@
             score1 (np/subtract q1 (np/multiply 2 (np/log prior1)))]
         (np/call "argmin" (np/stack [score0 score1] 1) 1)))))
 
+;; D2L 24.3 Named Distributions: Gaussian density
 (defn gaussian-log-pdf
   "Univariate Gaussian log-density at x."
   [x mean-value variance]
@@ -147,6 +158,7 @@
        (np/add (np/log (np/multiply 2 js/Math.PI variance))
                (np/divide (np/square (np/subtract x mean-value)) variance)))))
 
+;; D2L 24.3 Named Distributions: Bernoulli mass
 (defn bernoulli-log-pmf
   "Elementwise Bernoulli log mass x*log(p)+(1-x)*log(1-p)."
   [x p]
@@ -154,6 +166,7 @@
     #(np/add (np/multiply x (np/log p))
              (np/multiply (np/subtract 1 x) (np/log (np/subtract 1 p))))))
 
+;; D2L 24.5.1 Confidence Intervals
 (defn confidence-interval
   "Normal approximation mean +/- z * standard error."
   [samples z-value]
@@ -165,6 +178,7 @@
          :lower (np/subtract mean-value radius)
          :upper (np/add mean-value radius)}))))
 
+;; D2L 24.7.2 Expectation-Maximization
 (defn mixture-em-step
   "One EM update for a two-component 1D Gaussian mixture with shared variance.
 
@@ -196,6 +210,7 @@
          :means next-means
          :weights next-weights}))))
 
+;; D2L 24.8.2 Markov Chain Monte Carlo / Metropolis-Hastings
 (defn metropolis-normal-step
   "One symmetric-proposal Metropolis step targeting N(0,1).
 
@@ -206,6 +221,7 @@
         acceptance (min 1.0 (js/Math.exp log-ratio))]
     (if (< accept-uniform acceptance) proposal current)))
 
+;; D2L 24.11.2.1 Maximum Likelihood and Smoothing
 (defn fit-bernoulli-nb
   "D2L 24.11.2: fit a binary-feature Bernoulli Naive Bayes classifier.
 
@@ -232,6 +248,7 @@
          :priors (np/stack [(np/divide n0 rows) (np/divide n1 rows)] 0)
          :theta (np/stack [theta0 theta1] 0)}))))
 
+;; D2L 24.11.2.2 Scores in Log Space
 (defn bernoulli-nb-log-scores
   "D2L 24.11.2.2: log prior + sum_i log p(x_i|y) for each query and class."
   [model queries]
@@ -246,6 +263,7 @@
           (np/add (np/matmul queries (np/transpose weights))
                   (np/expand-dims offsets 0)))))))
 
+;; D2L 24.11.2.3 Linear Decision Boundaries
 (defn bernoulli-nb-weights
   "D2L 24.11.2.3 affine representation weights and offsets of class scores."
   [model]

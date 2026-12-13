@@ -57,6 +57,11 @@ represented by simplified substitutes. The experiments above cover their
 underlying computational building blocks without pretending the full production
 systems already exist.
 
+For the section-by-section audit, see
+[`D2L-COVERAGE.md`](./D2L-COVERAGE.md). Each entry maps a D2L section number to
+the runnable source function and distinguishes implemented, partial, and
+missing work.
+
 ### Primal linear SVM
 
 The linear SVM follows the hinge-loss + L2 derivation:
