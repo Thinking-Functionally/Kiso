@@ -1,0 +1,93 @@
+# jax-cljs
+
+A thin Kiso wrapper for `@jax-js/jax` 0.1.30. The wrapper keeps direct access to
+the raw modules while handling the repetitive parts of jax-js interop:
+
+- reference retention for wrapped calls
+- synchronous ownership scopes
+- Kiso maps/vectors as pytrees
+- Clojure functions passed to transforms
+- synchronous and asynchronous readback
+- common NumPy, NN, and random operations
+- kebab-case options and keyword dtypes/devices
+
+The wrapper implementation is in `src/jax/` and is written in Kiso
+ClojureScript. `src/jax/bridge.js` only re-exports the npm package because Kiso
+does not currently compile string module specs in `:require`.
+
+## Run
+
+```bash
+npm install
+npm test
+npm run dev
+npm run build
+```
+
+## Basic use
+
+```clojure
+(ns app.main
+  (:require [jax.core :as jax]
+            [jax.numpy :as np]))
+
+(defn train []
+  (-> (jax/init :wasm)
+      (.then
+       (fn [_]
+         (let [result (jax/scoped
+                        (fn []
+                          (let [x (np/array [1 2 3])]
+                            (np/add (np/square x) 1))))]
+           (println (jax/to-clj result))
+           (jax/dispose result))))))
+```
+
+## Ownership
+
+Wrapped calls retain every caller-owned jax array argument. Their result is
+owned by the caller. Use `dispose` explicitly, or `scoped` for temporary
+computation:
+
+```clojure
+(jax/scoped
+  (fn []
+    (-> (np/array [1 2 3])
+        np/square
+        np/sum)))
+```
+
+Only arrays contained in the returned tree survive the scope. Scopes are
+synchronous; do not span a Promise boundary. Await `to-clj-async`,
+`device-put`, or other async operations after leaving the scope.
+
+Transformed functions returned by `jit`, `vmap`, `vjp`, `jacfwd`, and related
+APIs expose `dispose` when the raw jax-js function does.
+
+## Raw escape hatches
+
+The wrapper is intentionally thin. Direct module objects are exported as
+`jax.core/raw`, `jax.numpy/raw`, `jax.nn/raw`, and `jax.random/raw`.
+
+Generic calls are also available:
+
+```clojure
+(jax/call "someNewTransform" f)
+(np/call "kron" a b)
+(jax/invoke-method x "astype" :float32)
+```
+
+## Kiso-specific differences
+
+This example stays entirely within `examples/jax-cljs`, so it does not extend
+Kiso's compiler or runtime. Consequently:
+
+- use `(jax/to-clj x)` instead of CLJS `@x`
+- use `(jax/shape x)` instead of `(:shape x)`
+- use `(jax/scoped (fn [] ...))` instead of a `with-scope` macro
+- define transformed functions with `def` rather than a cross-file `defjit`
+- use `np/add`, `np/subtract`, `np/multiply`, and `np/divide`; their names are
+  variadic and avoid the Kiso operator-name collision between `add` and `+`
+
+The verified jax-js contract is pinned to 0.1.30. New APIs remain available
+through the raw module exports and generic call helpers.
