@@ -24,8 +24,9 @@
                 fit (la/least-squares design target)
                 power (la/power-iteration matrix start 24)
                 rank-one (la/low-rank diagonal 1)
+                angle-value (la/angle v w)
                 report {:backend backend
-                        :angle (la/angle v w)
+                        :angle angle-value
                         :projection (:vector projection)
                         :least-squares (:coefficients fit)
                         :dominant-eigenvalue (:eigenvalue power)
@@ -35,7 +36,7 @@
                 (.then
                   (fn [plain]
                     (jax/dispose [v w design target matrix start diagonal
-                                  projection fit power rank-one report])
+                                  projection fit power rank-one angle-value])
                     (set! (.-jaxLinearAlgebraResult js/globalThis)
                           (clj->js plain))
                     (render! "passed" (js/JSON.stringify (clj->js plain) nil 2))))))))

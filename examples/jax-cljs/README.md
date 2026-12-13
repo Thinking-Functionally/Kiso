@@ -20,7 +20,8 @@ does not currently compile string module specs in `:require`.
 
 ### D2L Mathematics for Deep Learning
 
-The mathematics examples follow the reference chapter order rather than
+The mathematics examples follow the reference chapter order in
+<https://d2l.ai/chapter_mathematics-for-deep-learning/> rather than
 inventing a separate curriculum:
 
 1. Linear algebra: `linear-algebra.html`
@@ -40,18 +41,21 @@ Current computational coverage:
 
 | D2L chapter | Implemented runnable material |
 |---|---|
-| 21 Linear Algebra | Projection/angle, least squares, power iteration, Gershgorin radii, SVD low-rank |
-| 22 Calculus | Finite differences, reverse-mode gradient, JVP, Jacobian, Hessian, Taylor model |
-| 23 Optimization | Narrow quadratic, gradient descent, momentum, Newton step, nonnegative projection |
-| 24 Probability | Sample moments, Gaussian MLE, Beta-Bernoulli posterior |
-| 25 Information Theory | Entropy, cross-entropy, KL, mutual information |
-| 26 Dynamics | Exponential vector field, Euler, classical RK4 |
+| 21 Linear Algebra | 21.1 geometry/Cauchy/projection/subspaces/least squares/hyperplanes; 21.2 maps/composition/inverse/determinant; 21.3 eigenpair/Markov powers; 21.4 power iteration/Gershgorin/transient growth/pseudospectra; 21.5 SVD/Eckart-Young/pseudoinverse/norms/conditioning |
+| 22 Calculus | Finite/central differences, softplus derivatives, multivariable LSE gradient, chain graph/backprop, matrix ReLU VJP, JVP/Jacobian/Hessian/Taylor, Riemann/Gaussian integration, score-function/pathwise gradients, scalar Newton |
+| 23 Optimization | Smoothness/step ceiling, narrow-bowl conditioning, gradient descent, momentum, Newton, Adam, convexity, stochastic noise floor, KKT/projection/Lagrangian residual |
+| 24 Probability | Moments, Gaussian/Bernoulli densities and likelihoods, MLE/Fisher, Beta posterior, confidence intervals, ELBO, Gaussian-mixture EM, Hoeffding, Gaussian Naive Bayes |
+| 25 Information Theory | Entropy, cross-entropy, KL, perplexity, total variation, Jensen-Shannon, mutual information, InfoNCE, 1D Wasserstein, score matching, Fano |
+| 26 Dynamics | Vector fields, Euler/RK4, fixed-step integration, Euler-Maruyama, exact OU transition, linear stability, straight transport/flow matching, bounded gradient-through-RK4 |
 
 The page and tests intentionally do not claim to implement every derivation in
-the full appendix. Advanced topics that require additional training systems or
-solvers—such as optimal transport, Bayesian posterior engines, continuous
-adjoints, and score/diffusion training—are documented as future work rather
-than represented by simplified substitutes.
+the full appendix as prose or figures. Advanced systems that require separate
+training infrastructure—such as a continuous-adjoint ODE solver, general
+high-dimensional optimal-transport solver, MCMC/VI posterior engines, and an
+end-to-end diffusion/score model—are documented as future work rather than
+represented by simplified substitutes. The experiments above cover their
+underlying computational building blocks without pretending the full production
+systems already exist.
 
 ### Primal linear SVM
 
