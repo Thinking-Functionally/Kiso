@@ -44,13 +44,13 @@ Current computational coverage:
 | 21 Linear Algebra | 21.1 geometry/Cauchy/projection/subspaces/least squares/hyperplanes; 21.2 maps/composition/inverse/determinant; 21.3 eigenpair/Markov powers; 21.4 power iteration/Gershgorin/transient growth/pseudospectra; 21.5 SVD/Eckart-Young/pseudoinverse/norms/conditioning |
 | 22 Calculus | Finite/central differences, softplus derivatives, multivariable LSE gradient, chain graph/backprop, matrix ReLU VJP, JVP/Jacobian/Hessian/Taylor, Riemann/Gaussian integration, score-function/pathwise gradients, scalar Newton |
 | 23 Optimization | Smoothness/step ceiling, narrow-bowl conditioning, gradient descent, momentum, Newton, Adam, convexity, stochastic noise floor, KKT/projection/Lagrangian residual |
-| 24 Probability | Moments, Gaussian/Bernoulli densities and likelihoods, MLE/Fisher, Beta posterior, confidence intervals, ELBO, Gaussian-mixture EM, Hoeffding, Gaussian Naive Bayes |
-| 25 Information Theory | Entropy, cross-entropy, KL, perplexity, total variation, Jensen-Shannon, mutual information, InfoNCE, 1D Wasserstein, score matching, Fano |
-| 26 Dynamics | Vector fields, Euler/RK4, fixed-step integration, Euler-Maruyama, exact OU transition, linear stability, straight transport/flow matching, bounded gradient-through-RK4 |
+| 24 Probability | Densities, joint distributions and Jacobians, exponential family and GLM gradients, conjugate priors, hypothesis tests, bootstrap, MLE/Fisher, ELBO/EM, MCMC, Hoeffding, uniform-convergence and Rademacher bounds, double descent, Bernoulli Naive Bayes with calibration |
+| 25 Information Theory | Entropy, cross-entropy, KL, perplexity, total variation, Jensen-Shannon, MMD and kernels, Wasserstein and Sinkhorn, Stein/Fisher scores and KSD, mutual information, InfoNCE, Fano |
+| 26 Dynamics | IVP solver, Euler/RK4, Euler-Maruyama, OU, continuous adjoint vs unrolled gradient, Hutchinson trace, implicit/denoising score matching, rectified flow, Gaussian optimal transport |
 
 The page and tests intentionally do not claim to implement every derivation in
 the full appendix as prose or figures. Advanced systems that require separate
-training infrastructure—such as a continuous-adjoint ODE solver, general
+training infrastructure—such as a general
 high-dimensional optimal-transport solver, MCMC/VI posterior engines, and an
 end-to-end diffusion/score model—are documented as future work rather than
 represented by simplified substitutes. The experiments above cover their

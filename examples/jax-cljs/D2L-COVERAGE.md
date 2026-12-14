@@ -99,7 +99,13 @@ running an example reproduces D2L prose, proofs, figures, or every exercise.
 | 24.7 | ELBO / EM | `probability.cljs`: `toy-elbo`, `mixture-em-step` | implemented |
 | 24.8 | Bayesian computation / MCMC | `probability.cljs`: `metropolis-normal-step`, `bernoulli-posterior-mean` | implemented; general MCMC/VI not implemented |
 | 24.9 | Concentration | `probability.cljs`: `hoeffding-tail-bound` | implemented |
-| 24.10 | Uniform convergence / broad generalization bounds | — | not implemented |
+| 24.2 | Joint distributions, covariance, change of variables | `probability.cljs`: `dart-marginal-density`, `total-variance`, `covariance-matrix`, `change-of-variables-density`, `jacobian-log-density` | implemented |
+| 24.4.1–24.4.3 | Exponential family, log-partition moments, GLM gradient | `probability.cljs`: `exponential-family-log-density`, `log-partition-moments`, `glm-gradient` | implemented |
+| 24.4.4–24.4.5 | Gumbel-max, Boltzmann, conjugate priors | `probability.cljs`: `gumbel-max-choice`, `boltzmann-distribution`, `conjugate-update`, `dirichlet-posterior` | implemented |
+| 24.5.2–24.5.4 | Hypothesis tests, power, multiple testing, bootstrap | `probability.cljs`: `permutation-p-value`, `z-test`, `benjamini-hochberg`, `bootstrap-standard-error`, `cluster-bootstrap-means` | implemented |
+| 24.10.1–24.10.2 | Finite-class, Rademacher, margin and interpolation bounds | `probability.cljs`: `uniform-convergence-bound`, `rademacher-complexity`, `margin-bound`, `interpolation-weight-norm` | implemented |
+| 24.10.3 | Double descent | `probability.cljs`: `double-descent-row`, `test-error-parts` | implemented through 24.10.3.3 start |
+| 24.11.3–24.11.4 | Templates, accuracy error bars, confusion, calibration | `probability.cljs`: `fit-bernoulli-nb-classes`, `confusion-matrix`, `expected-calibration-error` | implemented on small arrays (no Fashion-MNIST loader) |
 | 24.11.2.1 | Maximum Likelihood and Smoothing | `probability.cljs`: `fit-bernoulli-nb` | implemented |
 | 24.11.2.2 | Scores in Log Space | `probability.cljs`: `bernoulli-nb-log-scores` | implemented |
 | 24.11.2.3 | Linear Decision Boundaries | `probability.cljs`: `bernoulli-nb-weights` | implemented |
@@ -115,31 +121,40 @@ running an example reproduces D2L prose, proofs, figures, or every exercise.
 | 25.5 | `information.cljs`: `score-matching-1d` | implemented |
 | 25.6 | `information.cljs`: `mutual-information`, `fano-bound` | implemented |
 | 25.7 | `information.cljs`: `infonce-loss` | implemented |
-| 25.4 advanced | High-dimensional transport solver | — | not implemented |
+| 25.4.1 | Kernels, MMD, witness | `information.cljs`: `rbf-kernel`, `mmd2-unbiased`, `mmd-witness` | implemented |
+| 25.4.2 | Wasserstein, entropic OT | `information.cljs`: `wasserstein1-cdf`, `wasserstein2-gaussian`, `sinkhorn` | implemented (no LP solver check) |
+| 25.5 | Scores, Fisher divergence, Stein, KSD | `information.cljs`: `mix-score`, `quartic-score-matching-theta`, `stein-expectation`, `ksd2-ustat` | implemented |
 
 ## 26 Dynamics, Flows, and Diffusion
 
-| Section | Source file / function(s) | Status |
-|---|---|---|
-| 26.1 | `dynamics.cljs`: `solve-ivp`, `exponential-decay`, `rotation-field` | implemented |
-| 26.2 | `dynamics.cljs`: `euler-step`, `rk4-step`, `stability-multiplier`, `integrate` | implemented |
-| 26.3 | `dynamics.cljs`: `neural-ode-one-step-rate-gradient` | partial: one fixed RK4 step |
-| 26.3.2 | `dynamics.cljs`: `linear-adjoint-rate-gradient` | implemented, exact linear special case only |
-| 26.4 | `dynamics.cljs`: `euler-maruyama-step`, `ou-exact-step` | implemented |
-| 26.5 | `dynamics.cljs`: `ou-variance-evolution`, `gaussian-score` | implemented |
-| 26.7.2 | `dynamics.cljs`: `flow-matching-loss` | implemented, straight-transport identity |
-| 26.6 / 26.7 full | Trained score/diffusion/flow systems | — | not implemented |
-| 26.7.3 | General optimal transport | — | not implemented |
+| Section | Reference topic | Source file / function(s) | Status |
+|---|---|---|---|
+| 26.1 | Initial-value problems | `dynamics.cljs`: `solve-ivp`, `exponential-decay`, `rotation-field` | implemented |
+| 26.2 | Numerical solvers | `dynamics.cljs`: `euler-step`, `rk4-step`, `stability-multiplier`, `integrate` | implemented |
+| 26.3.1–26.3.3 | Rotation flow map, log-density rate, Hutchinson trace | `dynamics.cljs`: `rotation-flow-map`, `log-density-rate`, `hutchinson-trace` | implemented |
+| 26.3.2 | Continuous adjoint, discrete adjoint, one-step gradient | `dynamics.cljs`: `adjoint-gradient`, `unrolled-gradient`, `euler-discrete-adjoint-gradient`, `neural-ode-one-step-rate-gradient`, `linear-adjoint-rate-gradient` | implemented |
+| 26.4 | Stochastic differential equations | `dynamics.cljs`: `euler-maruyama-step`, `ou-exact-step` | implemented |
+| 26.5 | Fokker-Planck density evolution | `dynamics.cljs`: `ou-variance-evolution`, `gaussian-score` | implemented |
+| 26.6.1 | Implicit and denoising score matching | `dynamics.cljs`: `implicit-score-matching-gaussian`, `denoising-score-target`, `gaussian-dsm-floor` | implemented (closed-form Gaussian cases) |
+| 26.7.1–26.7.3 | Velocity/score identities, rectified flow, Gaussian OT | `dynamics.cljs`: `score-velocity`, `two-point-velocity`, `rectified-flow-loss`, `gaussian-wasserstein-squared`, `gaussian-flow-kinetic-energy` | implemented |
+| 26.6 / 26.7 trained | Trained score/diffusion/flow networks, reflow, two moons | — | not implemented (needs networks and optimizers) |
 
 ## Remaining concrete gaps
 
-The manifest intentionally exposes missing work. The largest exact reference
-gaps are:
+The manifest intentionally exposes missing work. Exact reference gaps:
 
-- 24.10 uniform convergence / post-selection generalization experiments
-- 24.11.3–24.11.4 full calibration/bootstrap/reliability workflow
-- 25.4 high-dimensional transport and 25.5 unnormalized model training
-- 26.3.2 general continuous-adjoint solver
-- 26.6–26.7 trained score/diffusion/flow systems
+- 24.10.3.3 after the Bartlett et al. discussion, and the 24.5.6 exercises, were not read
+- 24.11.3–24.11.4 run on small arrays; the Fashion-MNIST data pipeline is absent
+- 25.4.2 linear-program verification of optimal transport (needs an LP solver)
+- 25.4.3, 25.5.4: prose/tables without an algorithm
+- 26.3.3.3 onward, 26.6 DDPM/DDIM and guidance, the end of 26.7.3 and 26.7.4 were not read
+- 26.6–26.7 trained networks (two moons, reflow, energy-distance samplers)
+- 23.9 interior-point and operator-splitting methods
 
 These are not marked implemented by reducing them to a toy formula.
+
+## Tests
+
+Assertions live in Kiso `*_test.cljs` namespaces (`cases`, `titles`, `run-check`).
+Each `test/*.test.js` is a thin Vitest transport that registers one test per
+Kiso check, because Vitest only discovers `*.test.js` files.

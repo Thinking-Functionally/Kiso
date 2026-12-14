@@ -24,6 +24,10 @@
 
 (defn- host [x] (jax/to-clj x))
 
+;; Same semantics as vitest toBeCloseTo(expected, digits).
+(defn- close-to? [expected actual digits]
+  (< (abs (- expected actual)) (* 0.5 (js/Math.pow 10 (- digits)))))
+
 (defn- ints [xs] (np/astype (np/array xs) :int32))
 
 (defn- sign-rows [n]
@@ -614,6 +618,88 @@
              (< (:train over) 1e-3)
              (> (:train under) 1e-3))))))
 
+;; D2L 24 checks migrated from the former JS-asserted probability.test.js
+(defn sample-moments-check []
+  (jax/scoped
+    (fn []
+      (let [moments (probability/sample-moments (np/array [1 2 3 4]))]
+        (and (close-to? 2.5 (host (:mean moments)) 6)
+             (close-to? 1.25 (host (:variance moments)) 6))))))
+
+(defn gaussian-mle-check []
+  (jax/scoped
+    (fn []
+      (let [mle (probability/gaussian-mle (np/array [1 2 3 4]))]
+        (and (close-to? 2.5 (host (:mean mle)) 6)
+             (close-to? 1.25 (host (:variance mle)) 6))))))
+
+(defn likelihood-fisher-concentration-check []
+  (jax/scoped
+    (fn []
+      (let [samples (np/array [1 2 3 4])
+            likelihood (probability/gaussian-log-likelihood samples 2.5 1.25)
+            fisher (probability/bernoulli-fisher-information 0.5 100)
+            se (probability/standard-error samples)
+            bound (probability/hoeffding-tail-bound 100 0.1 0 1)]
+        (and (js/Number.isFinite (host likelihood))
+             (close-to? 400 (host fisher) 6)
+             (close-to? (/ (js/Math.sqrt (/ 5 3)) 2) (host se) 5)
+             (close-to? (* 2 (js/Math.exp -2)) (host bound) 5))))))
+
+(defn toy-elbo-naive-bayes-check []
+  (jax/scoped
+    (fn []
+      (let [elbo (probability/toy-elbo 2 3 0.5)
+            train-x (np/array [[0 0] [0.1 -0.1] [3 3] [2.9 3.1]])
+            train-y (np/array [0 0 1 1])
+            query (np/array [[0.05 0] [3.05 3]])
+            prediction (probability/gaussian-naive-bayes train-x train-y query)]
+        (and (<= (host elbo) 0.01)
+             (= "[0 1]" (pr-str (host prediction))))))))
+
+(defn named-densities-em-check []
+  (jax/scoped
+    (fn []
+      (let [log-pdf (probability/gaussian-log-pdf (np/array 0) 0 1)
+            log-pmf (probability/bernoulli-log-pmf (np/array 1) 0.7)
+            interval (probability/confidence-interval (np/array [1 2 3 4]) 1.96)
+            em (probability/mixture-em-step
+                 (np/array [0 0.2 9.8 10]) (np/array [0 10]) (np/array [0.5 0.5]) 1)
+            means (host (:means em))]
+        (and (close-to? (* -0.5 (js/Math.log (* 2 js/Math.PI))) (host log-pdf) 5)
+             (close-to? (js/Math.log 0.7) (host log-pmf) 5)
+             (< (host (:lower interval)) 2.5)
+             (close-to? 0.1 (nth means 0) 1)
+             (close-to? 9.9 (nth means 1) 1))))))
+
+(defn beta-bernoulli-posterior-check []
+  (jax/scoped
+    (fn []
+      (close-to? (/ 10 15) (host (probability/bernoulli-posterior-mean 1 1 9 13)) 6))))
+
+(defn metropolis-step-check []
+  (and (= 0.5 (probability/metropolis-normal-step 0 0.5 0.5))
+       (= 0 (probability/metropolis-normal-step 0 5 0.99))))
+
+(defn bernoulli-nb-counting-check []
+  (jax/scoped
+    (fn []
+      (let [x (np/array [[1 0] [1 0] [1 0] [0 0] [1 0]
+                         [0 1] [0 1] [0 1] [0 1] [0 0]])
+            y (np/array [1 1 1 1 0 0 0 0 0 0])
+            smoothed (probability/fit-bernoulli-nb x y 1)
+            unsmoothed (probability/fit-bernoulli-nb x y 0)
+            query (np/array [[1 1] [1 0]])
+            smoothed-theta (host (:theta smoothed))
+            unsmoothed-theta (host (:theta unsmoothed))
+            scores (probability/bernoulli-nb-log-scores smoothed query)
+            affine (probability/bernoulli-nb-weights smoothed)]
+        (and (close-to? (/ 4 6) (nth (nth smoothed-theta 1) 0) 6)
+             (close-to? (/ 1 6) (nth (nth smoothed-theta 1) 1) 6)
+             (close-to? 0 (nth (nth unsmoothed-theta 1) 1) 6)
+             (js/Number.isFinite (nth (nth (host scores) 0) 0))
+             (some? (:weights affine)))))))
+
 ;; Every D2L Chapter 24 check, ordered by section number.
 (def cases
   [
@@ -638,6 +724,7 @@
    ["24.4.5.1 grid posterior and prior reparametrization" grid-posterior-check]
    ["24.4.5.2 conjugate updates" conjugate-update-check]
    ["24.5.1 estimators" estimator-check]
+   ["24.5.1 computes sample mean and variance" sample-moments-check]
    ["24.5.1.7 Monte Carlo integration" monte-carlo-integral-check]
    ["24.5.2.2 permutation test" permutation-test-check]
    ["24.5.2 z-test, power, sample size" z-test-check]
@@ -649,6 +736,12 @@
    ["24.5.4 bootstrap" bootstrap-check]
    ["24.5.4.2 median bootstrap" median-bootstrap-check]
    ["24.5.4.3 bootstrap failures" bootstrap-failure-check]
+   ["24.6.1 computes Gaussian maximum-likelihood parameters" gaussian-mle-check]
+   ["24.6.2 connects likelihood, Fisher information, uncertainty, and concentration" likelihood-fisher-concentration-check]
+   ["24.7 computes a toy ELBO and Gaussian Naive Bayes decision" toy-elbo-naive-bayes-check]
+   ["24.7.2 covers named densities, confidence intervals, and EM updates" named-densities-em-check]
+   ["24.8 updates a beta prior for Bernoulli observations" beta-bernoulli-posterior-check]
+   ["24.8.2 performs a deterministic Metropolis-Hastings kernel step" metropolis-step-check]
    ["24.10.1 finite-class bounds" finite-class-bounds-check]
    ["24.10.2.1 Rademacher complexity" rademacher-check]
    ["24.10.2.2 uniform convergence bound" uniform-convergence-bound-check]
@@ -656,6 +749,7 @@
    ["24.10.2.4 minimum-norm interpolant" min-norm-interpolant-check]
    ["24.10.3.2 double descent sweep" double-descent-check]
    ["24.10.3.3 benign overfitting decomposition" benign-overfitting-check]
+   ["24.11.2 implements Bernoulli Naive Bayes counting and log scores" bernoulli-nb-counting-check]
    ["24.11.3 Bernoulli templates" bernoulli-templates-check]
    ["24.11.3 template statistics" template-statistics-check]
    ["24.11.3.4 scores and underflow" nb-scores-check]
