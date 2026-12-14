@@ -21,62 +21,6 @@
         {:squared-norm squared-norm
          :norm (np/sqrt squared-norm)}))))
 
-;; D2L 21.1.1.3 Cauchy-Schwarz and the Angle
-(defn cauchy-margin
-  "D2L 21.1.1.3: Cauchy-Schwarz upper-bound gap."
-  [v w]
-  (jax/scoped
-    (fn []
-      (let [lhs (np/multiply (np/dot v v) (np/dot w w))
-            rhs (np/square (np/dot v w))]
-        {:gap (np/subtract lhs rhs)
-         :tight? (np/less-equal (np/abs (np/subtract lhs rhs)) 1e-6)}))))
-
-;; D2L 21.1.2 Subspaces and Least Squares
-(defn projection-onto-subspace
-  "D2L 21.1.2: projection onto a basis's column space."
-  [v basis]
-  (jax/scoped
-    (fn []
-      (let [basis-t (np/transpose basis)
-            coordinates (linalg/solve (np/matmul basis-t basis)
-                                      (np/matmul basis-t v))]
-        (np/matmul basis coordinates)))))
-
-;; D2L 21.1.3 High-dimensional geometry
-(defn random-cosine-magnitude
-  "D2L 21.1.3: high-dimensional random cosine concentration."
-  [sample-count dimension]
-  (let [a (random/normal (random/key 11) [sample-count dimension])
-        b (random/normal (random/key 29) [sample-count dimension])
-        result (jax/scoped
-                 (fn []
-                   (let [dots (np/sum (np/multiply a b) 1)
-                         norms (np/multiply
-                                 (np/sqrt (np/sum (np/square a) 1))
-                                 (np/sqrt (np/sum (np/square b) 1)))]
-                     (np/mean (np/abs (np/divide dots norms))))))]
-    (let [value (jax/to-clj result)]
-      (jax/dispose [a b result])
-      value)))
-
-;; D2L 21.2.1.3 Orthogonal Matrices
-(defn orthogonality-residual
-  "D2L 21.2.1.3: norm-preservation residual for an orthogonal map."
-  [matrix point]
-  (jax/scoped
-    #(let [transformed (np/matmul matrix point)]
-       (np/subtract (np/dot transformed transformed)
-                    (np/dot point point)))))
-
-;; D2L 21.1.3 Hyperplanes and signed distance
-(defn hyperplane-distance
-  "D2L 21.1.3: signed Euclidean hyperplane distance."
-  [point normal bias]
-  (jax/scoped
-    #(np/divide (np/add (np/dot normal point) bias)
-                (linalg/norm normal))))
-
 ;; D2L 21.1.1.2 Projection onto a Line
 (defn projection
   "D2L 21.1.1.2: projection onto span(w) and orthogonal residual."
@@ -91,6 +35,17 @@
          :residual-dot (np/dot residual w)}))))
 
 ;; D2L 21.1.1.3 Cauchy-Schwarz and the Angle
+(defn cauchy-margin
+  "D2L 21.1.1.3: Cauchy-Schwarz upper-bound gap."
+  [v w]
+  (jax/scoped
+    (fn []
+      (let [lhs (np/multiply (np/dot v v) (np/dot w w))
+            rhs (np/square (np/dot v w))]
+        {:gap (np/subtract lhs rhs)
+         :tight? (np/less-equal (np/abs (np/subtract lhs rhs)) 1e-6)}))))
+
+;; D2L 21.1.1.3 Cauchy-Schwarz and the Angle
 (defn angle
   "D2L 21.1.1.3: vector angle from clipped cosine."
   [v w]
@@ -100,24 +55,16 @@
                               (np/multiply (linalg/norm v) (linalg/norm w)))]
         (np/call "arccos" (np/clip cosine -1 1))))))
 
-;; D2L 21.2.1.2 Composition
-(defn compose-maps
-  "Returns A*B, meaning apply B first and A second."
-  [a b]
-  (np/matmul a b))
-
-;; D2L 21.2.2 Invertibility
-(defn inverse-roundtrip
-  "Computes A^-1(Ax), checking the undoable-map interpretation."
-  [matrix point]
+;; D2L 21.1.2 Subspaces and Least Squares
+(defn projection-onto-subspace
+  "D2L 21.1.2: projection onto a basis's column space."
+  [v basis]
   (jax/scoped
-    #(linalg/solve matrix (np/matmul matrix point))))
-
-;; D2L 21.2.3 Determinants
-(defn volume-factor
-  "Returns absolute determinant, the volume scaling of a linear map."
-  [matrix]
-  (np/abs (linalg/det matrix)))
+    (fn []
+      (let [basis-t (np/transpose basis)
+            coordinates (linalg/solve (np/matmul basis-t basis)
+                                      (np/matmul basis-t v))]
+        (np/matmul basis coordinates)))))
 
 ;; D2L 21.1.2.3 Least Squares
 (defn least-squares
@@ -137,6 +84,59 @@
          :residual residual
          :max-normal-equation-residual
          (np/max (np/abs normal-equation-residual))}))))
+
+;; D2L 21.1.3 High-dimensional geometry
+(defn random-cosine-magnitude
+  "D2L 21.1.3: high-dimensional random cosine concentration."
+  [sample-count dimension]
+  (let [a (random/normal (random/key 11) [sample-count dimension])
+        b (random/normal (random/key 29) [sample-count dimension])
+        result (jax/scoped
+                 (fn []
+                   (let [dots (np/sum (np/multiply a b) 1)
+                         norms (np/multiply
+                                 (np/sqrt (np/sum (np/square a) 1))
+                                 (np/sqrt (np/sum (np/square b) 1)))]
+                     (np/mean (np/abs (np/divide dots norms))))))]
+    (let [value (jax/to-clj result)]
+      (jax/dispose [a b result])
+      value)))
+
+;; D2L 21.1.3 Hyperplanes and signed distance
+(defn hyperplane-distance
+  "D2L 21.1.3: signed Euclidean hyperplane distance."
+  [point normal bias]
+  (jax/scoped
+    #(np/divide (np/add (np/dot normal point) bias)
+                (linalg/norm normal))))
+
+;; D2L 21.2.1.2 Composition
+(defn compose-maps
+  "Returns A*B, meaning apply B first and A second."
+  [a b]
+  (np/matmul a b))
+
+;; D2L 21.2.1.3 Orthogonal Matrices
+(defn orthogonality-residual
+  "D2L 21.2.1.3: norm-preservation residual for an orthogonal map."
+  [matrix point]
+  (jax/scoped
+    #(let [transformed (np/matmul matrix point)]
+       (np/subtract (np/dot transformed transformed)
+                    (np/dot point point)))))
+
+;; D2L 21.2.2 Invertibility
+(defn inverse-roundtrip
+  "Computes A^-1(Ax), checking the undoable-map interpretation."
+  [matrix point]
+  (jax/scoped
+    #(linalg/solve matrix (np/matmul matrix point))))
+
+;; D2L 21.2.3 Determinants
+(defn volume-factor
+  "Returns absolute determinant, the volume scaling of a linear map."
+  [matrix]
+  (np/abs (linalg/det matrix)))
 
 ;; D2L 21.3.1.1 Eigenvectors and Eigenvalues
 (defn eigenpair-residual
@@ -164,17 +164,6 @@
                     0
                     (js/Math.sqrt (/ discriminant 4)))}))
 
-;; D2L 21.4.2.5 Products of Jacobians
-(defn jacobian-product-norm
-  "Spectral norm of a product of changing Jacobians in application order."
-  [jacobians]
-  (let [product (reduce np/matmul jacobians)
-        [_ singular-values _] (linalg/svd product)
-        result (np/max singular-values)]
-    (let [value (jax/to-clj result)]
-      (jax/dispose [product singular-values result])
-      value)))
-
 ;; D2L 21.3.1.3 Powers and Diagonalization
 (defn markov-power
   "Applies a Markov matrix k times, disposing each prior intermediate state."
@@ -185,6 +174,15 @@
       (let [next-state (np/matmul matrix state)]
         (when (pos? index) (jax/dispose state))
         (recur next-state (inc index))))))
+
+;; D2L 21.4.1.1 Gershgorin Discs
+(defn gershgorin-radii
+  "Returns each row's off-diagonal absolute-value sum."
+  [matrix]
+  (jax/scoped
+    (fn []
+      (np/subtract (np/sum (np/abs matrix) 1)
+                   (np/abs (np/call "diag" matrix))))))
 
 ;; D2L 21.4.1.2 Power Iteration
 (defn power-iteration
@@ -222,14 +220,16 @@
     (jax/scoped
       #(np/divide 1 (np/min singular-values)))))
 
-;; D2L 21.4.1.1 Gershgorin Discs
-(defn gershgorin-radii
-  "Returns each row's off-diagonal absolute-value sum."
-  [matrix]
-  (jax/scoped
-    (fn []
-      (np/subtract (np/sum (np/abs matrix) 1)
-                   (np/abs (np/call "diag" matrix))))))
+;; D2L 21.4.2.5 Products of Jacobians
+(defn jacobian-product-norm
+  "Spectral norm of a product of changing Jacobians in application order."
+  [jacobians]
+  (let [product (reduce np/matmul jacobians)
+        [_ singular-values _] (linalg/svd product)
+        result (np/max singular-values)]
+    (let [value (jax/to-clj result)]
+      (jax/dispose [product singular-values result])
+      value)))
 
 ;; D2L 21.5.1 and 21.5.3 SVD norms and conditioning
 (defn svd-diagnostics
@@ -244,17 +244,6 @@
            :spectral-norm largest
            :frobenius-norm (np/sqrt (np/sum (np/square singular-values)))
            :condition-number (np/divide largest smallest)})))))
-
-;; D2L 21.5.3 Pseudoinverse
-(defn pseudoinverse
-  "Moore-Penrose pseudoinverse V*diag(1/sigma)*U^T with a cutoff."
-  [matrix tolerance]
-  (let [[u singular-values vh] (linalg/svd matrix)
-        inverse-values (np/where (np/greater singular-values tolerance)
-                                (np/reciprocal singular-values) 0)]
-    (jax/scoped
-      #(np/matmul (np/transpose vh)
-                  (np/multiply inverse-values (np/transpose u))))))
 
 ;; D2L 21.5.2 Eckart-Young / Low-Rank Approximation
 (defn low-rank
@@ -277,3 +266,14 @@
           {:matrix reconstruction
            :relative-error error
            :singular-values s-r})))))
+
+;; D2L 21.5.3 Pseudoinverse
+(defn pseudoinverse
+  "Moore-Penrose pseudoinverse V*diag(1/sigma)*U^T with a cutoff."
+  [matrix tolerance]
+  (let [[u singular-values vh] (linalg/svd matrix)
+        inverse-values (np/where (np/greater singular-values tolerance)
+                                (np/reciprocal singular-values) 0)]
+    (jax/scoped
+      #(np/matmul (np/transpose vh)
+                  (np/multiply inverse-values (np/transpose u))))))

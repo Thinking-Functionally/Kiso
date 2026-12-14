@@ -13,6 +13,47 @@
   [rate]
   (fn [x _time] (np/multiply rate x)))
 
+;; D2L 26.1.1 Initial-Value Problem solver over [t0,t1]
+(defn solve-ivp
+  "Solves explicit IVP x'=f(x,t), x(t0)=x0 through end-time.
+
+  A shortened final step lands exactly at end-time. Returned metadata includes
+  :state, :time, and :steps. Generated states are disposed after acceptance."
+  [field start-time end-time initial max-step step]
+  (when (<= max-step 0)
+    (throw (js/Error. "IVP max-step must be positive")))
+  (loop [state initial time start-time steps 0]
+    (if (>= time end-time)
+      {:state state :time time :steps steps}
+      (let [h (min max-step (- end-time time))
+            next-state (step field time state h)
+            next-time (+ time h)]
+        (when (pos? steps) (jax/dispose state))
+        (recur next-state next-time (inc steps))))))
+
+;; D2L 26.1.2 Phase Portrait / linear rotation field
+(def rotation-field
+  "Rotation vector field dx/dt=(-y,x), a divergence-free flow."
+  (let [rotation (np/array [[0 -1] [1 0]])]
+    (fn [x _time] (np/matmul rotation x))))
+
+;; D2L 26.2 Fixed-step numerical integration
+(defn integrate
+  "Applies a one-step solver repeatedly while disposing generated history."
+  [step field initial step-size steps]
+  (loop [state initial index 0]
+    (if (>= index steps)
+      state
+      (let [next-state (step field state step-size)]
+        (when (pos? index) (jax/dispose state))
+        (recur next-state (inc index))))))
+
+;; D2L 26.2 Numerical Stability
+(defn stability-multiplier
+  "Euler amplification factor 1+h*lambda for a linear mode."
+  [eigenvalue step-size]
+  (np/add 1 (np/multiply eigenvalue step-size)))
+
 ;; D2L 26.2.1 Euler Method
 (defn euler-step
   "Advances x by one explicit Euler step.
@@ -43,77 +84,6 @@
              weighted (np/add k1 (np/multiply 2 k2) (np/multiply 2 k3) k4)]
          (np/add x (np/multiply (np/divide step-size 6) weighted)))))))
 
-;; D2L 26.1.2 Phase Portrait / linear rotation field
-(def rotation-field
-  "Rotation vector field dx/dt=(-y,x), a divergence-free flow."
-  (let [rotation (np/array [[0 -1] [1 0]])]
-    (fn [x _time] (np/matmul rotation x))))
-
-;; D2L 26.1.1 Initial-Value Problem solver over [t0,t1]
-(defn solve-ivp
-  "Solves explicit IVP x'=f(x,t), x(t0)=x0 through end-time.
-
-  A shortened final step lands exactly at end-time. Returned metadata includes
-  :state, :time, and :steps. Generated states are disposed after acceptance."
-  [field start-time end-time initial max-step step]
-  (when (<= max-step 0)
-    (throw (js/Error. "IVP max-step must be positive")))
-  (loop [state initial time start-time steps 0]
-    (if (>= time end-time)
-      {:state state :time time :steps steps}
-      (let [h (min max-step (- end-time time))
-            next-state (step field time state h)
-            next-time (+ time h)]
-        (when (pos? steps) (jax/dispose state))
-        (recur next-state next-time (inc steps))))))
-
-;; D2L 26.2 Fixed-step numerical integration
-(defn integrate
-  "Applies a one-step solver repeatedly while disposing generated history."
-  [step field initial step-size steps]
-  (loop [state initial index 0]
-    (if (>= index steps)
-      state
-      (let [next-state (step field state step-size)]
-        (when (pos? index) (jax/dispose state))
-        (recur next-state (inc index))))))
-
-;; D2L 26.4 Stochastic Differential Equations / Euler-Maruyama
-(defn euler-maruyama-step
-  "Euler-Maruyama: x+h*f(x,t)+sigma*sqrt(h)*standard-noise."
-  [drift state standard-noise step-size diffusion]
-  (jax/scoped
-    (fn []
-      (np/add
-        (euler-step drift state step-size)
-        (np/multiply (np/multiply diffusion (np/sqrt step-size))
-                     standard-noise)))))
-
-;; D2L 26.2 Numerical Stability
-(defn stability-multiplier
-  "Euler amplification factor 1+h*lambda for a linear mode."
-  [eigenvalue step-size]
-  (np/add 1 (np/multiply eigenvalue step-size)))
-
-;; D2L 26.4.2 Ornstein-Uhlenbeck Process
-(defn ou-exact-step
-  "Mean transition for OU: mu+(x0-mu)*exp(-theta*h)."
-  [state theta long-run-mean step-size]
-  (jax/scoped
-    #(np/add long-run-mean
-       (np/multiply (np/subtract state long-run-mean)
-                    (np/exp (np/negative (np/multiply theta step-size)))))))
-
-;; D2L 26.7.2 Rectified Flow / Flow Matching Transport
-(defn flow-matching-loss
-  "Zero-noise transport loss for straight-line source-target velocity."
-  [source target]
-  (jax/scoped
-    (fn []
-      (let [velocity (np/subtract target source)
-            prediction velocity]
-        (np/mean (np/square (np/subtract prediction velocity)))))))
-
 (defn- neural-ode-one-step-loss
   "Loss after one RK4 step of x'=rate*x, starting from x0=1."
   [rate step-size]
@@ -132,6 +102,42 @@
   (jax/grad
     (fn [rate step-size]
       (neural-ode-one-step-loss rate step-size))))
+
+;; D2L 26.3.2 Continuous Adjoint Method: exact linear special case
+(defn linear-adjoint-rate-gradient
+  "Exact continuous-adjoint gradient for d/dxrate on x'=rate*x.
+
+  For cost 1/2*(x(T)-target)^2, solve the forward state exactly and integrate
+  the scalar adjoint identity dλ/dt=-rate*λ. In this linear case both pieces
+  admit a closed form, providing a verified special-case adjoint rather than
+  claiming a generic continuous-adjoint solver."
+  [rate horizon initial target]
+  (jax/scoped
+    (fn []
+      (let [final (np/multiply initial (np/exp (np/multiply rate horizon)))]
+        (np/multiply (np/subtract final target)
+                     (np/multiply initial horizon
+                                  (np/exp (np/multiply rate horizon))))))))
+
+;; D2L 26.4 Stochastic Differential Equations / Euler-Maruyama
+(defn euler-maruyama-step
+  "Euler-Maruyama: x+h*f(x,t)+sigma*sqrt(h)*standard-noise."
+  [drift state standard-noise step-size diffusion]
+  (jax/scoped
+    (fn []
+      (np/add
+        (euler-step drift state step-size)
+        (np/multiply (np/multiply diffusion (np/sqrt step-size))
+                     standard-noise)))))
+
+;; D2L 26.4.2 Ornstein-Uhlenbeck Process
+(defn ou-exact-step
+  "Mean transition for OU: mu+(x0-mu)*exp(-theta*h)."
+  [state theta long-run-mean step-size]
+  (jax/scoped
+    #(np/add long-run-mean
+       (np/multiply (np/subtract state long-run-mean)
+                    (np/exp (np/negative (np/multiply theta step-size)))))))
 
 ;; D2L 26.5 Fokker-Planck density evolution for OU variance
 (defn ou-variance-evolution
@@ -152,18 +158,12 @@
   [x variance]
   (np/divide (np/negative x) variance))
 
-;; D2L 26.3.2 Continuous Adjoint Method: exact linear special case
-(defn linear-adjoint-rate-gradient
-  "Exact continuous-adjoint gradient for d/dxrate on x'=rate*x.
-
-  For cost 1/2*(x(T)-target)^2, solve the forward state exactly and integrate
-  the scalar adjoint identity dλ/dt=-rate*λ. In this linear case both pieces
-  admit a closed form, providing a verified special-case adjoint rather than
-  claiming a generic continuous-adjoint solver."
-  [rate horizon initial target]
+;; D2L 26.7.2 Rectified Flow / Flow Matching Transport
+(defn flow-matching-loss
+  "Zero-noise transport loss for straight-line source-target velocity."
+  [source target]
   (jax/scoped
     (fn []
-      (let [final (np/multiply initial (np/exp (np/multiply rate horizon)))]
-        (np/multiply (np/subtract final target)
-                     (np/multiply initial horizon
-                                  (np/exp (np/multiply rate horizon))))))))
+      (let [velocity (np/subtract target source)
+            prediction velocity]
+        (np/mean (np/square (np/subtract prediction velocity)))))))

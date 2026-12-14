@@ -24,6 +24,12 @@
   "Gradient [x1, 1000*x2] of the narrow quadratic."
   (jax/grad narrow-quadratic))
 
+;; D2L 23.1 Smoothness and the 2/L step bound
+(defn safe-step-bound
+  "Classical smooth-gradient descent bound eta<2/L."
+  [smoothness]
+  (np/divide 2 smoothness))
+
 ;; D2L 23.1.1 Gradient Descent and the step-size bound
 (defn gradient-descent-step
   "One full-batch gradient descent step."
@@ -50,11 +56,20 @@
         hessian (np/array [[1 0] [0 1000]])]
     (np/subtract point (linalg/solve hessian gradient))))
 
-;; D2L 23.6.1 Euclidean Projection
-(defn project-nonnegative
-  "Euclidean projection onto the convex orthant x>=0."
-  [point]
-  (np/maximum 0 point))
+;; D2L 23.2.2 Quasi-Newton / BFGS inverse update
+(defn bfgs-inverse-update
+  "BFGS inverse-Hessian update satisfying the secant equation Hnew*y=s."
+  [inverse displacement gradient-change]
+  (jax/scoped
+    (fn []
+      (let [rho (np/reciprocal (np/dot gradient-change displacement))
+            rank-one-sy (np/outer displacement gradient-change)
+            rank-one-ys (np/outer gradient-change displacement)
+            identity (np/identity (count (jax/shape inverse)))
+            left (np/subtract identity (np/multiply rho rank-one-sy))
+            right (np/subtract identity (np/multiply rho rank-one-ys))
+            correction (np/multiply rho (np/outer displacement displacement))]
+        (np/add (np/matmul (np/matmul left inverse) right) correction)))))
 
 ;; D2L 23.3 Convexity / Jensen gap
 (defn convexity-gap
@@ -69,15 +84,12 @@
                   (np/multiply (np/subtract 1 theta) (narrow-quadratic y)))
           (narrow-quadratic mixture))))))
 
-;; D2L 23.6 KKT / Complementary Slackness
-(defn kkt-residual
-  "KKT complementary-slackness residual for projection onto x>=0."
-  [point]
-  (jax/scoped
-    (fn []
-      (let [projected (project-nonnegative point)
-            multiplier (np/subtract projected point)]
-        (np/sum (np/abs (np/multiply projected multiplier)))))))
+;; D2L 23.4 Stochastic Gradient noise floor
+(defn fixed-step-noise-floor
+  "Approximate eta*sigma^2/(2*mu) fixed-step SGD excess loss floor."
+  [learning-rate strong-convexity variance]
+  (np/divide (np/multiply learning-rate variance)
+             (np/multiply 2 strong-convexity)))
 
 ;; D2L 23.5 Adaptive Stochastic Methods / Adam
 (defn adam-step
@@ -100,24 +112,21 @@
                            (np/add (np/sqrt v-hat) epsilon)))]
         [next-point next-m next-v]))))
 
-;; D2L 23.8 Numerical Stability and Conditioning
-(defn condition-number-diag
-  "Condition number max(diag)/min(diag) for positive diagonal curvature."
-  [diagonal]
-  (np/divide (np/max diagonal) (np/min diagonal)))
+;; D2L 23.6.1 Euclidean Projection
+(defn project-nonnegative
+  "Euclidean projection onto the convex orthant x>=0."
+  [point]
+  (np/maximum 0 point))
 
-;; D2L 23.1 Smoothness and the 2/L step bound
-(defn safe-step-bound
-  "Classical smooth-gradient descent bound eta<2/L."
-  [smoothness]
-  (np/divide 2 smoothness))
-
-;; D2L 23.4 Stochastic Gradient noise floor
-(defn fixed-step-noise-floor
-  "Approximate eta*sigma^2/(2*mu) fixed-step SGD excess loss floor."
-  [learning-rate strong-convexity variance]
-  (np/divide (np/multiply learning-rate variance)
-             (np/multiply 2 strong-convexity)))
+;; D2L 23.6 KKT / Complementary Slackness
+(defn kkt-residual
+  "KKT complementary-slackness residual for projection onto x>=0."
+  [point]
+  (jax/scoped
+    (fn []
+      (let [projected (project-nonnegative point)
+            multiplier (np/subtract projected point)]
+        (np/sum (np/abs (np/multiply projected multiplier)))))))
 
 ;; D2L 23.7 Lagrangian Duality and stationarity
 (defn quadratic-lagrangian-residual
@@ -132,17 +141,8 @@
         (np/add (np/dot stationarity stationarity)
                 (np/square feasibility))))))
 
-;; D2L 23.2.2 Quasi-Newton / BFGS inverse update
-(defn bfgs-inverse-update
-  "BFGS inverse-Hessian update satisfying the secant equation Hnew*y=s."
-  [inverse displacement gradient-change]
-  (jax/scoped
-    (fn []
-      (let [rho (np/reciprocal (np/dot gradient-change displacement))
-            rank-one-sy (np/outer displacement gradient-change)
-            rank-one-ys (np/outer gradient-change displacement)
-            identity (np/identity (count (jax/shape inverse)))
-            left (np/subtract identity (np/multiply rho rank-one-sy))
-            right (np/subtract identity (np/multiply rho rank-one-ys))
-            correction (np/multiply rho (np/outer displacement displacement))]
-        (np/add (np/matmul (np/matmul left inverse) right) correction)))))
+;; D2L 23.8 Numerical Stability and Conditioning
+(defn condition-number-diag
+  "Condition number max(diag)/min(diag) for positive diagonal curvature."
+  [diagonal]
+  (np/divide (np/max diagonal) (np/min diagonal)))
