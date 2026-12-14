@@ -1,8 +1,12 @@
-import { describe, expect, it } from 'vitest';
-import { bins_to_density_check as binsToDensityCheck } from '../src/jax/example/mathematics/probability_test.cljs';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { init } from '../src/jax/core.cljs';
+import { run_check, titles } from '../src/jax/example/mathematics/probability_test.cljs';
+
+// Vitest only discovers *.test.js files; titles and assertions live in Kiso.
+beforeAll(() => init('wasm'));
 
 describe('Kiso D2L probability tests', () => {
-  it('implements 24.1.1.1 in Kiso source', () => {
-    expect(binsToDensityCheck()).toBe(true);
+  titles().forEach((title, i) => {
+    it(`implements ${title} in Kiso source`, () => expect(run_check(i)).toBe(true));
   });
 });

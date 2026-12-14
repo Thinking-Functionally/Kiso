@@ -6,7 +6,16 @@
   behind sample uncertainty and the prediction-minus-observation gradients of
   exponential-family models."
   (:require [jax.core :as jax]
-            [jax.numpy :as np]))
+            [jax.lax :as lax]
+            [jax.nn :as nn]
+            [jax.numpy :as np]
+            [jax.numpy.linalg :as linalg]))
+
+(defn- arr [x]
+  (if (number? x) (np/array x) x))
+
+(defn- dim [x axis]
+  (nth (jax/shape x) axis))
 
 ;; D2L 24.1.1.1 From Bins to a Density
 (defn bin-probability-to-density
@@ -26,6 +35,101 @@
          :density (/ probability width)}))
     widths))
 
+;; D2L 24.2.1.1 Joint and Marginal Densities
+(defn dart-marginal-density
+  "D2L 24.2.1.1: marginal of the uniform unit-disk density 1/pi, (2/pi)sqrt(1-x^2)."
+  [x]
+  (jax/scoped
+    #(np/multiply (/ 2 js/Math.PI) (np/sqrt (np/subtract 1 (np/square x))))))
+
+;; D2L 24.2.1.2 Conditional Densities
+(defn dart-conditional-density
+  "D2L 24.2.1.2: p(x|y)=p(x,y)/p(y) for the unit disk, 1/(2 sqrt(1-y^2))."
+  [y]
+  (jax/scoped
+    #(np/divide 1 (np/multiply 2 (np/sqrt (np/subtract 1 (np/square y)))))))
+
+;; D2L 24.2.1.3 Conditional Expectation
+(defn total-variance
+  "D2L 24.2.1.3: law of total variance for a discrete mixture.
+
+  Mixture weights, component means, and component variances give the overall
+  mean, E[Var(X|Z)] (:within), Var(E[X|Z]) (:between), and their sum."
+  [weights means variances]
+  (jax/scoped
+    (fn []
+      (let [mean (np/sum (np/multiply weights means))
+            within (np/sum (np/multiply weights variances))
+            between (np/sum (np/multiply weights (np/square (np/subtract means mean))))]
+        {:mean mean :within within :between between
+         :total (np/add within between)}))))
+
+;; D2L 24.2.2.1 Covariance and 24.2.2.2 Correlation
+(defn discrete-covariance
+  "D2L 24.2.2: covariance and correlation of a finite joint distribution.
+
+  xs, ys, and probs list the support points and their joint probabilities."
+  [xs ys probs]
+  (jax/scoped
+    (fn []
+      (let [dx (np/subtract xs (np/sum (np/multiply probs xs)))
+            dy (np/subtract ys (np/sum (np/multiply probs ys)))
+            covariance (np/sum (np/multiply probs (np/multiply dx dy)))
+            sx (np/sqrt (np/sum (np/multiply probs (np/square dx))))
+            sy (np/sqrt (np/sum (np/multiply probs (np/square dy))))]
+        {:covariance covariance
+         :correlation (np/divide covariance (np/multiply sx sy))}))))
+
+(defn variance-of-sum
+  "D2L 24.2.2.1: Var(X+Y)=Var(X)+Var(Y)+2Cov(X,Y)."
+  [variance-x variance-y covariance]
+  (+ variance-x variance-y (* 2 covariance)))
+
+;; D2L 24.2.2.3 Covariance Matrix
+(defn covariance-matrix
+  "D2L 24.2.2.3: E[(X-mu)(X-mu)^T] over the rows of x."
+  [x]
+  (jax/scoped
+    (fn []
+      (let [centered (np/subtract x (np/mean x 0))]
+        (np/divide (np/matmul (np/transpose centered) centered)
+                   (dim x 0))))))
+
+(defn projection-variance
+  "D2L 24.2.2.3: variance a^T Sigma a of the projection a^T X."
+  [sigma a]
+  (jax/scoped #(np/dot a (np/matmul sigma a))))
+
+;; D2L 24.2.3.1 Change of Variables in One Dimension
+(defn change-of-variables-density
+  "D2L 24.2.3.1: p_Y(y)=sum over preimages x of p_X(x)/|g'(x)|.
+
+  density and derivative are functions of an array of preimages of y."
+  [density derivative preimages]
+  (jax/scoped
+    #(np/sum (np/divide (density preimages) (np/abs (derivative preimages))))))
+
+(defn lognormal-density
+  "D2L 24.2.3.1: density of Y=exp(X) for standard normal X."
+  [y]
+  (jax/scoped
+    #(np/divide
+       (np/exp (np/multiply -0.5 (np/square (np/log y))))
+       (np/multiply y (js/Math.sqrt (* 2 js/Math.PI))))))
+
+;; D2L 24.2.3.2 Multivariate Change of Variables
+(defn log-abs-det-jacobian
+  "D2L 24.2.3.2: log|det J_g(x)| from forward-mode autodiff."
+  [g x]
+  (jax/scoped
+    #(np/log (np/abs (linalg/det ((jax/jacfwd g) x))))))
+
+(defn jacobian-log-density
+  "D2L 24.2.3.2: log p_Y(g(x)) = log p_X(x) - log|det J_g(x)|."
+  [log-px g x]
+  (jax/scoped
+    #(np/subtract (log-px x) (log-abs-det-jacobian g x))))
+
 ;; D2L 24.3 Named Distributions: Gaussian density
 (defn gaussian-log-pdf
   "Univariate Gaussian log-density at x."
@@ -42,6 +146,160 @@
   (jax/scoped
     #(np/add (np/multiply x (np/log p))
              (np/multiply (np/subtract 1 x) (np/log (np/subtract 1 p))))))
+
+;; D2L 24.4.1.1 Bernoulli in Exponential Form
+(defn bernoulli-natural-parameter
+  "D2L 24.4.1.1: natural parameter eta=log(p/(1-p))."
+  [p]
+  (jax/scoped #(np/log (np/divide p (np/subtract 1 p)))))
+
+(defn bernoulli-log-partition
+  "D2L 24.4.1.1: A(eta)=log(1+exp(eta)); its derivative is sigmoid(eta)."
+  [eta]
+  (nn/softplus eta))
+
+;; D2L 24.4.1.2 Definition and Members
+(defn exponential-family-log-density
+  "D2L 24.4.1.2: log p(x|eta)=log h(x)+eta.T(x)-A(eta)."
+  [log-h sufficient eta log-partition]
+  (jax/scoped
+    #(np/subtract
+       (np/add log-h (np/sum (np/multiply sufficient eta)))
+       log-partition)))
+
+(defn poisson-natural-form
+  "D2L 24.4.1.2: Poisson with eta=log(lambda), A=exp(eta), h=1/k!, T=k."
+  [lambda k]
+  {:eta (np/array (js/Math.log lambda))
+   :log-partition (np/array lambda)
+   :log-h (- (reduce + (map #(js/Math.log %) (range 1 (inc k)))))})
+
+(defn gaussian-natural-form
+  "D2L 24.4.1.2: Gaussian with T=(x,x^2), eta=(mu/s2,-1/(2 s2)) and
+  A=-eta1^2/(4 eta2)-log(-2 eta2)/2. :sufficient maps x to T(x)."
+  [mu variance]
+  (let [eta1 (/ mu variance)
+        eta2 (/ -1 (* 2 variance))]
+    {:eta (np/array [eta1 eta2])
+     :log-partition (np/array (- (/ (* eta1 eta1) (* -4 eta2))
+                                 (* 0.5 (js/Math.log (* -2 eta2)))))
+     :log-h (* -0.5 (js/Math.log (* 2 js/Math.PI)))
+     :sufficient (fn [x] (np/stack [x (np/square x)] 0))}))
+
+(defn categorical-log-partition
+  "D2L 24.4.1.2: A(eta)=logsumexp(eta) for the categorical distribution."
+  [eta]
+  (nn/logsumexp eta))
+
+(defn exponential-log-partition
+  "D2L 24.4.1.2: exponential distribution, eta=-lambda, A=-log(-eta)."
+  [eta]
+  (jax/scoped #(np/negative (np/log (np/negative eta)))))
+
+(defn laplace-log-partition
+  "D2L 24.4.1.2: Laplace with fixed location, eta=-1/b, A=log(-2/eta)."
+  [eta]
+  (jax/scoped #(np/log (np/divide -2 eta))))
+
+;; D2L 24.4.1.3 Distributions Outside the Family
+(defn uniform-mle
+  "D2L 24.4.1.3: the maximum-likelihood bound of U(0,theta) is max(x)."
+  [samples]
+  (np/max samples))
+
+(defn uniform-moment-estimate
+  "D2L 24.4.1.3: moment matching 2*mean(x), which can fall below max(x)."
+  [samples]
+  (jax/scoped #(np/multiply 2 (np/mean samples))))
+
+;; D2L 24.4.2.1 Entropy and the Loaded Die
+(defn- tilted-probabilities [values eta]
+  (let [weights (mapv #(js/Math.exp (* eta %)) values)
+        total (reduce + weights)]
+    (mapv #(/ % total) weights)))
+
+(defn- distribution-mean [values probs]
+  (reduce + (map * values probs)))
+
+(defn- entropy-of [probs]
+  (- (reduce + (map #(if (pos? %) (* % (js/Math.log %)) 0) probs))))
+
+(defn max-entropy-tilt
+  "D2L 24.4.2.1: maximum-entropy p_k proportional to exp(eta v_k) whose mean
+  is target-mean, with eta found by bisection."
+  [values target-mean]
+  (loop [lo -10.0 hi 10.0 i 0]
+    (let [eta (/ (+ lo hi) 2)
+          probs (tilted-probabilities values eta)]
+      (if (= i 100)
+        {:eta eta :probs probs :entropy (entropy-of probs)}
+        (if (< (distribution-mean values probs) target-mean)
+          (recur eta hi (inc i))
+          (recur lo eta (inc i)))))))
+
+;; D2L 24.4.2.2 The Maximum-Entropy Property
+(defn entropy-deficit
+  "D2L 24.4.2.2: H(q), H(p), and KL(q||p). When q and p share the moments
+  of an exponential-family p with h=1, H(q)=H(p)-KL(q||p)."
+  [q p]
+  {:entropy-q (entropy-of q)
+   :entropy-p (entropy-of p)
+   :kl (reduce + (map #(if (pos? %1) (* %1 (js/Math.log (/ %1 %2))) 0) q p))})
+
+;; D2L 24.4.3.1 The Moment Property
+(defn log-partition-moments
+  "D2L 24.4.3.1: A'(eta)=E[T] and A''(eta)=Var(T) via nested autodiff."
+  [log-partition eta]
+  (jax/scoped
+    (fn []
+      {:mean ((jax/grad log-partition) eta)
+       :variance ((jax/grad (jax/grad log-partition)) eta)})))
+
+;; D2L 24.4.3.2 Maximum Likelihood as Moment Matching
+(defn exponential-family-nll
+  "D2L 24.4.3.2: n A(eta) - eta*sum(T), the NLL up to the log h terms."
+  [log-partition eta n sum-t]
+  (jax/scoped
+    #(np/subtract (np/multiply n (log-partition eta)) (np/multiply eta sum-t))))
+
+(defn exponential-family-curvature
+  "D2L 24.4.3.2: NLL curvature n A''(eta)."
+  [log-partition eta n]
+  (jax/scoped
+    #(np/multiply n ((jax/grad (jax/grad log-partition)) eta))))
+
+;; D2L 24.4.3.3 Generalized Linear Models
+(defn glm-mean
+  "D2L 24.4.3.3: mean response mu(eta) for a canonical link.
+
+  :linear, :logistic, :softmax, or :poisson."
+  [link eta]
+  (case link
+    :linear (jax/scoped #(np/add eta 0))
+    :logistic (nn/sigmoid eta)
+    :softmax (nn/softmax eta)
+    :poisson (np/exp eta)))
+
+(defn glm-gradient
+  "D2L 24.4.3.3: NLL gradient x (mu(x)-T(y))^T, prediction minus observation."
+  [x mu observed]
+  (jax/scoped #(np/outer x (np/subtract mu observed))))
+
+;; D2L 24.4.4.1 Gumbel Noise and the Softmax
+(defn gumbel-noise
+  "D2L 24.4.4.1: Gumbel noise -log(-log(u)) from uniform samples."
+  [uniforms]
+  (jax/scoped #(np/negative (np/log (np/negative (np/log uniforms))))))
+
+(defn gumbel-max-choice
+  "D2L 24.4.4.1: argmax(z+noise) over the last axis, distributed as softmax(z)."
+  [logits noise]
+  (jax/scoped #(np/call "argmax" (np/add logits noise) -1)))
+
+(defn temperature-softmax
+  "D2L 24.4.4.1: softmax(z/T)."
+  [logits temperature]
+  (jax/scoped #(nn/softmax (np/divide logits temperature))))
 
 ;; D2L 24.5 Statistical Estimation: sample moments
 (defn sample-moments
@@ -79,6 +337,205 @@
         {:mean mean-value
          :lower (np/subtract mean-value radius)
          :upper (np/add mean-value radius)}))))
+
+;; D2L 24.5.1.3 Sample Variance
+(defn sample-variance
+  "D2L 24.5.1.3: sum of squared deviations divided by n-ddof.
+
+  ddof=1 is the unbiased estimator; ddof=0 is the plug-in estimator."
+  [samples ddof]
+  (jax/scoped
+    #(np/divide (np/sum (np/square (np/subtract samples (np/mean samples))))
+                (- (np/call "size" samples) ddof))))
+
+;; D2L 24.5.1.4 Bias-Variance Decomposition and 24.5.1.5 Shrinkage
+(defn shrunk-mean-mse
+  "D2L 24.5.1.5: MSE of c*sample-mean, (1-c)^2 theta^2 + c^2 sigma^2/n."
+  [theta sigma n c]
+  (+ (* (- 1 c) (- 1 c) theta theta)
+     (/ (* c c sigma sigma) n)))
+
+(defn optimal-shrinkage
+  "D2L 24.5.1.5: MSE-minimizing factor theta^2/(theta^2+sigma^2/n)."
+  [theta sigma n]
+  (/ (* theta theta) (+ (* theta theta) (/ (* sigma sigma) n))))
+
+;; D2L 24.5.1.6 Consistency
+(defn chebyshev-consistency-bound
+  "D2L 24.5.1.6: P(|mean-theta|>=eps) <= sigma^2/(n eps^2)."
+  [variance n epsilon]
+  (/ variance (* n epsilon epsilon)))
+
+;; D2L 24.5.1.7 Monte Carlo Estimation
+(defn monte-carlo-integral
+  "D2L 24.5.1.7: mean of f over uniform(0,1) draws and its standard error."
+  [f uniforms]
+  (jax/scoped
+    (fn []
+      (let [values (f uniforms)
+            n (np/call "size" values)]
+        {:estimate (np/mean values)
+         :standard-error (np/divide (np/sqrt (sample-variance values 1))
+                                    (js/Math.sqrt n))}))))
+
+;; D2L 24.5.2.2 Permutation Test
+(defn group-gap
+  "D2L 24.5.2.2: mean(values | label 1) - mean(values | label 0).
+
+  labels may be a vector or a matrix of rows of labels."
+  [values labels]
+  (jax/scoped
+    (fn []
+      (let [other (np/subtract 1 labels)]
+        (np/subtract
+          (np/divide (np/sum (np/multiply labels values) -1) (np/sum labels -1))
+          (np/divide (np/sum (np/multiply other values) -1) (np/sum other -1)))))))
+
+(defn permutation-gaps
+  "D2L 24.5.2.2: group gaps after relabelling by each row of perms."
+  [values labels perms]
+  (jax/scoped #(group-gap values (np/call "take" labels perms))))
+
+(defn permutation-p-value
+  "D2L 24.5.2.2: (1+#{|gap_r|>=|observed|})/(R+1)."
+  [observed gaps]
+  (jax/scoped
+    (fn []
+      (let [extreme (np/greater-equal (np/abs gaps) (- (abs observed) 1e-5))]
+        (np/divide (np/add 1 (np/sum (np/astype extreme :float32)))
+                   (+ 1 (np/call "size" gaps)))))))
+
+;; D2L 24.5.2.3 The z-Test
+(defn normal-cdf
+  "Standard normal CDF through the error function."
+  [x]
+  (jax/scoped
+    #(np/multiply 0.5
+       (np/add 1 (lax/call "erf" (np/divide (arr x) (js/Math.sqrt 2)))))))
+
+(defn z-test
+  "D2L 24.5.2.3: T=sqrt(n) mean/sigma and two-sided p=2(1-Phi(|T|))."
+  [sample-mean sigma n]
+  (jax/scoped
+    (fn []
+      (let [t (np/array (/ (* (js/Math.sqrt n) sample-mean) sigma))]
+        {:statistic t
+         :p-value (np/multiply 2 (np/subtract 1 (normal-cdf (np/abs t))))}))))
+
+(defn two-sample-standard-error
+  "D2L 24.5.2.3: standard error sigma sqrt(2/k) of a gap between two groups."
+  [sigma k]
+  (* sigma (js/Math.sqrt (/ 2 k))))
+
+;; D2L 24.5.2.4 Errors and Power
+(defn z-test-power
+  "D2L 24.5.2.4: power Phi(delta sqrt(n) - z) of the one-sample z-test."
+  [delta n critical-z]
+  (normal-cdf (- (* delta (js/Math.sqrt n)) critical-z)))
+
+(defn two-sample-power
+  "D2L 24.5.2.4: power Phi(delta sqrt(k/2) - z) with k samples per group."
+  [delta k critical-z]
+  (normal-cdf (- (* delta (js/Math.sqrt (/ k 2))) critical-z)))
+
+;; D2L 24.5.2.5 Choosing the Sample Size
+(defn required-sample-size
+  "D2L 24.5.2.5: n=(z_{1-alpha/2}+z_{1-beta})^2/delta^2."
+  [z-alpha z-beta delta]
+  (/ (* (+ z-alpha z-beta) (+ z-alpha z-beta)) (* delta delta)))
+
+(defn two-group-sample-size
+  "D2L 24.5.2.5: per-group size 2 (z_alpha+z_beta)^2/delta^2."
+  [z-alpha z-beta delta]
+  (* 2 (required-sample-size z-alpha z-beta delta)))
+
+;; D2L 24.5.2.6 Paired Comparisons
+(defn sign-flip-p-value
+  "D2L 24.5.2.6: sign-flip permutation p-value of the paired differences.
+
+  signs holds one row of +/-1 flips per resample."
+  [diffs signs]
+  (jax/scoped
+    (fn []
+      (let [observed (np/abs (np/sum diffs))
+            flipped (np/abs (np/sum (np/multiply signs diffs) -1))
+            extreme (np/greater-equal flipped (np/subtract observed 1e-5))]
+        (np/divide (np/add 1 (np/sum (np/astype extreme :float32)))
+                   (+ 1 (dim signs 0)))))))
+
+(defn paired-standard-error
+  "D2L 24.5.2.6: sqrt(only-a+only-b)/n for the paired accuracy gap."
+  [only-a only-b n]
+  (/ (js/Math.sqrt (+ only-a only-b)) n))
+
+(defn mcnemar-exact-p
+  "D2L 24.5.2.6: exact two-sided binomial p-value for the disagreements."
+  [only-a only-b]
+  (let [n (+ only-a only-b)
+        k (min only-a only-b)
+        tail (loop [i 0 pmf (js/Math.pow 0.5 n) total 0]
+               (if (> i k)
+                 total
+                 (recur (inc i) (/ (* pmf (- n i)) (inc i)) (+ total pmf))))]
+    (min 1 (* 2 tail))))
+
+;; D2L 24.5.2.7 Multiple Testing
+(defn family-wise-error
+  "D2L 24.5.2.7: chance 1-(1-alpha)^m of at least one false positive."
+  [alpha m]
+  (- 1 (js/Math.pow (- 1 alpha) m)))
+
+(defn bonferroni-level
+  "D2L 24.5.2.7: Bonferroni per-test level alpha/m."
+  [alpha m]
+  (/ alpha m))
+
+;; D2L 24.5.3.2 Wald Interval for a Proportion
+(defn wald-interval
+  "D2L 24.5.3.2: p +/- z sqrt(p(1-p)/n)."
+  [successes n z]
+  (let [p (/ successes n)
+        radius (* z (js/Math.sqrt (/ (* p (- 1 p)) n)))]
+    {:lower (- p radius) :upper (+ p radius)}))
+
+(defn interval-coverage
+  "D2L 24.5.3.2: fraction of rows whose mean +/- z s/sqrt(n) contains the
+  true mean. Rows of samples are independent trials."
+  [samples true-mean z]
+  (jax/scoped
+    (fn []
+      (let [n (dim samples 1)
+            mean (np/mean samples 1)
+            deviations (np/subtract samples (np/expand-dims mean 1))
+            variance (np/divide (np/sum (np/square deviations) 1) (dec n))
+            radius (np/multiply z (np/divide (np/sqrt variance) (js/Math.sqrt n)))
+            covered (np/less-equal (np/abs (np/subtract mean true-mean)) radius)]
+        (np/mean (np/astype covered :float32))))))
+
+;; D2L 24.5.3.4 The Delta Method
+(defn delta-method-standard-error
+  "D2L 24.5.3.4: se(g(theta-hat)) is |g'(theta-hat)| se(theta-hat)."
+  [g theta se]
+  (jax/scoped #(np/multiply (np/abs ((jax/grad g) theta)) se)))
+
+;; D2L 24.5.4.1 The Plug-in Principle
+(defn bootstrap-means
+  "D2L 24.5.4.1: sample means of resamples; each row of indices is a draw
+  with replacement."
+  [samples indices]
+  (jax/scoped #(np/mean (np/call "take" samples indices) 1)))
+
+(defn bootstrap-standard-error
+  "D2L 24.5.4.1: standard deviation of the bootstrap replicates."
+  [replicates]
+  (jax/scoped #(np/std replicates)))
+
+(defn percentile-interval
+  "D2L 24.5.4.1: percentile bootstrap interval from sorted replicates."
+  [replicates lower-quantile upper-quantile]
+  (let [sorted (jax/scoped #(jax/to-clj (np/sort replicates)))
+        at (fn [q] (nth sorted (js/Math.floor (* q (dec (count sorted))))))]
+    {:lower (at lower-quantile) :upper (at upper-quantile)}))
 
 ;; D2L 24.6.1 Maximum Likelihood Gaussian parameters
 (def gaussian-mle
@@ -180,6 +637,97 @@
                 (np/multiply 2 trials (np/square epsilon))
                 (np/square width)))))))))
 
+;; D2L 24.10.1.1 Best of Many Coins
+(defn best-coin-frequency
+  "D2L 24.10.1.1: largest empirical head frequency among coins (rows)."
+  [flips]
+  (jax/scoped #(np/max (np/mean flips 1))))
+
+;; D2L 24.10.1.2 Finite Classes and the Union Bound
+(defn uniform-convergence-radius
+  "D2L 24.10.1.2: sqrt(log(2|F|/delta)/(2n)); |F|=1 is Hoeffding's radius."
+  [class-size n delta]
+  (js/Math.sqrt (/ (js/Math.log (/ (* 2 class-size) delta)) (* 2 n))))
+
+(defn chebyshev-union-radius
+  "D2L 24.10.1.2: the weaker Chebyshev-plus-union radius sqrt(|F|/(4 n delta))."
+  [class-size n delta]
+  (js/Math.sqrt (/ class-size (* 4 n delta))))
+
+(defn required-samples
+  "D2L 24.10.1.2: n=(log(2/delta)+log|F|)/(2 t^2) for deviation t."
+  [class-size t delta]
+  (/ (+ (js/Math.log (/ 2 delta)) (js/Math.log class-size)) (* 2 t t)))
+
+;; D2L 24.10.2.1 Correlation with Random Signs
+(defn rademacher-complexity
+  "D2L 24.10.2.1: empirical Rademacher complexity.
+
+  values has one row of outputs per function and one column per sample; signs
+  has one +/-1 vector per row. Returns the sign-averaged maximum correlation."
+  [values signs]
+  (jax/scoped
+    (fn []
+      (let [n (dim values 1)
+            correlations (np/divide (np/matmul signs (np/transpose values)) n)]
+        (np/mean (np/max correlations 1))))))
+
+(defn massart-bound
+  "D2L 24.10.2.1: Rademacher complexity of |F| functions is at most
+  sqrt(2 log|F| / n) for outputs in [-1,1]."
+  [class-size n]
+  (js/Math.sqrt (/ (* 2 (js/Math.log class-size)) n)))
+
+;; D2L 24.10.2.2 The Uniform Convergence Theorem
+(defn uniform-convergence-bound
+  "D2L 24.10.2.2: R <= R-hat + 2 complexity + sqrt(log(1/delta)/(2n))."
+  [empirical-risk complexity n delta]
+  (+ empirical-risk (* 2 complexity)
+     (js/Math.sqrt (/ (js/Math.log (/ 1 delta)) (* 2 n)))))
+
+(defn empirical-uniform-convergence-bound
+  "D2L 24.10.2.2: the same bound with the empirical complexity, whose
+  confidence term becomes 3 sqrt(log(2/delta)/(2n))."
+  [empirical-risk empirical-complexity n delta]
+  (+ empirical-risk (* 2 empirical-complexity)
+     (* 3 (js/Math.sqrt (/ (js/Math.log (/ 2 delta)) (* 2 n))))))
+
+;; D2L 24.10.2.3 Linear Classes and Margins
+(defn linear-rademacher-bound
+  "D2L 24.10.2.3: complexity of ||w||<=B on ||x||<=r is at most B r/sqrt(n)."
+  [b r n]
+  (/ (* b r) (js/Math.sqrt n)))
+
+(defn ramp-loss
+  "D2L 24.10.2.3: phi_gamma(u)=min(1,max(0,1-u/gamma)) at margins u."
+  [margins gamma]
+  (jax/scoped
+    #(np/minimum 1 (np/maximum 0 (np/subtract 1 (np/divide margins gamma))))))
+
+(defn margin-bound
+  "D2L 24.10.2.3: ramp-risk + 2 B r/(gamma sqrt(n)) + sqrt(log(1/delta)/(2n))
+  bounds the probability of a non-positive margin."
+  [ramp-risk b r gamma n delta]
+  (uniform-convergence-bound
+    ramp-risk (/ (linear-rademacher-bound b r n) gamma) n delta))
+
+(defn radius-confidence
+  "D2L 24.10.2.3: delta_j=delta/(j(j+1)) for the radius ladder B_j=2^j."
+  [delta j]
+  (/ delta (* j (inc j))))
+
+;; D2L 24.10.2.4 Rademacher Complexity in Numbers
+(defn linear-rademacher-estimate
+  "D2L 24.10.2.4: sign-averaged B ||sum_i eps_i x_i|| / n for a linear class.
+
+  x holds one sample per row; signs holds one +/-1 vector of length n per row."
+  [x b signs]
+  (jax/scoped
+    (fn []
+      (let [sums (np/matmul signs x)
+            norms (np/sqrt (np/sum (np/square sums) 1))]
+        (np/divide (np/multiply b (np/mean norms)) (dim x 0))))))
+
 ;; D2L 24.11 Naive Bayes: Gaussian decision path
 (defn gaussian-naive-bayes
   "Two-class Gaussian Naive Bayes prediction from dense labeled examples.
@@ -273,3 +821,197 @@
         {:weights (np/log (np/divide theta (np/subtract 1 theta)))
          :offsets (np/add (np/log (:priors model))
                           (np/sum (np/log (np/subtract 1 theta)) 1))}))))
+
+;; D2L 24.11.3.1 Binary Pixels
+(defn binarize
+  "D2L 24.11.3.1: x=(pixel>0) as 0/1 floats."
+  [pixels]
+  (jax/scoped #(np/astype (np/greater pixels 0) :float32)))
+
+;; D2L 24.11.3.2 Templates and Samples
+(defn fit-bernoulli-nb-classes
+  "D2L 24.11.3.2: count-based Bernoulli Naive Bayes for any number of classes.
+
+  theta_yi=(n_yi+1)/(n_y+2) with a Laplace pseudo-count; y holds int labels.
+  :counts is the per-class feature count table n_yi."
+  [x y classes]
+  (jax/scoped
+    (fn []
+      (let [onehot (np/astype (nn/one-hot y classes) :float32)
+            class-counts (np/sum onehot 0)
+            counts (np/matmul (np/transpose onehot) x)]
+        {:counts counts
+         :priors (np/divide class-counts (dim x 0))
+         :theta (np/divide (np/add counts 1)
+                           (np/expand-dims (np/add class-counts 2) 1))}))))
+
+(defn never-inked-counts
+  "D2L 24.11.3.2: per-class number of features never active in training."
+  [model]
+  (jax/scoped
+    #(np/sum (np/astype (np/equal (:counts model) 0) :float32) 1)))
+
+(defn sample-from-templates
+  "D2L 24.11.3.2: images drawn from per-feature probabilities theta, given
+  uniform noise of the same shape."
+  [theta uniforms]
+  (jax/scoped #(np/astype (np/less uniforms theta) :float32)))
+
+(defn row-switches
+  "D2L 24.11.3.2: per-image count of 0/1 switches along pixel rows.
+
+  images holds flattened height*width rows."
+  [images height width]
+  (jax/scoped
+    (fn []
+      (let [grid (np/reshape images [(dim images 0) height width])
+            changes (np/abs (np/call "diff" grid 1 2))]
+        (np/sum (np/sum changes 2) 1)))))
+
+;; D2L 24.11.3.3 Checking the Independence Assumption
+(defn pair-independence
+  "D2L 24.11.3.3: P(i)P(j) versus the joint P(i,j) for two binary features."
+  [x i j]
+  (jax/scoped
+    (fn []
+      (let [d (dim x 1)
+            column (fn [k] (np/matmul x (np/array (assoc (vec (repeat d 0)) k 1))))
+            xi (column i)
+            xj (column j)]
+        {:product (np/multiply (np/mean xi) (np/mean xj))
+         :joint (np/mean (np/multiply xi xj))}))))
+
+;; D2L 24.11.3.4 Test Accuracy and Underflow
+(defn scores-to-log10
+  "D2L 24.11.3.4: natural-log numerators expressed as base-10 exponents."
+  [scores]
+  (jax/scoped #(np/divide scores (js/Math.log 10))))
+
+(defn underflow-fraction
+  "D2L 24.11.3.4: fraction of rows whose best score is below 2^min-exponent
+  (-149 for float32 subnormals, -1022 for float64 normals)."
+  [scores min-exponent]
+  (jax/scoped
+    #(np/mean
+       (np/astype
+         (np/less (np/max scores 1) (* min-exponent (js/Math.log 2)))
+         :float32))))
+
+(defn classification-accuracy
+  "D2L 24.11.3.4: fraction of rows whose highest score matches the label."
+  [scores labels]
+  (jax/scoped
+    #(np/mean
+       (np/astype
+         (np/equal (np/astype (np/call "argmax" scores 1) :int32) labels)
+         :float32))))
+
+;; D2L 24.11.4.1 Error Bars
+(defn accuracy-standard-error
+  "D2L 24.11.4.1: sqrt(p(1-p)/n) for a measured accuracy p."
+  [accuracy n]
+  (js/Math.sqrt (/ (* accuracy (- 1 accuracy)) n)))
+
+(defn bootstrap-accuracy-interval
+  "D2L 24.11.4.1: 2.5/97.5 percentile interval of resampled 0/1 correctness."
+  [correct indices]
+  (jax/scoped
+    #(percentile-interval (bootstrap-means correct indices) 0.025 0.975)))
+
+;; D2L 24.11.4.2 Confusions and Weights
+(defn confusion-matrix
+  "D2L 24.11.4.2: counts indexed [predicted, true]."
+  [predicted truth classes]
+  (jax/scoped
+    (fn []
+      (let [encode #(np/astype (nn/one-hot % classes) :float32)]
+        (np/matmul (np/transpose (encode predicted)) (encode truth))))))
+
+(defn per-class-accuracy
+  "D2L 24.11.4.2: diagonal over column sums of a confusion matrix."
+  [confusion]
+  (jax/scoped #(np/divide (np/diag confusion) (np/sum confusion 0))))
+
+(defn largest-confusion
+  "D2L 24.11.4.2: the most frequent off-diagonal (predicted, actual) pair."
+  [confusion]
+  (jax/scoped
+    (fn []
+      (let [k (dim confusion 0)
+            off (np/multiply confusion (np/subtract 1 (np/eye k)))
+            flat (jax/to-clj (np/call "argmax" (np/reshape off [(* k k)])))]
+        {:predicted (js/Math.floor (/ flat k))
+         :actual (mod flat k)
+         :count (jax/to-clj (np/max off))}))))
+
+(defn softmax-regression-step
+  "D2L 24.11.4.2: one SGD step W -= lr G^T X / b with G=softmax(XW^T)-onehot."
+  [w x labels learning-rate]
+  (jax/scoped
+    (fn []
+      (let [onehot (np/astype (nn/one-hot labels (dim w 0)) :float32)
+            g (np/subtract (nn/softmax (np/matmul x (np/transpose w))) onehot)
+            gradient (np/divide (np/matmul (np/transpose g) x) (dim x 0))]
+        (np/subtract w (np/multiply learning-rate gradient))))))
+
+(defn weight-difference
+  "D2L 24.11.4.2: w_i - w_j, the weight image separating two classes."
+  [w i j]
+  (jax/scoped
+    (fn []
+      (let [select (mapv #(cond (= % i) 1 (= % j) -1 :else 0)
+                         (range (dim w 0)))]
+        (np/matmul (np/array select) w)))))
+
+(defn marginalized-log-score
+  "D2L 24.11.4.2: class scores that ignore features where mask is 0.
+
+  Conditional independence makes marginalizing a missing feature equal to
+  dropping its factor."
+  [model x mask]
+  (jax/scoped
+    (fn []
+      (let [theta (:theta model)
+            terms (np/add (np/multiply x (np/log theta))
+                          (np/multiply (np/subtract 1 x)
+                                       (np/log (np/subtract 1 theta))))]
+        (np/add (np/log (:priors model))
+                (np/sum (np/multiply mask terms) 1))))))
+
+;; D2L 24.11.4.3 Calibration
+(defn nb-posterior
+  "D2L 24.11.4.3: posterior as a stable softmax of the class scores."
+  [scores]
+  (jax/scoped #(nn/softmax scores)))
+
+(defn- calibration-bin [confidence correct lo hi]
+  (let [members (filter #(and (< lo (first %)) (<= (first %) hi))
+                        (map vector confidence correct))
+        n (count members)
+        average (fn [f] (/ (reduce + (map f members)) n))]
+    (when (pos? n)
+      {:count n
+       :claimed (average first)
+       :achieved (average second)})))
+
+(defn expected-calibration-error
+  "D2L 24.11.4.3: sum over bins (lo,hi] of (n_b/n)|achieved-claimed|.
+
+  confidence holds the top posterior per example and correct holds 0/1."
+  [confidence correct edges]
+  (let [c (jax/to-clj confidence)
+        ok (jax/to-clj correct)
+        bins (keep (fn [[lo hi]] (calibration-bin c ok lo hi))
+                   (map vector edges (rest edges)))]
+    {:bins (vec bins)
+     :ece (reduce +
+            (map #(* (/ (:count %) (count c))
+                     (abs (- (:achieved %) (:claimed %))))
+                 bins))}))
+
+(defn duplicated-evidence-posterior
+  "D2L 24.11.4.3: posterior probability when k copies of a feature with
+  likelihood ratio r multiply the prior odds, odds = prior-odds r^k."
+  [prior-odds ratio k]
+  (let [odds (* prior-odds (js/Math.pow ratio k))]
+    (/ odds (+ 1 odds))))
