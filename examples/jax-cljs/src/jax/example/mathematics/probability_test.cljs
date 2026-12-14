@@ -461,6 +461,159 @@
          (> (p 0.2 2) 0.5))))
 
 
+;; D2L 24.4.4 Gumbel noise, Boltzmann, and conjugate priors
+(defn choice-probability-check []
+  (jax/scoped
+    (fn []
+      (let [z [2 1 0.1 -1]]
+        (and (close? 0.7311 (host (probability/logistic-choice-probability 2 1)) 1e-3)
+             (close? 0.7602 (host (probability/probit-choice-probability 2 1 1)) 1e-3)
+             (close? (js/Math.log (reduce + (map js/Math.exp z)))
+                     (host (probability/gumbel-max-location (np/array z))) 1e-4))))))
+
+(defn boltzmann-check []
+  (jax/scoped
+    (fn []
+      (let [z (np/array [2 1 0.1 -1])
+            avg #(host (probability/average-logit z %))]
+        (and (close-all? [0.638 0.235 0.095 0.032]
+                         (host (probability/boltzmann-distribution (np/negative z) 1))
+                         2e-3)
+             (close? 1.49 (avg 1) 5e-3)
+             (close? 0.525 (avg 1e4) 5e-3)
+             (close? 2 (avg 0.01) 1e-3)
+             (< (avg 5) (avg 2) (avg 1) (avg 0.5)))))))
+
+(defn softmax-gradient-check []
+  (jax/scoped
+    (fn []
+      (let [z (np/array [2 1 0.1 -1])
+            y (np/array [0 1 0 0])
+            nll (fn [l] (np/subtract (nn/logsumexp l) (np/sum (np/multiply y l))))]
+        (close-all? (host ((jax/grad nll) z))
+                    (host (probability/softmax-nll-gradient z y)) 1e-5)))))
+
+(defn beta-posterior-check []
+  (let [post (probability/beta-posterior 1 1 9 13)
+        sd #(js/Math.sqrt (probability/beta-variance %1 %2))]
+    (and (= [10 5] [(:alpha post) (:beta post)])
+         (close? (/ 2 3) (probability/beta-mean 10 5) 1e-9)
+         (close? (/ 9 13) (probability/beta-mode 10 5) 1e-9)
+         (close? 0.118 (sd 10 5) 1e-3)
+         (close? 0.689 (probability/beta-mean 91 41) 1e-3)
+         (close? 0.040 (sd 91 41) 1e-3))))
+
+(defn grid-posterior-check []
+  (jax/scoped
+    (fn []
+      (let [flat-prior #(np/zeros-like %)
+            logit-prior (fn [theta]
+                          (let [eta (np/log (np/divide theta (np/subtract 1 theta)))]
+                            (np/subtract (np/multiply -0.5 (np/square eta))
+                                         (np/log (np/multiply theta (np/subtract 1 theta))))))
+            a (probability/grid-posterior-summary flat-prior 9 13 20000)
+            b (probability/grid-posterior-summary logit-prior 9 13 20000)]
+        (and (close-all? [0.667 0.118 0.692] [(:mean a) (:sd a) (:mode a)] 3e-3)
+             (close-all? [0.644 0.111 0.665] [(:mean b) (:sd b) (:mode b)] 3e-3))))))
+
+(defn conjugate-update-check []
+  (let [flips (concat (repeat 9 1) (repeat 4 0))
+        update (probability/conjugate-update 1 2 flips)
+        gamma (probability/gamma-poisson-posterior 1 1 [3 2 4])]
+    (and (= [10 15] [(:nu update) (:kappa update)])
+         (= [10 4] [(:shape gamma) (:rate gamma)])
+         (= [4 1 2] (probability/dirichlet-posterior [1 1 1] [3 0 1]))
+         (close-all? [(/ 4 7) (/ 1 7) (/ 2 7)]
+                     (probability/dirichlet-mean [4 1 2]) 1e-9))))
+
+;; D2L 24.5.2.7 Multiple testing
+(defn benjamini-hochberg-check []
+  (let [first-run (probability/benjamini-hochberg
+                    [0.001 0.008 0.039 0.041 0.042 0.06 0.074 0.205 0.212 0.216] 0.05)
+        second-run (probability/benjamini-hochberg [0.03 0.02 0.5 0.004 0.021] 0.05)]
+    (and (= [0 1] (:rejected first-run))
+         (= [3 1 4 0] (:rejected second-run)))))
+
+;; D2L 24.5.4 Bootstrap: medians and failures
+(defn median-bootstrap-check []
+  (jax/scoped
+    (fn []
+      (let [medians #(host (probability/bootstrap-medians (np/array [10 20 30 40 50]) (ints %)))
+            u (random/uniform (random/key 5) [200] {:minval 1e-6 :maxval 1})
+            sample (np/negative (np/log u))
+            indices (random/call "randint" (random/key 6)
+                                 {:minval 0 :maxval 200 :shape [2000 200]})
+            se (host (probability/bootstrap-standard-error
+                       (probability/bootstrap-medians sample indices)))]
+        (and (close-all? [25 35] (medians [[0 1 2 3] [4 4 0 1]]) 1e-5)
+             (close-all? [30 50] (medians [[0 1 2 3 4] [4 4 4 0 1]]) 1e-5)
+             (close? 0.0707 (probability/median-standard-error 0.5 200) 1e-4)
+             (< 0.04 se 0.11))))))
+
+(defn bootstrap-failure-check []
+  (jax/scoped
+    (fn []
+      (let [values (np/array [[1 1] [3 3] [5 5]])
+            means (host (probability/cluster-bootstrap-means
+                          values (ints [[0 0 0] [2 2 1]])))]
+        (and (close? 0.75 (probability/max-bootstrap-tie-probability 2) 1e-9)
+             (close? 0.632 (probability/max-bootstrap-tie-probability 1000) 1e-3)
+             (close? 1.703 (probability/clustered-variance-inflation 20 0.1) 1e-3)
+             (close-all? [1 (/ 13 3)] means 1e-5))))))
+
+;; D2L 24.10.2.4 and 24.10.3 Interpolation and double descent
+(defn min-norm-interpolant-check []
+  (jax/scoped
+    (fn []
+      (let [wide (np/array [[1 0 1] [0 1 1]])
+            tall (np/array [[1 0] [0 1] [1 1]])
+            w (probability/svd-interpolant wide (np/array [1 2]))]
+        (and (close-all? [0 1 1] (host w) 1e-4)
+             (close-all? [(/ 4 3) (/ 7 3)]
+                         (host (probability/svd-interpolant tall (np/array [1 2 4]))) 1e-4)
+             (close? (js/Math.sqrt 2) (host (probability/capacity-product w wide)) 1e-4)
+             (close? 1.0102 (probability/interpolation-weight-norm 50 100) 1e-3)
+             (close? 0.00625 (probability/ols-expected-error 0.01 15 40) 1e-6)
+             (close-all? [1 0 0]
+                         (host (probability/relu-features
+                                 (np/array [[1 -1]]) (np/array [[1 0] [0 1] [1 1]])))
+                         1e-6))))))
+
+(defn benign-overfitting-check []
+  (jax/scoped
+    (fn []
+      (let [phi (np/array [[1 0 1] [0 1 1]])
+            phi-test (np/array [[1 1 0] [0 1 2]])
+            parts (probability/test-error-parts
+                    phi phi-test (np/array [1 2]) (np/array [1 2]) 0.25)]
+        (and (close? 0.5 (:clean parts) 1e-4)
+             (close? (/ (* 0.25 19) 18) (:noise parts) 1e-4)
+             (close? (:noise parts)
+                     (host (probability/noise-part-by-direction phi phi-test 0.25)) 1e-4))))))
+
+(defn double-descent-check []
+  (jax/scoped
+    (fn []
+      (let [n 20
+            beta (np/divide (np/array [1 -1 0.5 2 -0.5]) (js/Math.sqrt 6.5))
+            x (random/normal (random/key 7) [n 5])
+            x-test (random/normal (random/key 8) [300 5])
+            v (np/divide (random/normal (random/key 9) [200 5]) (js/Math.sqrt 5))
+            y-clean (np/matmul x beta)
+            y (np/add y-clean (np/multiply 0.1 (random/normal (random/key 10) [n])))
+            phi (probability/relu-features x v)
+            phi-test (probability/relu-features x-test v)
+            row #(probability/double-descent-row
+                   phi phi-test y (np/matmul x-test beta) %)
+            under (row 10) edge (row n) over (row 200)]
+        (and (> (:test edge) (:test under))
+             (> (:test edge) (:test over))
+             (> (:norm edge) (:norm over))
+             (< (:s-min edge) (:s-min over))
+             (< (:train edge) 1e-3)
+             (< (:train over) 1e-3)
+             (> (:train under) 1e-3))))))
+
 ;; Every D2L Chapter 24 check, ordered by section number.
 (def cases
   [
@@ -478,18 +631,31 @@
    ["24.4.3.2 MLE as moment matching" moment-matching-mle-check]
    ["24.4.3.3 prediction minus observation" glm-gradient-check]
    ["24.4.4 Gumbel-max and temperature" gumbel-max-check]
+   ["24.4.4.1 logistic, probit, Gumbel shift" choice-probability-check]
+   ["24.4.4.2 Boltzmann average logit" boltzmann-check]
+   ["24.4.4.3 softmax gradient" softmax-gradient-check]
+   ["24.4.5.1 Beta posterior" beta-posterior-check]
+   ["24.4.5.1 grid posterior and prior reparametrization" grid-posterior-check]
+   ["24.4.5.2 conjugate updates" conjugate-update-check]
    ["24.5.1 estimators" estimator-check]
    ["24.5.1.7 Monte Carlo integration" monte-carlo-integral-check]
    ["24.5.2.2 permutation test" permutation-test-check]
    ["24.5.2 z-test, power, sample size" z-test-check]
    ["24.5.2.6 paired comparisons" paired-comparison-check]
+
    ["24.5.2.7 multiple testing" multiple-testing-check]
+   ["24.5.2.7 Benjamini-Hochberg" benjamini-hochberg-check]
    ["24.5.3 Wald, delta method, coverage" wald-and-delta-check]
    ["24.5.4 bootstrap" bootstrap-check]
+   ["24.5.4.2 median bootstrap" median-bootstrap-check]
+   ["24.5.4.3 bootstrap failures" bootstrap-failure-check]
    ["24.10.1 finite-class bounds" finite-class-bounds-check]
    ["24.10.2.1 Rademacher complexity" rademacher-check]
    ["24.10.2.2 uniform convergence bound" uniform-convergence-bound-check]
    ["24.10.2.3 margin bound" margin-bound-check]
+   ["24.10.2.4 minimum-norm interpolant" min-norm-interpolant-check]
+   ["24.10.3.2 double descent sweep" double-descent-check]
+   ["24.10.3.3 benign overfitting decomposition" benign-overfitting-check]
    ["24.11.3 Bernoulli templates" bernoulli-templates-check]
    ["24.11.3 template statistics" template-statistics-check]
    ["24.11.3.4 scores and underflow" nb-scores-check]

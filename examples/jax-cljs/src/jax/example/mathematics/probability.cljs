@@ -301,6 +301,110 @@
   [logits temperature]
   (jax/scoped #(nn/softmax (np/divide logits temperature))))
 
+(defn logistic-choice-probability
+  "D2L 24.4.4.1: with logistic noise, P(option 1 wins)=sigmoid(z1-z2)."
+  [z1 z2]
+  (jax/scoped #(nn/sigmoid (np/subtract (arr z1) (arr z2)))))
+
+(defn probit-choice-probability
+  "D2L 24.4.4.1: with N(0,s^2) noise, P(option 1 wins)=Phi((z1-z2)/(sqrt(2) s))."
+  [z1 z2 s]
+  (jax/scoped
+    #(np/multiply
+       0.5
+       (np/add 1 (lax/call "erf" (np/divide (np/subtract (arr z1) (arr z2))
+                                            (* 2 s)))))))
+
+(defn gumbel-max-location
+  "D2L 24.4.4.1: max_j(z_j+noise_j) is Gumbel shifted by logsumexp(z)."
+  [logits]
+  (jax/scoped #(nn/logsumexp logits)))
+
+;; D2L 24.4.4.2 Boltzmann Distribution
+(defn boltzmann-distribution
+  "D2L 24.4.4.2: p_k proportional to exp(-E_k/T)."
+  [energies temperature]
+  (jax/scoped #(nn/softmax (np/divide (np/negative energies) temperature))))
+
+(defn average-logit
+  "D2L 24.4.4.2: sum_k p_k z_k under softmax(z/T); it rises from the plain mean
+  (T large) to the maximum (T near zero)."
+  [logits temperature]
+  (jax/scoped
+    #(np/sum (np/multiply (nn/softmax (np/divide logits temperature)) logits))))
+
+;; D2L 24.4.4.3 The Categorical Distribution as an Exponential Family
+(defn softmax-nll-gradient
+  "D2L 24.4.4.3: gradient softmax(z)-y of the categorical NLL in the logits."
+  [logits observed]
+  (jax/scoped #(np/subtract (nn/softmax logits) observed)))
+
+;; D2L 24.4.5.1 The Beta Prior
+(defn beta-posterior
+  "D2L 24.4.5.1: Beta(a,b) after `successes` of `trials` is Beta(a+x,b+n-x)."
+  [a b successes trials]
+  {:alpha (+ a successes) :beta (+ b (- trials successes))})
+
+(defn beta-mean
+  "D2L 24.4.5.1: a/(a+b)."
+  [a b]
+  (/ a (+ a b)))
+
+(defn beta-variance
+  "D2L 24.4.5.1: ab/((a+b)^2 (a+b+1))."
+  [a b]
+  (/ (* a b) (* (+ a b) (+ a b) (+ a b 1))))
+
+(defn beta-mode
+  "D2L 24.4.5.1: (a-1)/(a+b-2) for a, b > 1."
+  [a b]
+  (/ (dec a) (- (+ a b) 2)))
+
+(defn grid-posterior-summary
+  "D2L 24.4.5.1: posterior mean, standard deviation and mode of a Bernoulli
+  rate on a grid of interior points, from any log prior density over theta."
+  [log-prior successes trials points]
+  (jax/scoped
+    (fn []
+      (let [theta (np/astype (np/divide (np/arange 1 (inc points)) (inc points))
+                             :float32)
+            log-post (np/add (log-prior theta)
+                             (np/add (np/multiply successes (np/log theta))
+                                     (np/multiply (- trials successes)
+                                                  (np/log (np/subtract 1 theta)))))
+            weights (np/exp (np/subtract log-post (np/max log-post)))
+            weights (np/divide weights (np/sum weights))
+            mean (np/sum (np/multiply weights theta))
+            spread (np/sum (np/multiply weights (np/square (np/subtract theta mean))))]
+        {:mean (jax/to-clj mean)
+         :sd (js/Math.sqrt (jax/to-clj spread))
+         :mode (jax/to-clj (np/call "take" theta (np/call "argmax" log-post)))}))))
+
+;; D2L 24.4.5.2 Conjugate Updates
+(defn conjugate-update
+  "D2L 24.4.5.2: exponential-family conjugate prior update nu+sum T(x_i),
+  kappa+n. For Bernoulli data, Beta(a,b) has nu=a and kappa=a+b."
+  [nu kappa statistics]
+  {:nu (+ nu (reduce + statistics)) :kappa (+ kappa (count statistics))})
+
+;; D2L 24.4.5.3 Gamma-Poisson and Dirichlet-Categorical
+(defn gamma-poisson-posterior
+  "D2L 24.4.5.3: Gamma(shape,rate) prior and Poisson counts give
+  Gamma(shape+sum x, rate+n)."
+  [shape rate counts]
+  {:shape (+ shape (reduce + counts)) :rate (+ rate (count counts))})
+
+(defn dirichlet-posterior
+  "D2L 24.4.5.3: Dir(alpha) prior and category counts give Dir(alpha+counts)."
+  [alpha counts]
+  (mapv + alpha counts))
+
+(defn dirichlet-mean
+  "D2L 24.4.5.3: alpha_k/sum(alpha), the add-one smoothed estimate for ones."
+  [alpha]
+  (let [total (reduce + alpha)]
+    (mapv #(/ % total) alpha)))
+
 ;; D2L 24.5 Statistical Estimation: sample moments
 (defn sample-moments
   "Returns population mean and maximum-likelihood variance of a sample."
@@ -490,6 +594,17 @@
   [alpha m]
   (/ alpha m))
 
+(defn benjamini-hochberg
+  "D2L 24.5.2.7 (exercise): reject the k smallest p-values for the largest k
+  with p_(k) <= k alpha/m. Returns the rejected indices, smallest p first."
+  [p-values alpha]
+  (let [m (count p-values)
+        order (vec (sort-by #(nth p-values %) (range m)))
+        passing (filter #(<= (nth p-values (nth order (dec %))) (/ (* % alpha) m))
+                        (range 1 (inc m)))
+        k (if (seq passing) (apply max passing) 0)]
+    {:count k :rejected (subvec order 0 k)}))
+
 ;; D2L 24.5.3.2 Wald Interval for a Proportion
 (defn wald-interval
   "D2L 24.5.3.2: p +/- z sqrt(p(1-p)/n)."
@@ -536,6 +651,42 @@
   (let [sorted (jax/scoped #(jax/to-clj (np/sort replicates)))
         at (fn [q] (nth sorted (js/Math.floor (* q (dec (count sorted))))))]
     {:lower (at lower-quantile) :upper (at upper-quantile)}))
+
+;; D2L 24.5.4.2 Bootstrapping a Median
+(defn bootstrap-medians
+  "D2L 24.5.4.2: median of each resample; each row of indices is a draw with
+  replacement."
+  [samples indices]
+  (jax/scoped
+    (fn []
+      (let [sorted (np/sort (np/call "take" samples indices) 1)
+            n (dim sorted 1)
+            middle (np/astype (np/array [(quot (dec n) 2) (quot n 2)]) :int32)]
+        (np/mean (np/call "take" sorted middle 1) 1)))))
+
+(defn median-standard-error
+  "D2L 24.5.4.2: asymptotic se 1/(2 f(m) sqrt(n)) for density f at the median."
+  [density-at-median n]
+  (/ 1 (* 2 density-at-median (js/Math.sqrt n))))
+
+;; D2L 24.5.4.3 When the Bootstrap Fails
+(defn max-bootstrap-tie-probability
+  "D2L 24.5.4.3: chance 1-(1-1/n)^n that a resample contains the sample
+  maximum, so the bootstrap maximum equals it (tends to 1-1/e)."
+  [n]
+  (- 1 (js/Math.pow (- 1 (/ 1 n)) n)))
+
+(defn clustered-variance-inflation
+  "D2L 24.5.4.3: standard-error factor sqrt(1+(m-1)rho) for clusters of size m
+  with intra-cluster correlation rho."
+  [m rho]
+  (js/Math.sqrt (+ 1 (* (dec m) rho))))
+
+(defn cluster-bootstrap-means
+  "D2L 24.5.4.3: resample whole clusters. Rows of values are clusters; each row
+  of indices lists the clusters drawn."
+  [values indices]
+  (jax/scoped #(bootstrap-means (np/mean values 1) indices)))
 
 ;; D2L 24.6.1 Maximum Likelihood Gaussian parameters
 (def gaussian-mle
@@ -727,6 +878,104 @@
       (let [sums (np/matmul signs x)
             norms (np/sqrt (np/sum (np/square sums) 1))]
         (np/divide (np/multiply b (np/mean norms)) (dim x 0))))))
+
+(defn interpolation-weight-norm
+  "D2L 24.10.2.4: typical norm sqrt(n/(p-n-1)) of the minimum-norm fit of a
+  random sign vector with p>n+1 standard Gaussian features."
+  [n p]
+  (js/Math.sqrt (/ n (- p n 1))))
+
+;; D2L 24.10.3.1 The Minimum-Norm Interpolant
+(defn pseudoinverse
+  "D2L 24.10.3.1: sum_i v_i u_i^T / sigma_i for a full-rank matrix."
+  [phi]
+  (jax/scoped
+    (fn []
+      (let [[u s vt] (linalg/svd phi)]
+        (np/matmul (np/transpose vt)
+                   (np/multiply (np/expand-dims (np/divide 1 s) 1)
+                                (np/transpose u)))))))
+
+(defn svd-interpolant
+  "D2L 24.10.3.1: w = sum_i <u_i,y>/sigma_i v_i; least squares for p<n and the
+  minimum-norm interpolant for p>n."
+  [phi y]
+  (jax/scoped #(np/matmul (pseudoinverse phi) y)))
+
+(defn capacity-product
+  "D2L 24.10.3.1: ||w|| max_i ||phi(x_i)|| / sqrt(n), a diagnostic B r/sqrt(n)."
+  [w phi]
+  (jax/scoped
+    #(np/divide (np/multiply (linalg/norm w)
+                             (np/max (np/sqrt (np/sum (np/square phi) 1))))
+                (js/Math.sqrt (dim phi 0)))))
+
+(defn relu-features
+  "D2L 24.10.3.2: random-features map ReLU(x V^T) with frozen V."
+  [x v]
+  (jax/scoped #(nn/relu (np/matmul x (np/transpose v)))))
+
+(defn ols-expected-error
+  "D2L 24.10.3.2: expected test error noise-variance d/(n-d-1) of least
+  squares on d raw inputs."
+  [noise-variance d n]
+  (/ (* noise-variance d) (- n d 1)))
+
+;; D2L 24.10.3.2 A Double-Descent Sweep
+(defn double-descent-row
+  "D2L 24.10.3.2: statistics of the fit on the first p nested features: test
+  and train MSE, ||w||, smallest singular value, and capacity product."
+  [phi-all phi-test-all labels test-labels p]
+  (jax/scoped
+    (fn []
+      (let [prefix (np/astype (np/arange p) :int32)
+            phi (np/call "take" phi-all prefix 1)
+            phi-test (np/call "take" phi-test-all prefix 1)
+            w (svd-interpolant phi labels)
+            mse (fn [features target]
+                  (jax/to-clj (np/mean (np/square (np/subtract (np/matmul features w)
+                                                               target)))))]
+        {:test (mse phi-test test-labels)
+         :train (mse phi labels)
+         :norm (jax/to-clj (linalg/norm w))
+         :s-min (jax/to-clj (np/min (linalg/svdvals phi)))
+         :capacity (jax/to-clj (capacity-product w phi))}))))
+
+;; D2L 24.10.3.3 Benign Overfitting
+(defn test-error-parts
+  "D2L 24.10.3.3: expected test MSE splits into the clean part, the error of
+  fitting noise-free labels, and the noise part sigma^2 ||Phi_te Phi^+||_F^2/n_te."
+  [phi phi-test clean-labels test-labels noise-variance]
+  (jax/scoped
+    (fn []
+      (let [pinv (pseudoinverse phi)
+            residual (np/subtract (np/matmul phi-test (np/matmul pinv clean-labels))
+                                  test-labels)
+            gain (np/matmul phi-test pinv)]
+        {:clean (jax/to-clj (np/mean (np/square residual)))
+         :noise (jax/to-clj (np/multiply noise-variance
+                                         (np/divide (np/sum (np/square gain))
+                                                    (dim phi-test 0))))}))))
+
+(defn test-train-energy-ratios
+  "D2L 24.10.3.3: along each right singular direction v_i, mean-square test
+  feature energy over mean-square training feature energy."
+  [phi phi-test]
+  (jax/scoped
+    (fn []
+      (let [[_ s vt] (linalg/svd phi)
+            test-energy (np/divide (np/sum (np/square (np/matmul phi-test
+                                                                  (np/transpose vt)))
+                                           0)
+                                   (dim phi-test 0))]
+        (np/divide test-energy (np/divide (np/square s) (dim phi 0)))))))
+
+(defn noise-part-by-direction
+  "D2L 24.10.3.3: for p>=n the noise part equals the noise variance times the
+  average test/train energy ratio."
+  [phi phi-test noise-variance]
+  (jax/scoped
+    #(np/multiply noise-variance (np/mean (test-train-energy-ratios phi phi-test)))))
 
 ;; D2L 24.11 Naive Bayes: Gaussian decision path
 (defn gaussian-naive-bayes
