@@ -10,9 +10,9 @@ Session handover document. Read at session start.
 
 ## Current Task
 
-DONE (D84): This fork is fully renamed to `@thinking-functionally/kiso` and
-`@thinking-functionally/su` at 0.1.3. Compiler imports, su, tracked consumers, docs, and OIDC publishing use
-the new scope. Tracked local consumers link workspace packages with `file:` dependencies.
+DONE (D85): This fork uses AssemblyScript 0.28.21 (`^0.28.21` in Kiso dev/peer dependencies) and all
+tracked consumer lockfiles are aligned. AS smoke coverage (290 tests), the full Kiso/su suite, typecheck,
+and build all pass.
 
 ## Task Queue
 

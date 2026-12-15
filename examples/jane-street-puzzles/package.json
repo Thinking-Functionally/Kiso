@@ -20,7 +20,7 @@
   },
   "dependencies": {
     "@thinking-functionally/kiso": "file:../../packages/kiso",
-    "assemblyscript": "0.28.20",
+    "assemblyscript": "0.28.21",
     "cp-sat-wasm": "2.0.1",
     "esbuild": "0.25.12",
     "miniflare": "4.20260730.0",
