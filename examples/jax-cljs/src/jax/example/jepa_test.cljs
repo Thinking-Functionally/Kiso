@@ -4,6 +4,7 @@
   Vitest is only the test host."
   (:require [jax.core :as jax]
             [jax.numpy :as np]
+            [jax.example.jepa.checkpoint :as checkpoint]
             [jax.example.jepa.dataset :as dataset]
             [jax.example.jepa.experiment :as experiment]
             [jax.example.jepa.latent :as latent]
@@ -285,6 +286,16 @@
     (jax/dispose [gradients clipped])
     ok))
 
+(defn- checkpoint-roundtrip-check []
+  (let [params {:w (np/array [[1 2] [3 4]])}
+        optimizer (training/adam-init params)
+        host-state (checkpoint/save {:params params :optimizer optimizer})
+        restored (checkpoint/load host-state)
+        ok (= [[1 2] [3 4]]
+              (jax/to-clj (get-in restored [:params :w])))]
+    (jax/dispose [params optimizer restored])
+    ok))
+
 (def cases
   [["predictor output changes with the action" action-sensitive-check]
    ["shared MLP applies hidden and output layers" mlp-check]
@@ -304,7 +315,8 @@
    ["planning rollout uses the prior without future observation leakage" prior-rollout-check]
    ["multi-step JEPA training returns a finite checkpointable report" multi-step-training-check]
    ["CEM scores actions through the learned JEPA world model" world-model-plan-check]
-   ["global gradient clipping caps the full JEPA parameter norm" gradient-clipping-check]])
+   ["global gradient clipping caps the full JEPA parameter norm" gradient-clipping-check]
+   ["JEPA checkpoints round-trip through host data" checkpoint-roundtrip-check]])
 
 (defn titles []
   (to-array (mapv first cases)))
