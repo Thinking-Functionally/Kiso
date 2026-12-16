@@ -8,6 +8,7 @@
             [jax.example.jepa.latent :as latent]
             [jax.example.jepa.losses :as losses]
             [jax.example.jepa.model :as model]
+            [jax.example.jepa.rollout :as rollout]
             [jax.example.jepa.training :as training]))
 
 (defn- action-sensitive-check []
@@ -115,6 +116,18 @@
     (jax/dispose [state action latent-a latent-b next-a next-b])
     ok))
 
+(defn- multi-step-rollout-check []
+  (let [rows (np/array [1 0 0 1 0 0 0 0 0 0 0 0])
+        params {:w (np/reshape rows [6 2])
+                :b (np/zeros [2])}
+        state (np/array [[1 2]])
+        action (np/zeros [1 2])
+        latent (np/zeros [1 2])
+        predictions (rollout/rollout params state [action action] [latent latent])
+        ok (= [[[1 2]] [[1 2]]] (jax/to-clj predictions))]
+    (jax/dispose [rows params state action latent predictions])
+    ok))
+
 (def cases
   [["predictor output changes with the action" action-sensitive-check]
    ["shared MLP applies hidden and output layers" mlp-check]
@@ -123,7 +136,8 @@
    ["EMA update moves target parameters toward the online encoder" ema-update-check]
    ["posterior observes the future and supports reparameterization" posterior-latent-check]
    ["Gaussian KL constrains posterior information" latent-kl-check]
-   ["synthetic environment changes outcome with hidden stochastic state" stochastic-transition-check]])
+   ["synthetic environment changes outcome with hidden stochastic state" stochastic-transition-check]
+   ["JEPA recurrent rollout feeds predictions into later steps" multi-step-rollout-check]])
 
 (defn titles []
   (to-array (mapv first cases)))
