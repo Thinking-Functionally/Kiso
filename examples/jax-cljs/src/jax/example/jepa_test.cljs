@@ -216,6 +216,21 @@
     (jax/dispose [initial-mean initial-std result])
     ok))
 
+(defn- parameter-init-check []
+  (let [config {:observation-dim 2 :action-dim 2 :representation-dim 4
+                :latent-dim 2 :hidden-dim 8}
+        params (model/init-params config 7)
+        encoder-w (get-in params [:encoder :layers 0 :w])
+        target-w (get-in params [:target :layers 0 :w])
+        predictor-w (get-in params [:predictor :layers 1 :w])
+        cost-w (get-in params [:cost :layers 1 :w])
+        ok (and (= [2 8] (jax/shape encoder-w))
+                (= [8 4] (jax/shape predictor-w))
+                (= [8 1] (jax/shape cost-w))
+                (= (jax/to-clj encoder-w) (jax/to-clj target-w)))]
+    (jax/dispose params)
+    ok))
+
 (def cases
   [["predictor output changes with the action" action-sensitive-check]
    ["shared MLP applies hidden and output layers" mlp-check]
@@ -230,7 +245,8 @@
    ["Adam advances parameters and preserves optimizer state" adam-state-check]
    ["JEPA training step combines autodiff Adam and EMA" train-step-check]
    ["CEM selects low-cost action elites" cem-elites-check]
-   ["CEM planning improves actions without violating bounds" cem-plan-check]])
+   ["CEM planning improves actions without violating bounds" cem-plan-check]
+   ["JEPA parameter initialization is complete and target-matched" parameter-init-check]])
 
 (defn titles []
   (to-array (mapv first cases)))
