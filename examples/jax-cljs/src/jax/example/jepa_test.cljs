@@ -4,6 +4,7 @@
   Vitest is only the test host."
   (:require [jax.core :as jax]
             [jax.numpy :as np]
+            [jax.example.jepa.latent :as latent]
             [jax.example.jepa.losses :as losses]
             [jax.example.jepa.model :as model]
             [jax.example.jepa.training :as training]))
@@ -70,12 +71,35 @@
     (jax/dispose [target online updated])
     ok))
 
+(defn- posterior-latent-check []
+  (let [mean-rows (np/array [0 0 0 0 0 0 0 0 1 0 0 1])
+        logvar-rows (np/zeros [12])
+        params {:mean {:layers [{:w (np/reshape mean-rows [6 2])
+                                 :b (np/zeros [2])}]}
+                :logvar {:layers [{:w (np/reshape logvar-rows [6 2])
+                                   :b (np/zeros [2])}]}}
+        state (np/array [[1 2]])
+        action (np/array [[0 1]])
+        next-a (np/array [[3 4]])
+        next-b (np/array [[5 6]])
+        posterior-a (latent/posterior params state action next-a)
+        posterior-b (latent/posterior params state action next-b)
+        epsilon (np/zeros [1 2])
+        sample (latent/sample posterior-a epsilon)
+        ok (and (not= (jax/to-clj (:mean posterior-a))
+                      (jax/to-clj (:mean posterior-b)))
+                (= [[3 4]] (jax/to-clj sample)))]
+    (jax/dispose [mean-rows logvar-rows params state action next-a next-b
+                  posterior-a posterior-b epsilon sample])
+    ok))
+
 (def cases
   [["predictor output changes with the action" action-sensitive-check]
    ["shared MLP applies hidden and output layers" mlp-check]
    ["predictor output changes with latent future information" latent-sensitive-check]
    ["VICReg losses detect constant and correlated representations" anti-collapse-loss-check]
-   ["EMA update moves target parameters toward the online encoder" ema-update-check]])
+   ["EMA update moves target parameters toward the online encoder" ema-update-check]
+   ["posterior observes the future and supports reparameterization" posterior-latent-check]])
 
 (defn titles []
   (to-array (mapv first cases)))
