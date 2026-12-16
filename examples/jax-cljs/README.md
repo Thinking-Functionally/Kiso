@@ -166,6 +166,11 @@ npm run dev
 npm run build
 ```
 
+All test names and assertions live in Kiso `*_test.cljs` files. The test
+directory intentionally contains one generic JavaScript entry point,
+`test/kiso.test.js`, because Vitest requires a `.test.js` host; that file owns
+no Kiso-specific assertions.
+
 The browser GPU smoke is available after `npm run dev`:
 
 ```text

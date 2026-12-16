@@ -156,5 +156,6 @@ These are not marked implemented by reducing them to a toy formula.
 ## Tests
 
 Assertions live in Kiso `*_test.cljs` namespaces (`cases`, `titles`, `run-check`).
-Each `test/*.test.js` is a thin Vitest transport that registers one test per
-Kiso check, because Vitest only discovers `*.test.js` files.
+`src/jax/test_suites.cljs` registers them with a single
+`test/kiso.test.js` Vitest transport, because Vitest requires one JavaScript
+entry point. The JavaScript file contains no domain assertions.
