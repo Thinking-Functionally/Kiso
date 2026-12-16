@@ -2,7 +2,8 @@
   "Cross-entropy method primitives for JEPA model-predictive control."
   (:require [jax.core :as jax]
             [jax.numpy :as np]
-            [jax.random :as random]))
+            [jax.random :as random]
+            [jax.example.jepa.rollout :as rollout]))
 
 (defn elite-update
   "Fits CEM mean/std to the lowest-cost candidates."
@@ -45,3 +46,59 @@
                   costs (score-fn candidates)
                   update (elite-update candidates costs elites minimum-std)]
               (recur (:mean update) (:std update) (inc iteration)))))))))
+
+(defn sequence-cost
+  "Scores one action sequence with prior-only JEPA imagination.
+
+  Every predicted representation contributes squared distance to the desired
+  representation. A small quadratic action term discourages unnecessarily large
+  controls. The function never consults a posterior because planning-time
+  observations are unavailable. Returned total cost is caller-owned."
+  [params initial-state goal actions action-regularizer]
+  (jax/scoped
+    (fn []
+      (let [predictions (rollout/prior-rollout
+                          (:predictor params) (:prior params) initial-state actions)]
+        (loop [index 0
+               state-cost 0]
+          (if (= index (count predictions))
+            (np/add state-cost
+                    (np/multiply action-regularizer
+                                 (np/mean (np/square actions))))
+            (recur
+              (inc index)
+              (np/add state-cost
+                      (np/mean (np/square
+                                 (np/subtract (nth predictions index) goal)))))))))))
+
+(defn- score-candidates
+  [params initial-state goal candidates action-regularizer]
+  (jax/scoped
+    (fn []
+      (let [population (first (jax/shape candidates))]
+        (np/stack
+          (loop [index 0
+                 scores []]
+            (if (= index population)
+              scores
+              (let [actions (np/call "take" candidates index 0)]
+                (recur
+                  (inc index)
+                  (conj scores
+                        (sequence-cost params initial-state goal
+                                      actions action-regularizer)))))))))))
+
+(defn world-plan
+  "Runs bounded CEM-MPC in a trained JEPA representation space.
+
+  CEM samples action sequences, `score-candidates` repeatedly imagines each
+  sequence through the prior/predictor world model, and elite statistics refine
+  the Gaussian. `options` accepts the same population, elite, iteration, seed,
+  bound, and minimum-std keys as `plan`, plus `:action-regularizer`. No future
+  observation reaches the planning model."
+  [params initial-state goal initial-mean initial-std options]
+  (let [action-regularizer (get options :action-regularizer 0.01)]
+    (plan
+      (fn [candidates]
+        (score-candidates params initial-state goal candidates action-regularizer))
+      initial-mean initial-std options)))

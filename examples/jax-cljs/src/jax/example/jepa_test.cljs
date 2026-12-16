@@ -259,6 +259,23 @@
                   (:params report) (:optimizer report)])
     ok))
 
+(defn- world-model-plan-check []
+  (let [params {:predictor {:w (np/reshape (np/array [1 0 0 1 1 0 0 1 0 0 0 0]) [6 2])
+                            :b (np/zeros [2])}
+                :prior {:mean {:layers [{:w (np/zeros [4 2]) :b (np/zeros [2])}]}
+                        :logvar {:layers [{:w (np/zeros [4 2]) :b (np/zeros [2])}]}}}
+        state (np/array [[1 1]])
+        goal (np/zeros [1 2])
+        initial-mean (np/zeros [2 2])
+        initial-std (np/ones [2 2])
+        result (planner/world-plan params state goal initial-mean initial-std
+                                   {:population 16 :elites 4 :iterations 3
+                                    :seed 5 :lower -1 :upper 1})
+        values (jax/to-clj (:mean result))
+        ok (every? #(<= -1 % 1) (flatten values))]
+    (jax/dispose [params state goal initial-mean initial-std result])
+    ok))
+
 (def cases
   [["predictor output changes with the action" action-sensitive-check]
    ["shared MLP applies hidden and output layers" mlp-check]
@@ -276,7 +293,8 @@
    ["CEM planning improves actions without violating bounds" cem-plan-check]
    ["JEPA parameter initialization is complete and target-matched" parameter-init-check]
    ["planning rollout uses the prior without future observation leakage" prior-rollout-check]
-   ["multi-step JEPA training returns a finite checkpointable report" multi-step-training-check]])
+   ["multi-step JEPA training returns a finite checkpointable report" multi-step-training-check]
+   ["CEM scores actions through the learned JEPA world model" world-model-plan-check]])
 
 (defn titles []
   (to-array (mapv first cases)))
