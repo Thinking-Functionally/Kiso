@@ -5,6 +5,7 @@
   (:require [jax.core :as jax]
             [jax.numpy :as np]
             [jax.example.jepa.dataset :as dataset]
+            [jax.example.jepa.experiment :as experiment]
             [jax.example.jepa.latent :as latent]
             [jax.example.jepa.losses :as losses]
             [jax.example.jepa.model :as model]
@@ -243,6 +244,21 @@
     (jax/dispose [predictor prior state actions predictions])
     ok))
 
+(defn- multi-step-training-check []
+  (let [config {:observation-dim 2 :action-dim 2 :representation-dim 2
+                :latent-dim 2 :hidden-dim 4}
+        observations (np/reshape (np/array [-1 1 1 -1]) [2 2])
+        actions (np/zeros [2 2])
+        next-observations (np/reshape (np/array [-0.9 0.8 0.7 -0.6]) [2 2])
+        report (experiment/train config observations actions next-observations
+                                 {:steps 4 :seed 9 :learning-rate 0.01
+                                  :ema-decay 0.95})
+        ok (and (= 4 (count (:losses report)))
+                (every? js/isFinite (:losses report)))]
+    (jax/dispose [observations actions next-observations
+                  (:params report) (:optimizer report)])
+    ok))
+
 (def cases
   [["predictor output changes with the action" action-sensitive-check]
    ["shared MLP applies hidden and output layers" mlp-check]
@@ -259,7 +275,8 @@
    ["CEM selects low-cost action elites" cem-elites-check]
    ["CEM planning improves actions without violating bounds" cem-plan-check]
    ["JEPA parameter initialization is complete and target-matched" parameter-init-check]
-   ["planning rollout uses the prior without future observation leakage" prior-rollout-check]])
+   ["planning rollout uses the prior without future observation leakage" prior-rollout-check]
+   ["multi-step JEPA training returns a finite checkpointable report" multi-step-training-check]])
 
 (defn titles []
   (to-array (mapv first cases)))
