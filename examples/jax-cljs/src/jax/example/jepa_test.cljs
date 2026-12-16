@@ -200,6 +200,22 @@
     (jax/dispose [candidates costs update])
     ok))
 
+(defn- cem-plan-check []
+  (let [initial-mean (np/array [0.4 0.4])
+        initial-std (np/array [0.5 0.5])
+        result (planner/plan
+                 (fn [candidates] (np/mean (np/square candidates) 1))
+                 initial-mean initial-std
+                 {:population 32 :elites 8 :iterations 5 :seed 7
+                  :lower -0.5 :upper 0.5 :minimum-std 1e-3})
+        mean (jax/to-clj (:mean result))
+        within-bounds (every? #(<= -0.5 % 0.5) mean)
+        ok (and within-bounds
+                (< (js/Math.abs (nth mean 0)) 0.4)
+                (< (js/Math.abs (nth mean 1)) 0.4))]
+    (jax/dispose [initial-mean initial-std result])
+    ok))
+
 (def cases
   [["predictor output changes with the action" action-sensitive-check]
    ["shared MLP applies hidden and output layers" mlp-check]
@@ -213,7 +229,8 @@
    ["target encoder is excluded from JEPA gradients" stop-gradient-check]
    ["Adam advances parameters and preserves optimizer state" adam-state-check]
    ["JEPA training step combines autodiff Adam and EMA" train-step-check]
-   ["CEM selects low-cost action elites" cem-elites-check]])
+   ["CEM selects low-cost action elites" cem-elites-check]
+   ["CEM planning improves actions without violating bounds" cem-plan-check]])
 
 (defn titles []
   (to-array (mapv first cases)))
