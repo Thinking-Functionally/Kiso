@@ -4,6 +4,7 @@
   Vitest is only the test host."
   (:require [jax.core :as jax]
             [jax.numpy :as np]
+            [jax.example.jepa.dataset :as dataset]
             [jax.example.jepa.latent :as latent]
             [jax.example.jepa.losses :as losses]
             [jax.example.jepa.model :as model]
@@ -103,6 +104,17 @@
     (jax/dispose [prior shifted same-kl shifted-kl])
     ok))
 
+(defn- stochastic-transition-check []
+  (let [state (np/array [[1 -1]])
+        action (np/array [[0.5 -0.25]])
+        latent-a (np/array [[0.1 0.2]])
+        latent-b (np/array [[-0.4 0.7]])
+        next-a (dataset/transition state action latent-a)
+        next-b (dataset/transition state action latent-b)
+        ok (not= (jax/to-clj next-a) (jax/to-clj next-b))]
+    (jax/dispose [state action latent-a latent-b next-a next-b])
+    ok))
+
 (def cases
   [["predictor output changes with the action" action-sensitive-check]
    ["shared MLP applies hidden and output layers" mlp-check]
@@ -110,7 +122,8 @@
    ["VICReg losses detect constant and correlated representations" anti-collapse-loss-check]
    ["EMA update moves target parameters toward the online encoder" ema-update-check]
    ["posterior observes the future and supports reparameterization" posterior-latent-check]
-   ["Gaussian KL constrains posterior information" latent-kl-check]])
+   ["Gaussian KL constrains posterior information" latent-kl-check]
+   ["synthetic environment changes outcome with hidden stochastic state" stochastic-transition-check]])
 
 (defn titles []
   (to-array (mapv first cases)))
