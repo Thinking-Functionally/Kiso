@@ -23,8 +23,20 @@
     (jax/dispose [params state action-a action-b prediction-a prediction-b])
     ok))
 
+(defn- mlp-check []
+  (let [params {:layers [{:w (np/reshape (np/array [1 1]) [2 1])
+                          :b (np/array [0])}
+                         {:w (np/array [[2]])
+                          :b (np/array [1])}]}
+        inputs (np/array [[1 2]])
+        output (model/mlp params inputs)
+        ok (= [[7]] (jax/to-clj output))]
+    (jax/dispose [params inputs output])
+    ok))
+
 (def cases
-  [["predictor output changes with the action" action-sensitive-check]])
+  [["predictor output changes with the action" action-sensitive-check]
+   ["shared MLP applies hidden and output layers" mlp-check]])
 
 (defn titles []
   (to-array (mapv first cases)))
