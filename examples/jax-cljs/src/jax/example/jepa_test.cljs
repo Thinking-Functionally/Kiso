@@ -34,9 +34,25 @@
     (jax/dispose [params inputs output])
     ok))
 
+(defn- latent-sensitive-check []
+  (let [rows (np/array [1 0 0 1 1 0 0 1 2 0 0 2])
+        params {:w (np/reshape rows [6 2])
+                :b (np/array [0 0])}
+        state (np/array [[0.5 -0.25]])
+        action (np/array [[0 1]])
+        latent-a (np/array [[1 0]])
+        latent-b (np/array [[0 1]])
+        prediction-a (model/predict-next params state action latent-a)
+        prediction-b (model/predict-next params state action latent-b)
+        ok (not= (jax/to-clj prediction-a) (jax/to-clj prediction-b))]
+    (jax/dispose [rows params state action latent-a latent-b
+                  prediction-a prediction-b])
+    ok))
+
 (def cases
   [["predictor output changes with the action" action-sensitive-check]
-   ["shared MLP applies hidden and output layers" mlp-check]])
+   ["shared MLP applies hidden and output layers" mlp-check]
+   ["predictor output changes with latent future information" latent-sensitive-check]])
 
 (defn titles []
   (to-array (mapv first cases)))

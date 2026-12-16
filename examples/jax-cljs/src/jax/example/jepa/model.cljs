@@ -24,9 +24,13 @@
             (recur (nn/relu output) tail)))))))
 
 (defn predict-next
-  "Predicts the next representation from state and action features."
-  [params state action]
-  (jax/scoped
-    (fn []
-      (let [inputs (np/concatenate [state action] 1)]
-        (np/add (np/matmul inputs (:w params)) (:b params))))))
+  "Predicts a representation from state, action, and optional latent inputs."
+  ([params state action]
+   (predict-next params state action nil))
+  ([params state action latent]
+   (jax/scoped
+     (fn []
+       (let [inputs (if (nil? latent)
+                      (np/concatenate [state action] 1)
+                      (np/concatenate [state action latent] 1))]
+         (np/add (np/matmul inputs (:w params)) (:b params)))))))
