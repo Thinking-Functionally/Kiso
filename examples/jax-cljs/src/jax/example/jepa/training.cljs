@@ -50,6 +50,22 @@
          (np/add (:total representation-loss)
                  (np/multiply (:kl weights) latent-loss)))))))
 
+(defn clip-gradients
+  "Scales a gradient pytree so its global L2 norm does not exceed the cap.
+
+  Every parameter leaf contributes its squared sum to one global norm. A norm
+  below the cap is unchanged up to numerical epsilon; larger norms scale every
+  leaf by the same factor, preserving gradient direction across submodules."
+  [gradients maximum-norm]
+  (jax/scoped
+    (fn []
+      (let [squared-norms (mapv #(np/sum (np/square %)) (jax/leaves gradients))
+            total-square (reduce np/add squared-norms)
+            norm (np/sqrt total-square)
+            scale (np/minimum 1
+                              (np/divide maximum-norm (np/add norm 1e-12)))]
+        (jax/tree-map #(np/multiply scale %) gradients)))))
+
 (defn adam-init
   "Creates checkpointable Adam moment trees matching all parameter leaves.
 
@@ -105,24 +121,29 @@
 (def loss-and-grad (jax/value-and-grad loss))
 
 (defn train-step
-  "Runs differentiable loss, Adam, and EMA refresh as one synchronous step.
+  "Runs differentiable loss, gradient clipping, Adam, and EMA refresh.
 
   `loss-and-grad` differentiates only the `params` pytree; the EMA target receives
-  zero gradient from stop-gradient. Adam then updates the full trainable tree and
-  the target encoder is explicitly moved toward the updated online encoder.
-  Returned :loss, :params, and :optimizer are caller-owned checkpoint outputs."
-  [params optimizer observations actions next-observations epsilon
-   learning-rate ema-decay]
-  (jax/scoped
-    (fn []
-      (let [[value gradients] (loss-and-grad
-                                params observations actions
-                                next-observations epsilon)
-            updated (adam-step params gradients optimizer learning-rate)
-            updated-params (:params updated)
-            target (ema-update (:target updated-params)
-                               (:encoder updated-params)
-                               ema-decay)]
-        {:params (assoc updated-params :target target)
-         :optimizer (:state updated)
-         :loss value}))))
+  zero gradient from stop-gradient. The default global norm cap is 5. Clipped
+  gradients feed Adam, then the target encoder moves toward the updated online
+  encoder. Returned :loss, :params, and :optimizer are caller-owned checkpoints."
+  ([params optimizer observations actions next-observations epsilon
+    learning-rate ema-decay]
+   (train-step params optimizer observations actions next-observations epsilon
+               learning-rate ema-decay 5))
+  ([params optimizer observations actions next-observations epsilon
+    learning-rate ema-decay maximum-gradient-norm]
+   (jax/scoped
+     (fn []
+       (let [[value gradients] (loss-and-grad
+                                 params observations actions
+                                 next-observations epsilon)
+             clipped (clip-gradients gradients maximum-gradient-norm)
+             updated (adam-step params clipped optimizer learning-rate)
+             updated-params (:params updated)
+             target (ema-update (:target updated-params)
+                                (:encoder updated-params)
+                                ema-decay)]
+         {:params (assoc updated-params :target target)
+          :optimizer (:state updated)
+          :loss value})))))

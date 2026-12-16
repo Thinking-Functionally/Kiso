@@ -276,6 +276,15 @@
     (jax/dispose [params state goal initial-mean initial-std result])
     ok))
 
+(defn- gradient-clipping-check []
+  (let [gradients {:w (np/array [3 4])}
+        clipped (training/clip-gradients gradients 1)
+        values (jax/to-clj (:w clipped))
+        ok (and (< (js/Math.abs (- 0.6 (nth values 0))) 1e-5)
+                (< (js/Math.abs (- 0.8 (nth values 1))) 1e-5))]
+    (jax/dispose [gradients clipped])
+    ok))
+
 (def cases
   [["predictor output changes with the action" action-sensitive-check]
    ["shared MLP applies hidden and output layers" mlp-check]
@@ -294,7 +303,8 @@
    ["JEPA parameter initialization is complete and target-matched" parameter-init-check]
    ["planning rollout uses the prior without future observation leakage" prior-rollout-check]
    ["multi-step JEPA training returns a finite checkpointable report" multi-step-training-check]
-   ["CEM scores actions through the learned JEPA world model" world-model-plan-check]])
+   ["CEM scores actions through the learned JEPA world model" world-model-plan-check]
+   ["global gradient clipping caps the full JEPA parameter norm" gradient-clipping-check]])
 
 (defn titles []
   (to-array (mapv first cases)))
