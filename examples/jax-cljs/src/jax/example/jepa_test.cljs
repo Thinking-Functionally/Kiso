@@ -8,6 +8,7 @@
             [jax.example.jepa.latent :as latent]
             [jax.example.jepa.losses :as losses]
             [jax.example.jepa.model :as model]
+            [jax.example.jepa.planner :as planner]
             [jax.example.jepa.rollout :as rollout]
             [jax.example.jepa.training :as training]))
 
@@ -189,6 +190,16 @@
     (jax/dispose [params optimizer observations next-observations actions epsilon result])
     ok))
 
+(defn- cem-elites-check []
+  (let [candidates (np/reshape (np/array [1 0 0 1 1 0.2 2 2]) [4 2])
+        costs (np/array [0 4 2 10])
+        update (planner/elite-update candidates costs 2)
+        mean (jax/to-clj (:mean update))
+        ok (and (< (js/Math.abs (- 1 (nth mean 0))) 1e-5)
+                (< (js/Math.abs (- 0.1 (nth mean 1))) 1e-5))]
+    (jax/dispose [candidates costs update])
+    ok))
+
 (def cases
   [["predictor output changes with the action" action-sensitive-check]
    ["shared MLP applies hidden and output layers" mlp-check]
@@ -201,7 +212,8 @@
    ["JEPA recurrent rollout feeds predictions into later steps" multi-step-rollout-check]
    ["target encoder is excluded from JEPA gradients" stop-gradient-check]
    ["Adam advances parameters and preserves optimizer state" adam-state-check]
-   ["JEPA training step combines autodiff Adam and EMA" train-step-check]])
+   ["JEPA training step combines autodiff Adam and EMA" train-step-check]
+   ["CEM selects low-cost action elites" cem-elites-check]])
 
 (defn titles []
   (to-array (mapv first cases)))
