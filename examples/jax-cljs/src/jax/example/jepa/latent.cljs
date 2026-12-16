@@ -29,3 +29,18 @@
       (np/add (:mean distribution)
               (np/multiply epsilon
                            (np/exp (np/multiply 0.5 (:logvar distribution))))))))
+
+(defn gaussian-kl
+  "Mean KL(q || p) for diagonal Gaussian batches, summed over latent features."
+  [posterior prior]
+  (jax/scoped
+    (fn []
+      (let [log-ratio (np/subtract (:logvar prior) (:logvar posterior))
+            variance-ratio (np/exp (np/negative log-ratio))
+            mean-distance (np/subtract (:mean posterior) (:mean prior))
+            mean-term (np/divide (np/square mean-distance)
+                                 (np/exp (:logvar prior)))
+            per-feature (np/multiply 0.5
+                                     (np/add log-ratio variance-ratio
+                                             mean-term -1))]
+        (np/mean (np/sum per-feature 1))))))

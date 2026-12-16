@@ -93,13 +93,24 @@
                   posterior-a posterior-b epsilon sample])
     ok))
 
+(defn- latent-kl-check []
+  (let [prior {:mean (np/zeros [1 2]) :logvar (np/zeros [1 2])}
+        shifted {:mean (np/ones [1 2]) :logvar (np/zeros [1 2])}
+        same-kl (latent/gaussian-kl prior prior)
+        shifted-kl (latent/gaussian-kl shifted prior)
+        ok (and (= 0 (jax/to-clj same-kl))
+                (> (jax/to-clj shifted-kl) 0))]
+    (jax/dispose [prior shifted same-kl shifted-kl])
+    ok))
+
 (def cases
   [["predictor output changes with the action" action-sensitive-check]
    ["shared MLP applies hidden and output layers" mlp-check]
    ["predictor output changes with latent future information" latent-sensitive-check]
    ["VICReg losses detect constant and correlated representations" anti-collapse-loss-check]
    ["EMA update moves target parameters toward the online encoder" ema-update-check]
-   ["posterior observes the future and supports reparameterization" posterior-latent-check]])
+   ["posterior observes the future and supports reparameterization" posterior-latent-check]
+   ["Gaussian KL constrains posterior information" latent-kl-check]])
 
 (defn titles []
   (to-array (mapv first cases)))
