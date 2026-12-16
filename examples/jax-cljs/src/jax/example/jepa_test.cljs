@@ -5,7 +5,8 @@
   (:require [jax.core :as jax]
             [jax.numpy :as np]
             [jax.example.jepa.losses :as losses]
-            [jax.example.jepa.model :as model]))
+            [jax.example.jepa.model :as model]
+            [jax.example.jepa.training :as training]))
 
 (defn- action-sensitive-check []
   (let [params {:w (np/array [[1 0]
@@ -61,11 +62,20 @@
     (jax/dispose [collapsed correlated collapsed-loss correlated-loss])
     ok))
 
+(defn- ema-update-check []
+  (let [target {:w (np/array [0 2])}
+        online {:w (np/array [2 4])}
+        updated (training/ema-update target online 0.75)
+        ok (= [0.5 2.5] (jax/to-clj (:w updated)))]
+    (jax/dispose [target online updated])
+    ok))
+
 (def cases
   [["predictor output changes with the action" action-sensitive-check]
    ["shared MLP applies hidden and output layers" mlp-check]
    ["predictor output changes with latent future information" latent-sensitive-check]
-   ["VICReg losses detect constant and correlated representations" anti-collapse-loss-check]])
+   ["VICReg losses detect constant and correlated representations" anti-collapse-loss-check]
+   ["EMA update moves target parameters toward the online encoder" ema-update-check]])
 
 (defn titles []
   (to-array (mapv first cases)))
