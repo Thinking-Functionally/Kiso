@@ -18,6 +18,16 @@ does not currently compile string module specs in `:require`.
 
 ## Machine-learning examples
 
+### Action-conditioned JEPA
+
+The Kiso JEPA reference provides a runnable representation-learning and
+planning path: online/EMA encoders, posterior and prior latent inference,
+VICReg anti-collapse losses, multi-step rollout, Adam checkpoints, and CEM-MPC.
+Open `jepa.html` for a small WebGPU/WASM demonstration.
+
+See [`JEPA.md`](./JEPA.md) for the architecture, source map, extension points,
+performance guidance, and scope limitations.
+
 ### D2L Mathematics for Deep Learning
 
 The mathematics examples follow the reference chapter order in

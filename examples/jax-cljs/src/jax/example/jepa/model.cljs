@@ -9,7 +9,13 @@
   (np/add (np/matmul inputs (:w params)) (:b params)))
 
 (defn mlp
-  "Applies ReLU hidden layers and a linear output layer."
+  "Evaluates a dense MLP parameter pytree over a batched feature array.
+
+  Every hidden layer applies `x @ w + b` followed by ReLU; the final layer is
+  linear so callers can use the same helper for representations, Gaussian
+  parameters, and scalar cost heads. `params` has shape {:layers [{:w ...
+  :b ...} ...]}. Intermediates are owned by an internal scope, while the final
+  array is transferred to the caller and must eventually be disposed."
   [params inputs]
   (jax/scoped
     (fn []

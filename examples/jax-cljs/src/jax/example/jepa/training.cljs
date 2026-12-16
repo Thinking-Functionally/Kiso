@@ -8,7 +8,11 @@
             [jax.example.jepa.model :as model]))
 
 (defn ema-update
-  "Returns target parameters moved toward online parameters by 1-decay."
+  "Returns a slowly moving target copy of the encoder pytree.
+
+  Every target leaf becomes decay * target + (1-decay) * online. The function
+  is non-mutating and shape-checked by jax-js, and it intentionally updates only
+  EMA target parameters after the optimizer step rather than autograd output."
   [target online decay]
   (jax/scoped
     (fn []
@@ -20,7 +24,13 @@
         online))))
 
 (defn loss
-  "Complete one-step JEPA loss: representation, anti-collapse, and latent KL."
+  "Computes the complete one-step action-conditioned JEPA objective.
+
+  Online observations and EMA next observations are encoded, with the latter
+  passed through stop-gradient. A target-conditioned posterior supplies z for
+  training while a target-free prior supplies the KL baseline. The predictor is
+  scored in representation space and combined with variance, covariance, and KL
+  terms. The posterior is never returned to or used by planning rollout."
   ([params observations actions next-observations epsilon]
    (loss params observations actions next-observations epsilon {:kl 0.01}))
   ([params observations actions next-observations epsilon weights]
@@ -41,7 +51,11 @@
                  (np/multiply (:kl weights) latent-loss)))))))
 
 (defn adam-init
-  "Creates Adam first/second moments with the same shape as the parameters."
+  "Creates checkpointable Adam moment trees matching all parameter leaves.
+
+  First moments, second moments, and arrays under nested maps/vectors have the
+  same shape as `params`; `:step` is a host integer used for bias correction.
+  No reference to the input parameter arrays is retained."
   [params]
   (jax/scoped
     (fn []
@@ -50,7 +64,12 @@
        :step 0})))
 
 (defn adam-step
-  "Applies one Adam update to a parameter pytree."
+  "Applies one bias-corrected Adam update to arbitrary parameter pytrees.
+
+  The 4-argument form uses beta1=0.9, beta2=0.999, epsilon=1e-8. Gradients and
+  moments are mapped leaf-by-leaf, so this works for encoder, predictor, latent,
+  and cost subtrees without JavaScript-specific optimizer code. The result owns
+  both the next parameter tree and the next optimizer state."
   ([params gradients state learning-rate]
    (adam-step params gradients state learning-rate 0.9 0.999 1e-8))
   ([params gradients state learning-rate beta1 beta2 epsilon]
@@ -86,7 +105,12 @@
 (def loss-and-grad (jax/value-and-grad loss))
 
 (defn train-step
-  "Runs JEPA autodiff, Adam, and EMA target refresh as one synchronous step."
+  "Runs differentiable loss, Adam, and EMA refresh as one synchronous step.
+
+  `loss-and-grad` differentiates only the `params` pytree; the EMA target receives
+  zero gradient from stop-gradient. Adam then updates the full trainable tree and
+  the target encoder is explicitly moved toward the updated online encoder.
+  Returned :loss, :params, and :optimizer are caller-owned checkpoint outputs."
   [params optimizer observations actions next-observations epsilon
    learning-rate ema-decay]
   (jax/scoped

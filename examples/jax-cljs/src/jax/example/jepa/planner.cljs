@@ -6,7 +6,11 @@
             [jax.example.jepa.rollout :as rollout]))
 
 (defn elite-update
-  "Fits CEM mean/std to the lowest-cost candidates."
+  "Fits a diagonal CEM Gaussian to the lowest-cost candidates.
+
+  `costs` and candidate population are sorted by argsort, the first elite-count
+  rows are selected, and their per-coordinate mean and std are returned. The
+  minimum std prevents premature collapse to a zero-width proposal."
   ([candidates costs elite-count]
    (elite-update candidates costs elite-count 1e-3))
   ([candidates costs elite-count minimum-std]
@@ -22,7 +26,12 @@
          {:mean mean :std std})))))
 
 (defn plan
-  "Optimizes a full action sequence with deterministic-seed CEM iterations."
+  "Optimizes an action-sequence Gaussian with deterministic bounded CEM.
+
+  `score-fn` must map a candidate tensor shaped [population, horizon, action]
+  to one cost per row. Each iteration samples standard noise, clips candidate
+  actions to [lower, upper], scores them, and replaces mean/std with elite
+  statistics. Reusing a stable seed schedule makes this planner reproducible."
   [score-fn initial-mean initial-std options]
   (let [population (get options :population 128)
         elites (get options :elites 16)

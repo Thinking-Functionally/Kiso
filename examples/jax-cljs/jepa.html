@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kiso JEPA reference</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        background: #091018;
+        color: #d8e7f3;
+      }
+      body { max-width: 960px; margin: 0 auto; padding: 2rem; }
+      h1 { color: #7dd3fc; margin-bottom: 0.25rem; }
+      .note { color: #94a3b8; line-height: 1.55; }
+      .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1.5rem; }
+      article { background: #101b27; border: 1px solid #29445b; border-radius: 0.6rem; padding: 1rem; }
+      article h2 { font-size: 0.9rem; color: #5eead4; margin-top: 0; }
+      pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; min-height: 2rem; }
+      #status { color: #fde68a; }
+      @media (max-width: 700px) { .grid { grid-template-columns: 1fr; } }
+    </style>
+  </head>
+  <body>
+    <h1>Action-conditioned JEPA</h1>
+    <p class="note">
+      A small educational reference: online and EMA encoders, latent posterior/prior,
+      VICReg anti-collapse losses, multi-step prior rollout, and CEM-MPC. This is a
+      synthetic benchmark, not a pretrained Meta V-JEPA reproduction.
+    </p>
+    <div class="grid">
+      <article><h2>Status</h2><pre id="status">Loading...</pre></article>
+      <article><h2>jax-js backend</h2><pre id="backend">pending</pre></article>
+      <article><h2>Final JEPA loss</h2><pre id="final-loss">pending</pre></article>
+      <article><h2>Loss history</h2><pre id="losses">pending</pre></article>
+      <article style="grid-column: 1 / -1">
+        <h2>Bounded CEM-MPC action sequence</h2>
+        <pre id="plan">pending</pre>
+      </article>
+    </div>
+    <script type="module" src="/src/jax/example/jepa_main.cljs"></script>
+  </body>
+</html>

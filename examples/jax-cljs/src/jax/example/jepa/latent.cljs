@@ -12,17 +12,28 @@
          :logvar (model/mlp (:logvar params) inputs)}))))
 
 (defn posterior
-  "Training-time q(z | state, action, next-state) inference."
+  "Infers training-time diagonal Gaussian q(z | state, action, next-state).
+
+  The observed target representation is intentionally accepted only here. It
+  lets the posterior explain otherwise unpredictable future detail without
+  leaking that target into the predictor API used during planning."
   [params state action next-state]
   (gaussian-params params [state action next-state]))
 
 (defn prior
-  "Planning-time p(z | state, action) inference."
+  "Infers planning-time diagonal Gaussian p(z | state, action).
+
+  Unlike `posterior`, this function cannot see the next state. It is therefore
+  the only latent distribution used by multi-step imagination and CEM-MPC."
   [params state action]
   (gaussian-params params [state action]))
 
 (defn sample
-  "Reparameterizes a Gaussian using externally supplied standard noise."
+  "Draws a differentiable diagonal-Gaussian sample with external noise.
+
+  The standard reparameterization z = mean + exp(logvar/2) * epsilon keeps
+  gradients flowing through mean and logvar. Supplying epsilon outside the
+  function makes seeds, tests, and planner uncertainty scenarios reproducible."
   [distribution epsilon]
   (jax/scoped
     (fn []
@@ -31,7 +42,12 @@
                            (np/exp (np/multiply 0.5 (:logvar distribution))))))))
 
 (defn gaussian-kl
-  "Mean KL(q || p) for diagonal Gaussian batches, summed over latent features."
+  "Computes mean KL(q || p) for batches of diagonal Gaussians.
+
+  For each latent feature the exact closed form is 1/2 * [log(var-p/var-q) +
+  var-q/var-p + (mean-q-mean-p)^2/var-p - 1]. Values are summed over latent
+  features and averaged over the batch, preventing the posterior from carrying
+  unlimited target information."
   [posterior prior]
   (jax/scoped
     (fn []

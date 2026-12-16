@@ -6,7 +6,11 @@
             [jax.example.jepa.model :as model]))
 
 (defn rollout
-  "Rolls a predictor through aligned action and latent sequences."
+  "Rolls a predictor through aligned, externally supplied action/latent lists.
+
+  This low-level function is useful for teacher-forced tests and posterior-based
+  training trajectories. It verifies equal horizons, feeds each prediction into
+  the next predictor call, and returns a vector in chronological order."
   [params initial-state actions latents]
   (when-not (= (count actions) (count latents))
     (throw (js/Error. "Rollout action and latent horizons must match")))
