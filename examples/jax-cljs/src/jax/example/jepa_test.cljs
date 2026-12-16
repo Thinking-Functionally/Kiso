@@ -128,6 +128,32 @@
     (jax/dispose [rows params state action latent predictions])
     ok))
 
+(defn- stop-gradient-check []
+  (let [encoder {:layers [{:w (np/identity 2) :b (np/zeros [2])}]}
+        target {:layers [{:w (np/identity 2) :b (np/zeros [2])}]}
+        predictor {:w (np/reshape (np/array [1 0 0 1 0 0 0 0 0 0 0 0]) [6 2])
+                   :b (np/zeros [2])}
+        posterior {:mean {:layers [{:w (np/zeros [6 2]) :b (np/zeros [2])}]}
+                   :logvar {:layers [{:w (np/zeros [6 2]) :b (np/zeros [2])}]}}
+        prior {:mean {:layers [{:w (np/zeros [4 2]) :b (np/zeros [2])}]}
+               :logvar {:layers [{:w (np/zeros [4 2]) :b (np/zeros [2])}]}}
+        params {:encoder encoder :target target :predictor predictor
+                :posterior posterior :prior prior}
+        observations (np/reshape (np/array [-1 1 1 -1]) [2 2])
+        next-observations (np/reshape (np/array [-1 1 1 -1]) [2 2])
+        actions (np/zeros [2 2])
+        epsilon (np/zeros [2 2])
+        loss-and-grad (jax/value-and-grad training/loss)
+        [value gradients] (loss-and-grad params observations actions
+                                        next-observations epsilon)
+        target-w-gradient (get-in gradients [:target :layers 0 :w])
+        target-b-gradient (get-in gradients [:target :layers 0 :b])
+        ok (and (js/isFinite (jax/to-clj value))
+                (= [[0 0] [0 0]] (jax/to-clj target-w-gradient))
+                (= [0 0] (jax/to-clj target-b-gradient)))]
+    (jax/dispose [params observations next-observations actions epsilon value gradients])
+    ok))
+
 (def cases
   [["predictor output changes with the action" action-sensitive-check]
    ["shared MLP applies hidden and output layers" mlp-check]
@@ -137,7 +163,8 @@
    ["posterior observes the future and supports reparameterization" posterior-latent-check]
    ["Gaussian KL constrains posterior information" latent-kl-check]
    ["synthetic environment changes outcome with hidden stochastic state" stochastic-transition-check]
-   ["JEPA recurrent rollout feeds predictions into later steps" multi-step-rollout-check]])
+   ["JEPA recurrent rollout feeds predictions into later steps" multi-step-rollout-check]
+   ["target encoder is excluded from JEPA gradients" stop-gradient-check]])
 
 (defn titles []
   (to-array (mapv first cases)))
