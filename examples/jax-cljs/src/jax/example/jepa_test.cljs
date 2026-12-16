@@ -4,6 +4,7 @@
   Vitest is only the test host."
   (:require [jax.core :as jax]
             [jax.numpy :as np]
+            [jax.example.jepa.losses :as losses]
             [jax.example.jepa.model :as model]))
 
 (defn- action-sensitive-check []
@@ -49,10 +50,22 @@
                   prediction-a prediction-b])
     ok))
 
+(defn- anti-collapse-loss-check []
+  (let [collapsed (np/zeros [3 2])
+        correlated (np/reshape (np/array [-1 -1 0 0 1 1]) [3 2])
+        collapsed-loss (losses/representation-loss collapsed collapsed)
+        correlated-loss (losses/representation-loss correlated correlated)
+        ok (and (= 0 (jax/to-clj (:invariance collapsed-loss)))
+                (> (jax/to-clj (:variance collapsed-loss)) 0)
+                (> (jax/to-clj (:covariance correlated-loss)) 0))]
+    (jax/dispose [collapsed correlated collapsed-loss correlated-loss])
+    ok))
+
 (def cases
   [["predictor output changes with the action" action-sensitive-check]
    ["shared MLP applies hidden and output layers" mlp-check]
-   ["predictor output changes with latent future information" latent-sensitive-check]])
+   ["predictor output changes with latent future information" latent-sensitive-check]
+   ["VICReg losses detect constant and correlated representations" anti-collapse-loss-check]])
 
 (defn titles []
   (to-array (mapv first cases)))
