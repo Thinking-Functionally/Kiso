@@ -31,11 +31,15 @@ The loss combines:
 - `latent.cljs`: posterior, prior, reparameterization, Gaussian KL;
 - `losses.cljs`: invariance and VICReg anti-collapse components;
 - `training.cljs`: EMA, integrated loss, Adam state, one-step update;
+- `checkpoint.cljs`: lossless host-data serialization and restore;
 - `rollout.cljs`: multi-step posterior/prior imagination;
 - `dataset.cljs`: bounded stochastic dynamics and intrinsic cost;
 - `planner.cljs`: bounded CEM and JEPA world-model scoring;
 - `experiment.cljs`: checkpoint lifecycle and finite loss-history collection;
 - `jepa_main.cljs`: browser training and CEM demonstration.
+
+Training applies global gradient-norm clipping before Adam, and checkpoints
+contain both parameter and optimizer moment pytrees.
 
 Every public model function has an English docstring describing its input
 contract, formula or purpose, and tensor ownership where relevant.
