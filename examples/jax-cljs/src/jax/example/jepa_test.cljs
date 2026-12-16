@@ -166,6 +166,29 @@
     (jax/dispose [params gradients state result])
     ok))
 
+(defn- train-step-check []
+  (let [encoder {:layers [{:w (np/identity 2) :b (np/zeros [2])}]}
+        target {:layers [{:w (np/identity 2) :b (np/zeros [2])}]}
+        params {:encoder encoder
+                :target target
+                :predictor {:w (np/reshape (np/array [1 0 0 1 0 0 0 0 0 0 0 0]) [6 2])
+                            :b (np/zeros [2])}
+                :posterior {:mean {:layers [{:w (np/zeros [6 2]) :b (np/zeros [2])}]}
+                            :logvar {:layers [{:w (np/zeros [6 2]) :b (np/zeros [2])}]}}
+                :prior {:mean {:layers [{:w (np/zeros [4 2]) :b (np/zeros [2])}]}
+                        :logvar {:layers [{:w (np/zeros [4 2]) :b (np/zeros [2])}]}}}
+        optimizer (training/adam-init params)
+        observations (np/reshape (np/array [-1 1 1 -1]) [2 2])
+        next-observations (np/reshape (np/array [-1 1 1 -1]) [2 2])
+        actions (np/zeros [2 2])
+        epsilon (np/zeros [2 2])
+        result (training/train-step params optimizer observations actions
+                                    next-observations epsilon 0.01 0.95)
+        ok (and (js/isFinite (jax/to-clj (:loss result)))
+                (= 1 (get-in result [:optimizer :step])))]
+    (jax/dispose [params optimizer observations next-observations actions epsilon result])
+    ok))
+
 (def cases
   [["predictor output changes with the action" action-sensitive-check]
    ["shared MLP applies hidden and output layers" mlp-check]
@@ -177,7 +200,8 @@
    ["synthetic environment changes outcome with hidden stochastic state" stochastic-transition-check]
    ["JEPA recurrent rollout feeds predictions into later steps" multi-step-rollout-check]
    ["target encoder is excluded from JEPA gradients" stop-gradient-check]
-   ["Adam advances parameters and preserves optimizer state" adam-state-check]])
+   ["Adam advances parameters and preserves optimizer state" adam-state-check]
+   ["JEPA training step combines autodiff Adam and EMA" train-step-check]])
 
 (defn titles []
   (to-array (mapv first cases)))

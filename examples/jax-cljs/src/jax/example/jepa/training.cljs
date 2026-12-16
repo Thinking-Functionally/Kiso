@@ -82,3 +82,23 @@
           :state {:first-moment first
                   :second-moment second
                   :step step}})))))
+
+(def loss-and-grad (jax/value-and-grad loss))
+
+(defn train-step
+  "Runs JEPA autodiff, Adam, and EMA target refresh as one synchronous step."
+  [params optimizer observations actions next-observations epsilon
+   learning-rate ema-decay]
+  (jax/scoped
+    (fn []
+      (let [[value gradients] (loss-and-grad
+                                params observations actions
+                                next-observations epsilon)
+            updated (adam-step params gradients optimizer learning-rate)
+            updated-params (:params updated)
+            target (ema-update (:target updated-params)
+                               (:encoder updated-params)
+                               ema-decay)]
+        {:params (assoc updated-params :target target)
+         :optimizer (:state updated)
+         :loss value}))))
