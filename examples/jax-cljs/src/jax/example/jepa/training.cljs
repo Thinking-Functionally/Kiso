@@ -39,3 +39,46 @@
              latent-loss (latent/gaussian-kl posterior prior)]
          (np/add (:total representation-loss)
                  (np/multiply (:kl weights) latent-loss)))))))
+
+(defn adam-init
+  "Creates Adam first/second moments with the same shape as the parameters."
+  [params]
+  (jax/scoped
+    (fn []
+      {:first-moment (jax/tree-map np/zeros-like params)
+       :second-moment (jax/tree-map np/zeros-like params)
+       :step 0})))
+
+(defn adam-step
+  "Applies one Adam update to a parameter pytree."
+  ([params gradients state learning-rate]
+   (adam-step params gradients state learning-rate 0.9 0.999 1e-8))
+  ([params gradients state learning-rate beta1 beta2 epsilon]
+   (jax/scoped
+     (fn []
+       (let [step (inc (:step state))
+             correction1 (- 1 (js/Math.pow beta1 step))
+             correction2 (- 1 (js/Math.pow beta2 step))
+             first (jax/tree-map
+                     (fn [previous gradient]
+                       (np/add (np/multiply beta1 previous)
+                               (np/multiply (- 1 beta1) gradient)))
+                     (:first-moment state) gradients)
+             second (jax/tree-map
+                      (fn [previous gradient]
+                        (np/add (np/multiply beta2 previous)
+                                (np/multiply (- 1 beta2) (np/square gradient))))
+                      (:second-moment state) gradients)
+             next-params (jax/tree-map
+                           (fn [parameter first-moment second-moment]
+                             (let [mean (np/divide first-moment correction1)
+                                   variance (np/divide second-moment correction2)]
+                               (np/subtract
+                                 parameter
+                                 (np/divide (np/multiply learning-rate mean)
+                                            (np/add (np/sqrt variance) epsilon)))))
+                           params first second)]
+         {:params next-params
+          :state {:first-moment first
+                  :second-moment second
+                  :step step}})))))

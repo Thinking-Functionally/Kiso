@@ -154,6 +154,18 @@
     (jax/dispose [params observations next-observations actions epsilon value gradients])
     ok))
 
+(defn- adam-state-check []
+  (let [params {:w (np/array [1 2])}
+        gradients {:w (np/array [-1 1])}
+        state (training/adam-init params)
+        result (training/adam-step params gradients state 0.1)
+        values (jax/to-clj (get-in result [:params :w]))
+        ok (and (> (nth values 0) 1)
+                (< (nth values 1) 2)
+                (= 1 (get-in result [:state :step])))]
+    (jax/dispose [params gradients state result])
+    ok))
+
 (def cases
   [["predictor output changes with the action" action-sensitive-check]
    ["shared MLP applies hidden and output layers" mlp-check]
@@ -164,7 +176,8 @@
    ["Gaussian KL constrains posterior information" latent-kl-check]
    ["synthetic environment changes outcome with hidden stochastic state" stochastic-transition-check]
    ["JEPA recurrent rollout feeds predictions into later steps" multi-step-rollout-check]
-   ["target encoder is excluded from JEPA gradients" stop-gradient-check]])
+   ["target encoder is excluded from JEPA gradients" stop-gradient-check]
+   ["Adam advances parameters and preserves optimizer state" adam-state-check]])
 
 (defn titles []
   (to-array (mapv first cases)))
