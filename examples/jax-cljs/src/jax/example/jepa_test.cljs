@@ -231,6 +231,18 @@
     (jax/dispose params)
     ok))
 
+(defn- prior-rollout-check []
+  (let [predictor {:w (np/reshape (np/array [1 0 0 1 0 0 0 0 0 0 0 0]) [6 2])
+                    :b (np/zeros [2])}
+        prior {:mean {:layers [{:w (np/zeros [4 2]) :b (np/zeros [2])}]}
+               :logvar {:layers [{:w (np/zeros [4 2]) :b (np/zeros [2])}]}}
+        state (np/array [[1 2]])
+        actions (np/zeros [2 2])
+        predictions (rollout/prior-rollout predictor prior state actions)
+        ok (= [[[1 2]] [[1 2]]] (jax/to-clj predictions))]
+    (jax/dispose [predictor prior state actions predictions])
+    ok))
+
 (def cases
   [["predictor output changes with the action" action-sensitive-check]
    ["shared MLP applies hidden and output layers" mlp-check]
@@ -246,7 +258,8 @@
    ["JEPA training step combines autodiff Adam and EMA" train-step-check]
    ["CEM selects low-cost action elites" cem-elites-check]
    ["CEM planning improves actions without violating bounds" cem-plan-check]
-   ["JEPA parameter initialization is complete and target-matched" parameter-init-check]])
+   ["JEPA parameter initialization is complete and target-matched" parameter-init-check]
+   ["planning rollout uses the prior without future observation leakage" prior-rollout-check]])
 
 (defn titles []
   (to-array (mapv first cases)))
