@@ -92,6 +92,9 @@ export class Analyzer {
 
   private analyzeSymbol(form: Form, scope: Scope): Node {
     if (form.data.type !== 'symbol') throw new Error('Expected symbol');
+    if (form.data.ns === 'kiso.core') {
+      return { type: 'var-ref', name: form.data.name, local: false };
+    }
     const name = form.data.ns ? `${form.data.ns}/${form.data.name}` : form.data.name;
     return { type: 'var-ref', name, local: isLocal(scope, name) };
   }

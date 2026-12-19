@@ -10,9 +10,9 @@ Session handover document. Read at session start.
 
 ## Current Task
 
-DONE (D85): This fork uses AssemblyScript 0.28.21 (`^0.28.21` in Kiso dev/peer dependencies) and all
-tracked consumer lockfiles are aligned. AS smoke coverage (290 tests), the full Kiso/su suite, typecheck,
-and build all pass.
+DONE (D87): Conditional-let destructuring and `for`/`doseq` macro hygiene are fixed on JS and AS. Macro
+core references cannot be captured by same-named user locals, and AS lowering respects analyzed local/global
+resolution. Full Kiso/su tests, typecheck, and build pass.
 
 ## Task Queue
 

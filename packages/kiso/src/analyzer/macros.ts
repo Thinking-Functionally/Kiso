@@ -108,6 +108,10 @@ function nth(items: Form[], i: number): Form {
 
 function sym(name: string): Form { return makeSymbol(null, name); }
 
+function coreSym(name: string): Form {
+  return makeSymbol('kiso.core', name);
+}
+
 function loc(form: Form): [number, number] { return [form.line, form.col]; }
 
 // -- Syntax-quote --
@@ -818,14 +822,14 @@ function buildDoseqLoop(
   }
   const id = doseqCounter++;
   const sSym = sym(`ds__s${id}`);
-  const next = makeList([sym('recur'), makeList([sym('next'), sSym])]);
+  const next = makeList([sym('recur'), makeList([coreSym('next'), sSym])]);
   const rest = buildDoseqLoop(segs, segIdx + 1, inner, form, next);
   const loop = makeList([
     sym('loop*'),
-    makeVector([sSym, makeList([sym('seq'), seg.coll])]),
+    makeVector([sSym, makeList([coreSym('seq'), seg.coll])]),
     makeList([
       sym('if'), sSym,
-      makeList([sym('let*'), makeVector([seg.name, makeList([sym('first'), sSym])]), rest]),
+      makeList([sym('let*'), makeVector([seg.name, makeList([coreSym('first'), sSym])]), rest]),
       makeNil(),
     ]),
   ], ...loc(form));
@@ -885,12 +889,12 @@ function buildForLoop(
   // Same loop structure as doseq but continues accumulating
   return makeList([
     sym('loop*'),
-    makeVector([sSym, makeList([sym('seq'), seg.coll])]),
+    makeVector([sSym, makeList([coreSym('seq'), seg.coll])]),
     makeList([
       sym('if'), sSym,
       makeList([
         sym('let*'),
-        makeVector([seg.name, makeList([sym('first'), sSym])]),
+        makeVector([seg.name, makeList([coreSym('first'), sSym])]),
         makeList([
           sym('do'),
           // Check for :while break
@@ -901,7 +905,7 @@ function buildForLoop(
               sym('if'),
               makeList([sym('js*'), makeStr(`for__r${id} === "__while_break__"`)]),
               makeNil(),
-              makeList([sym('recur'), makeList([sym('next'), sSym])]),
+              makeList([sym('recur'), makeList([coreSym('next'), sSym])]),
             ]),
           ]),
         ]),
@@ -944,7 +948,7 @@ AS_MACROS.set('for', (items, form) => {
   const bodyExpr = body.length === 1 ? body[0]! : makeList([sym('do'), ...body], ...loc(form));
   const segs = parseSeqBindings(bindings.data.items);
   const at = loc(form);
-  const call = (name: string, ...args: Form[]) => makeList([sym(name), ...args], ...at);
+  const call = (name: string, ...args: Form[]) => makeList([coreSym(name), ...args], ...at);
   const lam = (name: Form, inner: Form) => makeList([sym('fn'), makeVector([name]), inner], ...at);
 
   const build = (i: number): Form => {

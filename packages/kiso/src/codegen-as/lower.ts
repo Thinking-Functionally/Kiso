@@ -127,7 +127,9 @@ function expr(node: Node, out: LStmt[], ctx: Ctx): LExpr {
     case 'keyword':
       return { type: 'keyword', ns: node.ns, name: node.name };
     case 'var-ref':
-      return ctx.fs.resolve(node.name);
+      return node.local
+        ? ctx.fs.resolve(node.name)
+        : { type: 'var', name: node.name, kind: 'global' };
     case 'js-raw': {
       const rewritten = rewriteDotimesRaw(node.code);
       if (!rewritten) throw new Error(`js-raw is not supported in AssemblyScript: ${node.code}`);
@@ -194,7 +196,9 @@ function expr(node: Node, out: LStmt[], ctx: Ctx): LExpr {
         out.push({ type: 'assign', name: t.name, value: v });
         v = t.ref;
       }
-      const dst = ctx.fs.resolve(target.name);
+      const dst: LVar = target.local
+        ? ctx.fs.resolve(target.name)
+        : { type: 'var', name: target.name, kind: 'global' };
       if (dst.kind === 'global') out.push({ type: 'set-global', name: dst.name, value: v });
       else if (dst.kind === 'local') out.push({ type: 'assign', name: dst.name, value: v });
       else return fail(ctx, 'set!', `cannot assign to ${dst.kind} variable ${target.name}`);
