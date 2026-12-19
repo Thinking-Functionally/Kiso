@@ -1,6 +1,7 @@
 (ns jax.test-suites
   "Central Kiso test registry consumed by the single Vitest transport."
   (:require [jax.contract-test :as contract]
+            [jax.example.book.book-test :as book]
             [jax.example.gpu-smoke-test :as gpu-smoke]
             [jax.example.jepa-test :as jepa]
             [jax.example.linreg-test :as linreg]
@@ -31,7 +32,8 @@
    ["Kiso D2L probability tests" probability/titles probability/run-check]
    ["Kiso D2L information theory tests" information/titles information/run-check]
    ["D2L 26 dynamics and flows" dynamics/titles dynamics/run-check]
-   ["Kiso JEPA reference implementation" jepa/titles jepa/run-check]])
+   ["Kiso JEPA reference implementation" jepa/titles jepa/run-check]
+   ["Deep learning book companion code" book/titles book/run-check]])
 
 (defn suite-names []
   (to-array (mapv first suites)))
