@@ -184,8 +184,7 @@
   (let [{:keys [convs pool?]} (cnn-stages stage)
         rows (loop [cs convs shape [1 28 28] rows []]
                (if (seq cs)
-                 (let [[n k] (first cs)
-                       more (rest cs)
+                 (let [[[n k] & more] cs
                        [c h w] shape
                        cv [n (conv-output-size h k 0 1) (conv-output-size w k 0 1)]
                        rows (conj rows {:layer :conv :shape cv
