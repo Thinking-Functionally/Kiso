@@ -114,6 +114,10 @@ function loc(form: Form): [number, number] { return [form.line, form.col]; }
 
 let gensymCounter = 0;
 
+function freshSym(prefix: string): Form {
+  return sym(`${prefix}__${++gensymCounter}__auto`);
+}
+
 defmacro('syntax-quote', (items, _form) => {
   const body = nth(items, 1);
   const gensymMap = new Map<string, string>();
@@ -246,10 +250,18 @@ defmacro('if-let', (items, form) => {
   if (bindings.data.type !== 'vector') throw new Error('if-let requires a vector');
   const name = nth(bindings.data.items, 0);
   const init = nth(bindings.data.items, 1);
+  if (name.data.type === 'symbol') {
+    return makeList([
+      sym('let*'),
+      makeVector([name, init]),
+      makeList([sym('if'), name, then, els]),
+    ], ...loc(form));
+  }
+  const temp = freshSym('iflet');
   return makeList([
     sym('let*'),
-    makeVector([name, init]),
-    makeList([sym('if'), name, then, els]),
+    makeVector([temp, init]),
+    makeList([sym('if'), temp, makeList([sym('let*'), makeVector([name, temp]), then]), els]),
   ], ...loc(form));
 });
 
@@ -260,10 +272,18 @@ defmacro('when-let', (items, form) => {
   if (bindings.data.type !== 'vector') throw new Error('when-let requires a vector');
   const name = nth(bindings.data.items, 0);
   const init = nth(bindings.data.items, 1);
+  if (name.data.type === 'symbol') {
+    return makeList([
+      sym('let*'),
+      makeVector([name, init]),
+      makeList([sym('when'), name, ...body]),
+    ], ...loc(form));
+  }
+  const temp = freshSym('whenlet');
   return makeList([
     sym('let*'),
-    makeVector([name, init]),
-    makeList([sym('when'), name, ...body]),
+    makeVector([temp, init]),
+    makeList([sym('when'), temp, makeList([sym('let*'), makeVector([name, temp]), ...body])]),
   ], ...loc(form));
 });
 
@@ -275,10 +295,18 @@ defmacro('if-some', (items, form) => {
   if (bindings.data.type !== 'vector') throw new Error('if-some requires a vector');
   const name = nth(bindings.data.items, 0);
   const init = nth(bindings.data.items, 1);
+  if (name.data.type === 'symbol') {
+    return makeList([
+      sym('let*'),
+      makeVector([name, init]),
+      makeList([sym('if'), makeList([sym('nil?'), name]), els, then]),
+    ], ...loc(form));
+  }
+  const temp = freshSym('ifsome');
   return makeList([
     sym('let*'),
-    makeVector([name, init]),
-    makeList([sym('if'), makeList([sym('nil?'), name]), els, then]),
+    makeVector([temp, init]),
+    makeList([sym('if'), makeList([sym('nil?'), temp]), els, makeList([sym('let*'), makeVector([name, temp]), then])]),
   ], ...loc(form));
 });
 
@@ -289,10 +317,23 @@ defmacro('when-some', (items, form) => {
   if (bindings.data.type !== 'vector') throw new Error('when-some requires a vector');
   const name = nth(bindings.data.items, 0);
   const init = nth(bindings.data.items, 1);
+  if (name.data.type === 'symbol') {
+    return makeList([
+      sym('let*'),
+      makeVector([name, init]),
+      makeList([sym('if'), makeList([sym('nil?'), name]), makeNil(), makeList([sym('do'), ...body])]),
+    ], ...loc(form));
+  }
+  const temp = freshSym('whensome');
   return makeList([
     sym('let*'),
-    makeVector([name, init]),
-    makeList([sym('if'), makeList([sym('nil?'), name]), makeNil(), makeList([sym('do'), ...body])]),
+    makeVector([temp, init]),
+    makeList([
+      sym('if'),
+      makeList([sym('nil?'), temp]),
+      makeNil(),
+      makeList([sym('let*'), makeVector([name, temp]), ...body]),
+    ]),
   ], ...loc(form));
 });
 
