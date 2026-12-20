@@ -6,6 +6,7 @@
     "dev": "node scripts/dev.mjs",
     "build": "vite build && node scripts/build-worker.mjs",
     "build:worker": "node scripts/build-worker.mjs",
+    "research:pullback-curl": "node scripts/backtest-pullback-curl.mjs",
     "test": "node --test --test-concurrency=1 test/*.test.mjs && python3 test/futu_bridge.test.py",
     "futu": "python3 futu_bridge/server.py",
     "test:worker": "node --test --test-concurrency=1 test/worker.test.mjs",

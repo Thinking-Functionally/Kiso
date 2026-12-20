@@ -261,6 +261,20 @@ npm test
 npm audit --omit=dev --audit-level=high
 ```
 
+The 1-minute pullback-curl scalp hypothesis is a separate Kiso research module.
+Run its complete cached-history matrix without changing baseline or paper logic:
+
+```sh
+npm run research:pullback-curl
+```
+
+The runner reads complete 09:30-16:00 Hyperliquid HIP-3 sessions from the local
+SQLite cache, compiles `src/pullback_curl.cljs`, and writes a report under
+`.data/pullback-curl-backtest.json`. It reports gross and 0/2/5/10 bps results,
+3/5/10-minute exits, 0.5/1/1.5R targets, chronological validation, long/short,
+index/non-index, drawdown and concentration summaries. This module is not wired
+into the live baseline or paper portfolios.
+
 The tests compile the Kiso strategy, run it through the JavaScript backend, bundle
 the Worker, and execute it inside real Miniflare/workerd. They verify strategy edge
 cases, body and symbol validation, secret redaction, admin notification auth,
