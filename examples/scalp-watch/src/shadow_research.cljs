@@ -3,7 +3,7 @@
 (def default-cost-bps [0 2 5 10 20])
 (def default-reference-targets [2 5 10])
 (def default-early-closes {"2026-11-27" 780})
-(def module-names ["parity" "costs" "reference-orb" "statistics" "early-close" "optimization" "paper-findings" "fixed-index-microstructure" "dynamic-exits" "entry-confirmation" "index-regime-exits"])
+(def module-names ["parity" "costs" "reference-orb" "statistics" "early-close" "optimization" "paper-findings" "fixed-index-microstructure" "dynamic-exits" "entry-confirmation" "index-regime-exits" "baseline-improvements"])
 
 (defn finite-number? [value]
   (and (number? value)
@@ -34,8 +34,7 @@
   (let [modules (get options :shadowResearch (get options :shadow-research {}))
         enabled (get modules :enabled modules)
         sample-count (number-value (get modules :bootstrapSamples
-                                        (get modules :bootstrap-samples 500))
-                                   500)
+                                        (get modules :bootstrap-samples 500)) 500)
         seed (number-value (get modules :seed 20261201) 20261201)
         configured-closes (get modules :earlyCloseByDay
                                (get modules :early-close-by-day {}))]
@@ -50,15 +49,16 @@
                                         "dynamic-exits" :dynamicExits
                                         "entry-confirmation" :entryConfirmation
                                         "index-regime-exits" :indexRegimeExits
+                                        "baseline-improvements" :baselineImprovements
                                         (keyword module-name))
                             default-value (and (not= module-name "dynamic-exits")
                                                (not= module-name "entry-confirmation")
-                                               (not= module-name "index-regime-exits"))
+                                               (not= module-name "index-regime-exits")
+                                               (not= module-name "baseline-improvements"))
                             value (get enabled (keyword module-name)
                                        (get enabled camel-key default-value))]
                         (if (boolean? value) value default-value))))
-             {}
-             module-names)
+             {} module-names)
      :cost-bps (normalize-number-list
                 (get modules :costBps (get modules :cost-bps default-cost-bps))
                 default-cost-bps 0 500 20)
@@ -1237,6 +1237,166 @@
      :variants variants
      :bestGross (first (sort-by #(get-in % [:gross :averageR]) > variants))}))
 
+(def baseline-risk-floors [0 25 50 75 100])
+
+(defn baseline-entry-risk-bps [position]
+  (let [entry (number-value (signal-metric position :price) 0)
+        stored-risk (number-value (signal-metric position :risk) -1)
+        reconstructed-risk
+        (when (pos? entry)
+          (js/Math.abs
+           (- entry (number-value (signal-metric position :stop) entry))))
+        risk (if (pos? stored-risk) stored-risk reconstructed-risk)]
+    (if (and (pos? entry) (number? risk) (pos? risk))
+      (* 10000 (/ risk entry))
+      0)))
+
+(defn baseline-side-pass? [side position]
+  (or (= side "all") (= side (signal-metric position :side))))
+
+(defn baseline-market-pass? [market position]
+  (let [index? (contains? entry-confirmation-indexes
+                          (signal-metric position :symbol))]
+    (case market
+      "index" index?
+      "non-index" (not index?)
+      true)))
+
+(defn strict-index-state-at [index-bars day symbol minute side]
+  (let [bars (get index-bars [day symbol])]
+    (if bars
+      (let [ordered (vec (cumulative-vwap (vec (sort-by :minute bars))))
+            index (first (keep-indexed
+                          (fn [i bar] (when (= (:minute bar) minute) i))
+                          ordered))
+            prior (when (integer? index) (- index 3))]
+        (if (and (integer? index) (integer? prior) (>= prior 0))
+          (let [bar (get ordered index)
+                old (get ordered prior)]
+            (if (= side "long")
+              (and (>= (:close bar) (:vwap bar))
+                   (>= (:vwap bar) (:vwap old)))
+              (and (<= (:close bar) (:vwap bar))
+                   (<= (:vwap bar) (:vwap old)))))
+          false))
+      false)))
+
+(def baseline-gates
+  [{:name "" :features [] :regime "none"}
+   {:name "-V" :features ["V"] :regime "none"}
+   {:name "-S" :features ["S"] :regime "none"}
+   {:name "-C" :features ["C"] :regime "none"}
+   {:name "-S+C" :features ["S" "C"] :regime "none"}
+   {:name "-V+S+C" :features ["V" "S" "C"] :regime "none"}
+   {:name "-regime-sp500" :features [] :regime "sp500"}
+   {:name "-regime-any" :features [] :regime "any"}
+   {:name "-regime-both" :features [] :regime "both"}])
+
+(defn baseline-variant-name [side market risk-floor gate-name]
+  (str (if (= side "all") "" (str side "-"))
+       (if (= market "all") "" (str market "-"))
+       "risk" risk-floor "bps" gate-name))
+
+(defn baseline-prepare-position [position lookup index-bars]
+  (let [sp500? (strict-index-state-at
+                index-bars (position-day position) "SP500.US"
+                (signal-metric position :minute)
+                (signal-metric position :side))
+        xyz100? (strict-index-state-at
+                 index-bars (position-day position) "XYZ100.US"
+                 (signal-metric position :minute)
+                 (signal-metric position :side))]
+    (assoc position :baseline-research
+           {"V" (entry-feature-pass? position lookup "V")
+            "S" (entry-feature-pass? position lookup "S")
+            "C" (entry-feature-pass? position lookup "C")
+            "sp500" sp500?
+            "xyz100" xyz100?
+            "any" (or sp500? xyz100?)
+            "both" (and sp500? xyz100?)})))
+
+(defn baseline-gate-pass? [position gate]
+  (let [facts (:baseline-research position)
+        features-pass?
+        (reduce (fn [pass? feature]
+                  (and pass? (boolean (get facts feature false))))
+                true
+                (:features gate))]
+    (and features-pass?
+         (case (:regime gate)
+           "none" true
+           "sp500" (boolean (get facts "sp500" false))
+           "any" (boolean (get facts "any" false))
+           "both" (boolean (get facts "both" false))
+           false))))
+
+(defn baseline-select-positions
+  [positions side market risk-floor gate]
+  (vec
+   (reduce
+    (fn [selected position]
+      (if (and (baseline-side-pass? side position)
+               (baseline-market-pass? market position)
+               (>= (baseline-entry-risk-bps position) risk-floor)
+               (baseline-gate-pass? position gate))
+        (conj selected position)
+        selected))
+    []
+    positions)))
+
+(defn baseline-improvement-variant
+  [positions config side market risk-floor gate]
+  (let [selected (baseline-select-positions
+                  positions side market risk-floor gate)
+        net-positions (vec (apply-cost selected 2))]
+    {:name (baseline-variant-name side market risk-floor (:name gate))
+     :side side
+     :market market
+     :riskFloorBps risk-floor
+     :features (:features gate)
+     :regime (:regime gate)
+     :gross (summarize-positions selected)
+     :net (summarize-positions net-positions)
+     :costs (cost-summary selected config)
+     :walkForward (rolling-validation net-positions)
+     :cohorts {:side (grouped-metric net-positions #(signal-metric % :side))
+               :symbol (grouped-metric net-positions #(signal-metric % :symbol))
+               :day (grouped-metric net-positions position-day)}
+     :positions net-positions}))
+
+(defn baseline-improvements [positions datasets config]
+  (let [lookup (dataset-index datasets)
+        index-bars
+        (into {}
+              (keep (fn [dataset]
+                      (when (contains? (set index-regime-symbols) (:symbol dataset))
+                        [[(:day dataset) (:symbol dataset)] (:bars dataset)]))
+                    datasets))
+        prepared (vec (map #(baseline-prepare-position % lookup index-bars)
+                           positions))]
+    {:riskFloorBps baseline-risk-floors
+     :gates (mapv :name baseline-gates)
+     :variants
+     (reduce
+      (fn [out side]
+        (reduce
+         (fn [side-out market]
+           (reduce
+            (fn [market-out risk-floor]
+              (reduce
+               (fn [risk-out gate]
+                 (conj risk-out
+                       (baseline-improvement-variant
+                        prepared config side market risk-floor gate)))
+               market-out
+               baseline-gates))
+            side-out
+            baseline-risk-floors))
+         out
+         ["all" "index" "non-index"]))
+      []
+      ["all" "long" "short"])}))
+
 (defn enabled? [config module-name]
   (get-in config [:enabled module-name] true))
 
@@ -1295,6 +1455,10 @@
 
       (enabled? config "index-regime-exits")
       (assoc :indexRegimeExits (index-regime-exits positions datasets config))
+
+      (enabled? config "baseline-improvements")
+      (assoc :baselineImprovements
+             (baseline-improvements positions datasets config))
 
       (enabled? config "early-close")
       (assoc :earlyClose

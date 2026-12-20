@@ -275,6 +275,25 @@ SQLite cache, compiles `src/pullback_curl.cljs`, and writes a report under
 index/non-index, drawdown and concentration summaries. This module is not wired
 into the live baseline or paper portfolios.
 
+Production ORB improvement ideas are tested independently by the Kiso
+`baseline-improvements` shadow module in `src/shadow_research.cljs`. Enable it in
+the normal shadow research options without changing `src/strategy.cljs`:
+
+```json
+{
+  "shadowResearch": {
+    "baseline-improvements": true
+  }
+}
+```
+
+The matrix evaluates 0/25/50/75/100 bps initial-risk floors, long/short and
+index/non-index scopes, volume/VWAP/candle confirmations, and strict
+SP500/XYZ100 regime gates. It reports 0/2/5/10 bps costs, rolling validation,
+drawdown and symbol/day cohorts. The strict regime gates reject missing
+point-in-time index bars rather than treating absence as confirmation.
+Nothing in this module changes the production baseline or opens paper trades.
+
 The tests compile the Kiso strategy, run it through the JavaScript backend, bundle
 the Worker, and execute it inside real Miniflare/workerd. They verify strategy edge
 cases, body and symbol validation, secret redaction, admin notification auth,

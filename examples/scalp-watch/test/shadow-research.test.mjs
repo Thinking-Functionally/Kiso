@@ -93,6 +93,7 @@ test('shadow modules can be enabled independently', () => {
     'dynamic-exits': false,
     'entry-confirmation': false,
     'index-regime-exits': false,
+    'baseline-improvements': false,
   });
 });
 
@@ -485,6 +486,116 @@ test('entry confirmation matrix isolates volume, VWAP slope and candle strength'
   assert.equal(variants.find((item) => item.name === 'V+S+C').gross.trades, 1);
   assert.equal(variants.find((item) => item.name === 'short-only-S+C').gross.trades, 0);
   assert.equal(variants.find((item) => item.name === 'V+S+C').costs[1].costBps, 2);
+});
+
+test('baseline improvements filter cost-inefficient risk without mutating baseline', () => {
+  const positions = [
+    {
+      signal: { symbol: 'AAPL.US', side: 'long', price: 100, stop: 99.9, minute: 600 },
+      reason: 'close',
+      r: 0.2,
+    },
+    {
+      signal: { symbol: 'MSFT.US', side: 'short', price: 200, stop: 202, minute: 601 },
+      reason: 'close',
+      r: 0.3,
+    },
+  ];
+  const result = shadowResearch({
+    datasets: [],
+    baseline: { positions },
+    options: {
+      shadowResearch: {
+        parity: false,
+        costs: false,
+        'reference-orb': false,
+        statistics: false,
+        'early-close': false,
+        optimization: false,
+        'paper-findings': false,
+        'fixed-index-microstructure': false,
+        'entry-confirmation': false,
+        'index-regime-exits': false,
+        'baseline-improvements': true,
+      },
+    },
+  });
+
+  const filtered = result.baselineImprovements.variants
+    .find((item) => item.name === 'short-risk100bps');
+  assert.equal(filtered.net.trades, 1);
+  assert.ok(filtered.net.averageR > 0);
+  assert.equal(filtered.costs.find((item) => item.costBps === 2).summary.trades, 1);
+  assert.ok(filtered.positions.every((position) => (
+    position.signal.side === 'short'
+    && Math.abs(position.signal.price - position.signal.stop) / position.signal.price * 10_000 >= 100
+  )));
+  assert.equal(result.baseline.totalR, 0);
+  assert.equal(positions.length, 2);
+});
+
+test('baseline improvements keep eager risk bindings across a large batch', () => {
+  const positions = Array.from({ length: 100 }, (_, index) => ({
+    signal: {
+      symbol: `SYM${index}.US`,
+      side: index % 2 === 0 ? 'long' : 'short',
+      price: 100,
+      stop: index < 50 ? 99.9 : 98,
+      minute: 600 + index,
+    },
+    reason: 'close',
+    r: 0.1,
+  }));
+  const result = shadowResearch({
+    datasets: [],
+    baseline: { positions },
+    options: {
+      shadowResearch: {
+        parity: false, costs: false, 'reference-orb': false,
+        statistics: false, 'early-close': false, optimization: false,
+        'paper-findings': false, 'fixed-index-microstructure': false,
+        'entry-confirmation': false, 'index-regime-exits': false,
+        'baseline-improvements': true,
+      },
+    },
+  });
+  const filtered = result.baselineImprovements.variants
+    .find((item) => item.name === 'short-risk100bps');
+  assert.equal(filtered.positions.length, 25);
+  assert.ok(filtered.positions.every((position) => (
+    Math.abs(position.signal.price - position.signal.stop) === 2
+  )));
+});
+
+test('baseline improvements use the canonical signal risk', () => {
+  const result = shadowResearch({
+    datasets: [],
+    baseline: {
+      positions: [{
+        signal: {
+          symbol: 'AAPL.US', side: 'short', price: 100,
+          stop: 100.1, risk: 1,
+        },
+        reason: 'close',
+        r: 0.1,
+      }],
+    },
+    options: {
+      shadowResearch: {
+        parity: false, costs: false, 'reference-orb': false,
+        statistics: false, 'early-close': false, optimization: false,
+        'paper-findings': false, 'fixed-index-microstructure': false,
+        'entry-confirmation': false, 'index-regime-exits': false,
+        'baseline-improvements': true,
+      },
+    },
+  });
+  const filtered = result.baselineImprovements.variants
+    .find((item) => item.name === 'short-risk100bps');
+  assert.equal(filtered.net.trades, 1);
+  const strictRegime = result.baselineImprovements.variants
+    .find((item) => item.name === 'short-risk100bps-regime-both');
+  assert.equal(strictRegime.net.trades, 0);
 });
 
 test('index regime exit waits for activation and persistent SP500/XYZ100 disagreement', () => {
