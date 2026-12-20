@@ -1,12 +1,20 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { gunzipSync } from 'node:zlib';
 import { test } from 'node:test';
+import { RawEventStore } from '../scripts/collector-event-store.mjs';
+import { HyperliquidStreamCollector } from '../scripts/collector-stream.mjs';
 import {
   MINUTE_MS,
   archivePath,
+  buildStreamSubscriptions,
   closedCandleStart,
   normalizeCandle,
   normalizeMicrostructure,
+  normalizeStreamEvents,
   selectPilotMarkets,
 } from '../scripts/collector-core.mjs';
 
@@ -79,4 +87,151 @@ test('collector canonicalizes provider candle fields and archive names', () => {
   assert.equal(candle.close, 100.5);
   assert.equal(candle.tradeCount, 3);
   assert.match(archivePath(candle.timestamp), /^\d{4}-\d{2}-\d{2}\/\d{2}\.jsonl\.gz$/);
+});
+
+test('collector prepares replayable raw stream rows without wallet identities', () => {
+  assert.deepEqual(
+    buildStreamSubscriptions([{ providerSymbol: 'xyz:AAPL' }]),
+    [
+      { type: 'l2', c: 'xyz:AAPL' },
+      { type: 'trades', coin: 'xyz:AAPL' },
+    ],
+  );
+
+  const [trade] = normalizeStreamEvents({
+    channel: 'trades',
+    data: [{
+      coin: 'xyz:AAPL',
+      side: 'B',
+      px: '201.25',
+      sz: '4',
+      hash: '0xabc',
+      time: 1_765_000_123_456,
+      tid: 123,
+      users: ['0x111', '0x222'],
+    }],
+  }, 1_765_000_123_500);
+
+  assert.equal(trade.providerSymbol, 'xyz:AAPL');
+  assert.equal(trade.eventTime, 1_765_000_123_456);
+  assert.equal(trade.eventKey, 'xyz:AAPL:trades:1765000123456:123');
+  assert.equal(trade.receivedAt, 1_765_000_123_500);
+  assert.deepEqual(trade.payload, {
+    coin: 'xyz:AAPL',
+    side: 'B',
+    px: '201.25',
+    sz: '4',
+    hash: '0xabc',
+    time: 1_765_000_123_456,
+    tid: 123,
+  });
+});
+
+test('collector stream subscribes and forwards sanitized market events', async () => {
+  class FakeWebSocket {
+    static latest;
+    readyState = 0;
+    sent = [];
+
+    constructor(url) {
+      this.url = url;
+      FakeWebSocket.latest = this;
+      queueMicrotask(() => {
+        this.readyState = 1;
+        this.onopen?.({});
+      });
+    }
+
+    send(payload) {
+      this.sent.push(JSON.parse(payload));
+    }
+
+    close() {
+      this.readyState = 3;
+      this.onclose?.({});
+    }
+  }
+
+  const received = [];
+  const collector = new HyperliquidStreamCollector({
+    url: 'wss://example.invalid',
+    markets: [{ providerSymbol: 'xyz:AAPL' }],
+    WebSocketImpl: FakeWebSocket,
+    now: () => 1_765_000_123_500,
+    onEvents: (events) => received.push(...events),
+    reconnect: false,
+  });
+  collector.start();
+  await new Promise((resolve) => queueMicrotask(resolve));
+
+  assert.equal(FakeWebSocket.latest.url, 'wss://example.invalid');
+  assert.deepEqual(FakeWebSocket.latest.sent, [
+    {
+      method: 'subscribe',
+      subscription: { type: 'l2', c: 'xyz:AAPL' },
+    },
+    {
+      method: 'subscribe',
+      subscription: { type: 'trades', coin: 'xyz:AAPL' },
+    },
+  ]);
+
+  FakeWebSocket.latest.onmessage({
+    data: JSON.stringify({
+      channel: 'trades',
+      data: [{
+        coin: 'xyz:AAPL',
+        side: 'A',
+        px: '200',
+        sz: '1',
+        hash: '0xdef',
+        time: 1_765_000_123_456,
+        tid: 7,
+        users: ['0x111', '0x222'],
+      }],
+    }),
+  });
+
+  assert.equal(received.length, 1);
+  assert.equal(received[0].payload.users, undefined);
+  collector.stop();
+});
+
+test('collector persists and archives raw stream events without duplicates', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'scalp-collector-events-'));
+  const db = new DatabaseSync(join(root, 'collector.sqlite'));
+  const archiveDir = join(root, 'raw-events');
+  await mkdir(archiveDir, { recursive: true });
+  const store = new RawEventStore({ db, archiveDir });
+  const event = {
+    providerSymbol: 'xyz:AAPL',
+    channel: 'trades',
+    eventTime: Date.UTC(2026, 0, 1, 9, 30, 1),
+    eventKey: 'xyz:AAPL:trades:old:1',
+    receivedAt: Date.UTC(2026, 0, 1, 9, 30, 2),
+    payload: { coin: 'xyz:AAPL', tid: 1 },
+  };
+
+  store.enqueue(event);
+  store.enqueue(event);
+  store.flush();
+  const paths = await store.archiveCompletedHours(Date.UTC(2026, 0, 1, 11));
+
+  assert.equal(paths.length, 1);
+  const archived = gunzipSync(await readFile(paths[0])).toString('utf8')
+    .trim().split('\n').map((line) => JSON.parse(line));
+  assert.equal(archived.length, 1);
+  assert.deepEqual(archived[0].payload, event.payload);
+  assert.equal(db.prepare('SELECT COUNT(*) AS count FROM stream_events').get().count, 0);
+  db.close();
+  await rm(root, { recursive: true });
+});
+
+test('collector starts second-level capture with periodic flush and hourly archive', async () => {
+  const source = await readFile(new URL('../scripts/collector.mjs', import.meta.url), 'utf8');
+  assert.match(source, /new HyperliquidStreamCollector/);
+  assert.match(source, /streamCollector\.start\(\)/);
+  assert.match(source, /setInterval\([^;]+rawEventStore\.flush\(\)/s);
+  assert.match(source, /await rawEventStore\.archiveCompletedHours\(\)/);
+  assert.match(source, /streamCollector\.stop\(\)/);
 });

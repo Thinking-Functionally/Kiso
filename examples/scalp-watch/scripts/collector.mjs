@@ -14,11 +14,14 @@ import {
   normalizeMicrostructure,
   selectPilotMarkets,
 } from './collector-core.mjs';
+import { RawEventStore } from './collector-event-store.mjs';
+import { HyperliquidStreamCollector } from './collector-stream.mjs';
 
 const gzipAsync = promisify(gzip);
 const dataDir = resolve(process.env.COLLECTOR_DATA_DIR ?? '.data/collector');
 const dbPath = join(dataDir, 'collector.sqlite');
 const archiveDir = join(dataDir, 'archives');
+const rawEventArchiveDir = join(dataDir, 'raw-events');
 const universeDir = join(dataDir, 'universe');
 const intervalMs = Number(process.env.COLLECTOR_INTERVAL_MS ?? 60_000);
 const universeIntervalMs = Number(process.env.COLLECTOR_UNIVERSE_INTERVAL_MS ?? 900_000);
@@ -40,9 +43,18 @@ const pinnedMarkets = (process.env.COLLECTOR_PINNED_MARKETS ?? defaultPinnedInde
   .filter(Boolean);
 const port = Number(process.env.COLLECTOR_PORT ?? 8080);
 const apiUrl = process.env.HYPERLIQUID_API_URL ?? 'https://api.hyperliquid.xyz/info';
+const wsUrl = process.env.HYPERLIQUID_WS_URL ?? 'wss://api.hyperliquid.xyz/ws';
+const streamEnabled = process.env.COLLECTOR_STREAM_ENABLED !== 'false';
+const streamSymbolAllowlist = new Set(
+  (process.env.COLLECTOR_STREAM_SYMBOLS ?? '')
+    .split(',')
+    .map((value) => value.trim())
+    .filter(Boolean),
+);
 
 await mkdir(dataDir, { recursive: true });
 await mkdir(archiveDir, { recursive: true });
+await mkdir(rawEventArchiveDir, { recursive: true });
 await mkdir(universeDir, { recursive: true });
 
 const db = new DatabaseSync(dbPath);
@@ -100,6 +112,7 @@ db.exec(`
     value TEXT NOT NULL
   );
 `);
+const rawEventStore = new RawEventStore({ db, archiveDir: rawEventArchiveDir });
 
 const upsertMarket = db.prepare(`
   INSERT INTO markets
@@ -393,20 +406,42 @@ async function archiveCompletedHours() {
 
 let markets = await discoverMarkets();
 await collectUniverse();
+const streamMarkets = () => streamSymbolAllowlist.size
+  ? markets.filter((market) => streamSymbolAllowlist.has(market.providerSymbol))
+  : markets;
+const streamCollector = new HyperliquidStreamCollector({
+  url: wsUrl,
+  markets: streamMarkets(),
+  onEvents(events) {
+    for (const event of events) rawEventStore.enqueue(event);
+  },
+});
 
 async function cycle() {
   metrics.cycles += 1;
   if (!metrics.lastUniverseAt || Date.now() - metrics.lastUniverseAt >= universeIntervalMs) {
     markets = await discoverMarkets();
     await collectUniverse();
+    if (streamEnabled) streamCollector.setMarkets(streamMarkets());
   }
   await collectCandles(markets);
   await collectMicrostructure(markets);
   await archiveCompletedHours();
+  await rawEventStore.archiveCompletedHours();
   metrics.lastCycleAt = Date.now();
 }
 
 await cycle();
+if (streamEnabled) streamCollector.start();
+const rawFlushTimer = setInterval(() => {
+  try {
+    rawEventStore.flush();
+  } catch (error) {
+    metrics.errors += 1;
+    console.error('raw-event-flush-failed', error);
+  }
+}, 1000);
+rawFlushTimer.unref();
 const timer = setInterval(() => cycle().catch(() => { metrics.errors += 1; }), intervalMs);
 timer.unref();
 
@@ -416,6 +451,11 @@ const server = createServer((request, response) => {
     response.end(JSON.stringify({
       ok: metrics.markets > 0 && metrics.lastCycleAt !== null,
       metrics,
+      stream: streamCollector.metrics,
+      rawEvents: {
+        ...rawEventStore.metrics,
+        pending: rawEventStore.pending.length,
+      },
       dbBytes: DatabaseSync ? db.prepare('PRAGMA page_count').get().page_count * 4096 : 0,
     }));
     return;
@@ -434,6 +474,13 @@ server.listen(port, '0.0.0.0');
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, () => {
     clearInterval(timer);
+    clearInterval(rawFlushTimer);
+    streamCollector.stop();
+    try {
+      rawEventStore.flush();
+    } catch (error) {
+      console.error('raw-event-shutdown-flush-failed', error);
+    }
     server.close(() => {
       db.close();
       process.exit(0);

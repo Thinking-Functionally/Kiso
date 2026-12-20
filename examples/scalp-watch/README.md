@@ -165,6 +165,37 @@ eligible Top 20. It intentionally does not download 1-minute history for every
 market. Use the ranked universe to choose research symbols; full candle/L2 history
 is retained only for the selected symbols.
 
+### Raw collector stream
+
+The Hetzner collector also subscribes to Hyperliquid's event-driven `l2` and
+`trades` WebSocket streams for its selected markets. It keeps raw L2
+snapshots/diffs (including compressed diffs as received) and sanitized trade
+events in the collector SQLite database, flushes pending events every second,
+and archives completed hours as replayable gzip-compressed JSONL files under
+`.data/collector/raw-events` (or the configured `COLLECTOR_DATA_DIR`).
+
+This capture is second-level or finer when the exchange emits an update; it does
+not fabricate a record during an inactive second. Trade wallet addresses are
+intentionally removed because they are not needed for price, size, taker-side,
+or replay research. Exchange timestamps and collector receive timestamps are
+both retained so disconnections, delay, and missing-event windows remain
+observable. A reconnect may include a provider snapshot carrying an older
+exchange timestamp; `receivedAt` distinguishes it from new data emitted after the
+connection.
+
+Configuration:
+
+```sh
+COLLECTOR_STREAM_ENABLED=true
+COLLECTOR_STREAM_SYMBOLS=xyz:SP500,xyz:XYZ100,xyz:AAPL
+```
+
+Omit `COLLECTOR_STREAM_SYMBOLS` to capture every selected collector market. The
+collector reconnects automatically after a WebSocket disconnect. Raw capture
+starts when the collector first subscribes or reconnects; minute candles cannot
+reconstruct earlier L2 or trade-stream history. The collector health endpoint
+reports stream and raw-event counters at `/health`.
+
 Phase-1 US market history batch:
 
 ```text

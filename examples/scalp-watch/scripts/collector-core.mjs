@@ -1,3 +1,6 @@
+import { createHash } from 'node:crypto';
+import { inflateRawSync } from 'node:zlib';
+
 export const MINUTE_MS = 60_000;
 
 export function closedCandleStart(now = Date.now()) {
@@ -92,4 +95,67 @@ export function normalizeMicrostructure(symbol, providerSymbol, timestamp, conte
     bestAsk: Number.isFinite(bestAsk) ? bestAsk : null,
     book: { bids: bids.slice(0, 10), asks: asks.slice(0, 10) },
   };
+}
+
+export function buildStreamSubscriptions(markets) {
+  return markets.flatMap((market) => [
+    { type: 'l2', c: market.providerSymbol },
+    { type: 'trades', coin: market.providerSymbol },
+  ]);
+}
+
+function normalizeTrade(trade, receivedAt) {
+  if (!trade?.coin || !Number.isFinite(Number(trade.time))) return null;
+  const payload = {
+    coin: String(trade.coin),
+    side: String(trade.side ?? ''),
+    px: String(trade.px ?? ''),
+    sz: String(trade.sz ?? ''),
+    hash: String(trade.hash ?? ''),
+    time: Number(trade.time),
+    tid: Number(trade.tid),
+  };
+  return {
+    providerSymbol: payload.coin,
+    channel: 'trades',
+    eventTime: payload.time,
+    eventKey: `${payload.coin}:trades:${payload.time}:${payload.tid}`,
+    receivedAt,
+    payload,
+  };
+}
+
+function decodeL2Payload(data) {
+  if (data?.s) return data.s;
+  if (data?.u) return data.u;
+  if (typeof data?.c !== 'string') return null;
+  return JSON.parse(inflateRawSync(Buffer.from(data.c, 'base64')).toString('utf8'));
+}
+
+function normalizeL2(data, receivedAt) {
+  const decoded = decodeL2Payload(data);
+  const providerSymbol = String(decoded?.coin ?? decoded?.c ?? '');
+  const eventTime = Number(decoded?.time ?? decoded?.t);
+  if (!providerSymbol || !Number.isFinite(eventTime)) return null;
+  const payload = data?.s ? data.s : data;
+  const digest = createHash('sha256').update(JSON.stringify(payload)).digest('hex').slice(0, 20);
+  return {
+    providerSymbol,
+    channel: 'l2',
+    eventTime,
+    eventKey: `${providerSymbol}:l2:${eventTime}:${digest}`,
+    receivedAt,
+    payload,
+  };
+}
+
+export function normalizeStreamEvents(message, receivedAt = Date.now()) {
+  if (message?.channel === 'trades' && Array.isArray(message.data)) {
+    return message.data.map((trade) => normalizeTrade(trade, receivedAt)).filter(Boolean);
+  }
+  if (message?.channel === 'l2') {
+    const event = normalizeL2(message.data, receivedAt);
+    return event ? [event] : [];
+  }
+  return [];
 }

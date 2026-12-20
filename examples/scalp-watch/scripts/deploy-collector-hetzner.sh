@@ -19,6 +19,8 @@ SCP=(scp -o BatchMode=yes -o StrictHostKeyChecking=yes -i "$SSH_KEY")
 "${SCP[@]}" \
   "$ROOT/scripts/collector.mjs" \
   "$ROOT/scripts/collector-core.mjs" \
+  "$ROOT/scripts/collector-stream.mjs" \
+  "$ROOT/scripts/collector-event-store.mjs" \
   "$HOST:$REMOTE_DIR/scripts/"
 "${SCP[@]}" "$ROOT/collector/Dockerfile" "$HOST:$REMOTE_DIR/collector/"
 "${SCP[@]}" "$IMAGE_TAR" "$HOST:$REMOTE_DIR/collector-arm64.tar"
