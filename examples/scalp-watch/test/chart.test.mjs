@@ -39,13 +39,14 @@ test('chart model derives price, VWAP, OR levels, MACD and safe SVG geometry', (
     symbol: 'XYZ100.US',
     bars,
     range: { orh: 114, orl: 99, 'window-end': 585 },
-    signal: { price: 116, stop: 114, target: 120, side: 'long' },
+    signal: { price: 116, stop: 114, target: 500, side: 'long' },
   });
   assert.equal(result.symbol, 'XYZ100.US');
   assert.equal(result.points.length, 20);
   assert.equal(result.macd.length, 20);
   assert.ok(result.priceMin <= 99);
-  assert.ok(result.priceMax >= 120);
+  assert.ok(result.priceMax < 150);
+  assert.ok(result.priceMax >= 119);
   assert.ok(result.points.every((point) => Number.isFinite(point.x) && Number.isFinite(point.y)));
   assert.ok(result.volume.every((bar) => bar.height >= 0 && bar.height <= 1));
 });
@@ -63,4 +64,19 @@ test('chart model excludes pre-market and post-market bars from regular-session 
   assert.deepEqual(result.points.map((point) => point.minute), [570, 571]);
   assert.ok(result.priceMin > 80);
   assert.ok(result.priceMax < 85);
+});
+
+test('chart model places bars on a fixed regular-session time axis', () => {
+  const result = model({
+    symbol: 'AAPL.US',
+    bars: [
+      { minute: 570, time: '2026-12-21T14:30:00Z', open: 100, high: 101, low: 99, close: 100, volume: 10 },
+      { minute: 765, time: '2026-12-21T17:45:00Z', open: 101, high: 102, low: 100, close: 101, volume: 20 },
+    ],
+    range: {},
+    signal: {},
+  });
+
+  assert.equal(result.points[0].x, 0);
+  assert.equal(result.points[1].x, 500);
 });

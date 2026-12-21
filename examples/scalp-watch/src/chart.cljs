@@ -59,8 +59,7 @@
         candidate-prices (concat closes
                                  (mapv :vwap enriched)
                                  (filter finite-number?
-                                         [(:orh rng) (:orl rng)
-                                          (:price signal) (:stop signal) (:target signal)]))
+                                         [(:orh rng) (:orl rng)]))
         low (if (empty? candidate-prices) 0 (reduce min candidate-prices))
         high (if (empty? candidate-prices) 1 (reduce max candidate-prices))
         spread (if (= high low) 1 (- high low))
@@ -69,11 +68,9 @@
         max-volume (if (empty? enriched)
                      1
                      (max 1 (reduce max (map #(get % :volume 0) enriched))))
-        count-value (count enriched)
         x (fn [index]
-            (if (<= count-value 1)
-              500
-              (* 1000 (/ index (dec count-value)))))]
+            (let [minute (get (get enriched index) :minute 570)]
+              (* 1000 (/ (max 0 (min 390 (- minute 570))) 390))))]
     {:symbol (get input :symbol "")
      :priceMin padded-low
      :priceMax padded-high
