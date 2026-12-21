@@ -191,6 +191,7 @@ async function info(body) {
 
 function classify(asset, dex) {
   const name = String(asset?.name ?? '');
+  if (dex === 'xyz' && name === 'xyz:CL') return 'commodity-perp';
   if (dex === 'xyz') return defaultPinnedIndexMarkets.includes(name)
     ? 'index-perp'
     : 'equity-perp';

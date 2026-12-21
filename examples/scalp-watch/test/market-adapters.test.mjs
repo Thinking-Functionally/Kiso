@@ -6,6 +6,7 @@ import {
   canonicalSnapshot,
   createAdapterRegistry,
   hyperliquidAssetClass,
+  hyperliquidInstrument,
   normalizeProviderSymbol,
   providerCatalog,
   tradingContextWindow,
@@ -65,6 +66,10 @@ test('provider catalog keeps exchange-specific session metadata separate', () =>
   }).microOffsetBps, 2);
   assert.equal(hyperliquidAssetClass('xyz:AAPL'), 'equity-perp');
   assert.equal(hyperliquidAssetClass('xyz:GOLD'), 'commodity-perp');
+  assert.deepEqual(hyperliquidInstrument('xyz:CL'), {
+    assetClass: 'commodity-perp',
+    displayName: 'WTI crude oil',
+  });
   assert.equal(hyperliquidAssetClass('xyz:SP500'), 'index-perp');
   assert.equal(hyperliquidAssetClass('xyz:EUR'), 'fx-perp');
   assert.equal(providerCatalog.hyperliquid.marketOpen, 570);

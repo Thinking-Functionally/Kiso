@@ -165,6 +165,13 @@ eligible Top 20. It intentionally does not download 1-minute history for every
 market. Use the ranked universe to choose research symbols; full candle/L2 history
 is retained only for the selected symbols.
 
+Provider symbols are not interchangeable just because they share text. For
+example, Hyperliquid `xyz:CL` is WTI crude oil, while Futu `US.CL` is a US stock.
+The equity/index live universe therefore excludes `xyz:CL`, and chart headers
+retain the provider symbol and instrument description. Charts and their VWAP,
+volume and MACD use only 09:30-16:00 America/New_York bars, matching the ORB
+analysis window rather than the 09:00-16:30 download context.
+
 ### Raw collector stream
 
 The Hetzner collector also subscribes to Hyperliquid's event-driven `l2` and

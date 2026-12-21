@@ -8,6 +8,7 @@ import {
   canonicalSnapshot,
   createAdapterRegistry,
   hyperliquidAssetClass,
+  hyperliquidInstrument,
   marketParts,
   normalizeProviderSymbol,
   requestedWindow,
@@ -425,6 +426,7 @@ async function fetchHyperliquidLive(symbol) {
     day: sessionDay,
     bars: rows,
     metadata: {
+      instrument: hyperliquidInstrument(coin),
       markPx: snapshot.markPx,
       midPx: snapshot.midPx,
       spread: snapshot.spread,
@@ -479,6 +481,11 @@ async function fetchHyperliquidCandleSnapshot(symbol) {
         && bar.minute >= context.start
         && bar.minute <= context.end)
       .map(({ day, ...bar }) => bar),
+    metadata: {
+      instrument: hyperliquidInstrument(coin),
+      note: '24/7 HIP-3 perpetual; not exchange equity tape',
+      execution: 'paper-only',
+    },
   });
   cache.upsertDatasets([dataset], 'hyperliquid');
   return dataset;
@@ -960,9 +967,21 @@ const api = createHttpServer(async (request, response) => {
         day,
       );
       const cutoff = new Date(Date.now() - 7 * 86400_000).toISOString().slice(0, 10);
-      const cached = candidates.map(({ symbol }) => {
-        const sessions = cache.datasets([symbol], 'hyperliquid', cutoff);
-        return sessions.find((session) => session.day === day) ?? { symbol, day, bars: [] };
+      const cached = candidates.map((candidate) => {
+        const providerSymbol = candidate.providerSymbol ?? candidate.provider_symbol
+          ?? `xyz:${candidate.symbol.replace(/\.US$/, '')}`;
+        const sessions = cache.datasets([candidate.symbol], 'hyperliquid', cutoff);
+        const session = sessions.find((item) => item.day === day)
+          ?? { symbol: candidate.symbol, day, bars: [] };
+        return {
+          ...session,
+          provider: 'hyperliquid',
+          providerSymbol,
+          metadata: {
+            instrument: hyperliquidInstrument(providerSymbol),
+            assetClass: candidate.assetClass ?? candidate.asset_class,
+          },
+        };
       });
       if (shouldWarm || warmAttempts.length > 0) ready = candidates.length - warmupFailures.length;
       return responseJson({

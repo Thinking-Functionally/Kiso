@@ -49,3 +49,18 @@ test('chart model derives price, VWAP, OR levels, MACD and safe SVG geometry', (
   assert.ok(result.points.every((point) => Number.isFinite(point.x) && Number.isFinite(point.y)));
   assert.ok(result.volume.every((bar) => bar.height >= 0 && bar.height <= 1));
 });
+
+test('chart model excludes pre-market and post-market bars from regular-session indicators', () => {
+  const bars = [
+    { minute: 569, time: '2026-12-21T14:29:00Z', open: 95, high: 96, low: 94, close: 95, volume: 1000 },
+    { minute: 570, time: '2026-12-21T14:30:00Z', open: 82, high: 83, low: 81, close: 82, volume: 10 },
+    { minute: 571, time: '2026-12-21T14:31:00Z', open: 82, high: 84, low: 82, close: 83, volume: 20 },
+    { minute: 960, time: '2026-12-21T21:00:00Z', open: 83, high: 90, low: 83, close: 89, volume: 5000 },
+  ];
+  const result = model({ symbol: 'CL.US', bars, range: {}, signal: {} });
+
+  assert.equal(result.points.length, 2);
+  assert.deepEqual(result.points.map((point) => point.minute), [570, 571]);
+  assert.ok(result.priceMin > 80);
+  assert.ok(result.priceMax < 85);
+});

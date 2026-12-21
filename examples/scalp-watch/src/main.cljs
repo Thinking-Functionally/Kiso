@@ -393,10 +393,17 @@ import './style.css';")
 
 (defn render-selected-chart! []
   (when-let [dataset (selected-chart-dataset)]
-    (let [regular-bars (vec (filter #(< (:minute %) 960) (:bars dataset)))
+    (let [regular-bars (vec (filter #(and (>= (:minute %) 570)
+                                          (< (:minute %) 960))
+                                    (:bars dataset)))
           visible-bars (vec (take (:cursor @state) regular-bars))
-          analysis (row-analysis dataset (:cursor @state) (:config @state))]
-      (chart-ui/render! (:symbol dataset) visible-bars analysis))))
+          analysis (row-analysis dataset (:cursor @state) (:config @state))
+          instrument (get-in dataset [:metadata :instrument])
+          label (if instrument
+                  (str (:symbol dataset) " · " (:providerSymbol dataset)
+                       " · " (:displayName instrument))
+                  (:symbol dataset))]
+      (chart-ui/render! label visible-bars analysis))))
 
 (defn close-chart! []
   (let [drawer (js/document.getElementById "candidate-chart")]

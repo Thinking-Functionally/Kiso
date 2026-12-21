@@ -44,7 +44,9 @@
     (+ top (* (/ (- high value) (- high low)) (- bottom top)))))
 
 (defn chart-model [input]
-  (let [bars (vec (get input :bars []))
+  (let [bars (vec (filter #(and (>= (get % :minute 0) 570)
+                                (< (get % :minute 0) 960))
+                          (get input :bars [])))
         enriched (enrich bars)
         signal (get input :signal {})
         rng (get input :range {})
