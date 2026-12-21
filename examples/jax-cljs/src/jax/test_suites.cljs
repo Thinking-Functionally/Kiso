@@ -2,6 +2,7 @@
   "Central Kiso test registry consumed by the single Vitest transport."
   (:require [jax.contract-test :as contract]
             [jax.example.book.book-test :as book]
+            [jax.example.dlmath.dlmath-test :as dlmath]
             [jax.example.gpu-smoke-test :as gpu-smoke]
             [jax.example.jepa-test :as jepa]
             [jax.example.linreg-test :as linreg]
@@ -33,7 +34,8 @@
    ["Kiso D2L information theory tests" information/titles information/run-check]
    ["D2L 26 dynamics and flows" dynamics/titles dynamics/run-check]
    ["Kiso JEPA reference implementation" jepa/titles jepa/run-check]
-   ["Deep learning book companion code" book/titles book/run-check]])
+   ["Deep learning book companion code" book/titles book/run-check]
+   ["深度學習的數學 companion code" dlmath/titles dlmath/run-check]])
 
 (defn suite-names []
   (to-array (mapv first suites)))
