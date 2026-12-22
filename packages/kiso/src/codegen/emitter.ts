@@ -6,6 +6,7 @@
 // - Multi-arity fn → switch(args.length)
 // - Name munging for special characters
 
+import { CLJS_CORE_NAMES } from './cljs-core-names.js';
 import type { Node, FnArity, LetBinding, CatchClause, CaseNode, DeftypeNode, DefrecordNode, ExtendTypeNode, ReifyNode } from '../analyzer/node.js';
 import { isMacro } from '../analyzer/macros.js';
 
@@ -96,6 +97,10 @@ function emitNode(node: Node, ctx: EmitCtx): string {
         if (node.name === 'keyword') return rt(ctx, 'keyword_of');
         // Use aliased import for runtime functions that collide with user defs
         if (RUNTIME_FUNCTIONS.has(node.name)) return rt(ctx, munged);
+      }
+      // otherwise this would only fail at run time, as an undefined JS identifier
+      if (!node.local && CLJS_CORE_NAMES.has(node.name) && !ctx.ownNames?.has(node.name)) {
+        throw new Error(`${node.name} is a clojure.core name that Kiso does not implement yet`);
       }
       return munged;
     }
