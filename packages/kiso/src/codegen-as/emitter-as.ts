@@ -290,7 +290,7 @@ const BUILTIN_TARGETS: Record<string, ImplTarget> = (() => {
   const num = t((x) => `${x} instanceof Num`);
   const str = t((x) => `${x} instanceof Str`);
   const vec = t((x) => `(${x} instanceof Vec && !changetype<Vec>(${x}).list)`);
-  const list = t((x) => `(${x} instanceof Vec && changetype<Vec>(${x}).list)`);
+  const list = t((x) => `isList(${x})`);
   const map = t((x) => `${x} instanceof MapV`);
   const set = t((x) => `${x} instanceof SetV`);
   const fn = t((x) => `${x} instanceof Fn`);

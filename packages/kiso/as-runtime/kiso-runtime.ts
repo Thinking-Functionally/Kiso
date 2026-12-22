@@ -230,6 +230,8 @@ export class Vec extends Value {
     public a: Array<Value>,
     public n: i32,
     public list: bool,
+    // `list` means seq-like (prints in parens); `plist` is CLJS `list?`
+    public plist: bool = false,
   ) {
     super();
   }
@@ -539,14 +541,14 @@ export function kconj(c: Value, x: Value): Value {
   return keepMeta(c, kconjImpl(c, x));
 }
 function kconjImpl(c: Value, x: Value): Value {
-  if (c === NIL) return new Vec([x], 1, true);
+  if (c === NIL) return new Vec([x], 1, true, true);
   if (c instanceof Vec) {
     const v = changetype<Vec>(c);
     if (v.list) {
       const a = new Array<Value>();
       a.push(x);
       for (let i = 0; i < v.n; i++) a.push(unchecked(v.a[i]));
-      return new Vec(a, a.length, true);
+      return new Vec(a, a.length, true, v.plist);
     }
     if (v.a.length == v.n) {
       v.a.push(x);
@@ -556,7 +558,7 @@ function kconjImpl(c: Value, x: Value): Value {
     a.push(x);
     return new Vec(a, v.n + 1, false);
   }
-  if (c instanceof LazySeq) return new ConsSeq(x, c);
+  if (c instanceof LazySeq) return new ConsSeq(x, c, isList(c));
   if (c instanceof SetV) return setAdd(changetype<SetV>(c), x);
   if (c instanceof MapV) {
     if (x instanceof Vec && changetype<Vec>(x).n == 2) {
@@ -660,7 +662,7 @@ function kassocImpl(c: Value, k: Value, v: Value): Value {
     if (i < 0 || i > x.n) abort("Index out of bounds");
     const a = copyN(x.a, x.n);
     a[i] = v;
-    return new Vec(a, x.n, x.list);
+    return new Vec(a, x.n, x.list, x.plist);
   }
   abort("assoc not supported on this value");
   return NIL;
@@ -746,16 +748,17 @@ export function klast(c: Value): Value {
   return a.length > 0 ? a[a.length - 1] : NIL;
 }
 export function kpeek(c: Value): Value {
-  if (c instanceof Vec && changetype<Vec>(c).list) return kfirst(c);
+  if ((c instanceof Vec && changetype<Vec>(c).list) || isList(c)) return kfirst(c);
   return klast(c);
 }
 export function kpop(c: Value): Value {
   return keepMeta(c, kpopImpl(c));
 }
 function kpopImpl(c: Value): Value {
+  if (c instanceof LazySeq && isList(c)) return krest(c);
   const v = asVec(c);
   if (v.n == 0) abort("Can't pop empty collection");
-  if (v.list) return listOf(copyN(v.a, v.n).slice(1));
+  if (v.list) return new Vec(copyN(v.a, v.n).slice(1), v.n - 1, true, v.plist);
   return new Vec(v.a, v.n - 1, false);
 }
 
@@ -999,10 +1002,12 @@ export function isSet(v: Value): bool {
   return v instanceof SetV;
 }
 export function isList(v: Value): bool {
-  return v instanceof Vec && changetype<Vec>(v).list;
+  if (v instanceof Vec) return changetype<Vec>(v).plist;
+  if (v instanceof ArrSeq) return changetype<ArrSeq>(v).plist;
+  return v instanceof ConsSeq && changetype<ConsSeq>(v).plist;
 }
 export function isSeq(v: Value): bool {
-  return isList(v) || v instanceof LazySeq;
+  return (v instanceof Vec && changetype<Vec>(v).list) || v instanceof LazySeq;
 }
 
 /** Read-only element view of any seqable. Callers must capture `length` before looping. */
@@ -1035,7 +1040,8 @@ export function items(c: Value): Array<Value> {
 }
 
 function listOf(a: Array<Value>): Value {
-  return new Vec(a, a.length, true);
+  // As on JS, every empty list is `()`, which is `list?`
+  return new Vec(a, a.length, true, a.length == 0);
 }
 
 export function restOf(args: Array<Value>, from: i32): Value {
@@ -1045,7 +1051,10 @@ export function restOf(args: Array<Value>, from: i32): Value {
   return listOf(out);
 }
 export function klist(args: Array<Value>): Value {
-  return listOf(args);
+  return properList(args);
+}
+function properList(a: Array<Value>): Value {
+  return new Vec(a, a.length, true, true);
 }
 export function kseq(c: Value): Value {
   if (c === NIL) return NIL;
@@ -1059,7 +1068,7 @@ export function kseq(c: Value): Value {
 }
 export function krest(c: Value): Value {
   const s = sq(c);
-  if (s === null || s.t === NIL) return listOf([]);
+  if (s === null || s.t === NIL) return properList([]);
   return s.t;
 }
 export function knext(c: Value): Value {
@@ -1077,8 +1086,8 @@ export function kemptyOf(c: Value): Value {
 function kemptyOfImpl(c: Value): Value {
   if (c instanceof MapV) return EMPTY_MAP;
   if (c instanceof SetV) return EMPTY_SET;
-  if (c instanceof Vec) return changetype<Vec>(c).list ? listOf([]) : EMPTY_VEC;
-  if (c instanceof LazySeq) return listOf([]);
+  if (c instanceof Vec) return changetype<Vec>(c).list ? properList([]) : EMPTY_VEC;
+  if (c instanceof LazySeq) return properList([]);
   return NIL;
 }
 export function kreverse(c: Value): Value {
@@ -1086,7 +1095,7 @@ export function kreverse(c: Value): Value {
   const n = a.length;
   const out = new Array<Value>();
   for (let i = n - 1; i >= 0; i--) out.push(unchecked(a[i]));
-  return listOf(out);
+  return properList(out);
 }
 export function kconcat(args: Array<Value>): Value {
   if (args.length == 0) return listOf([]);
@@ -1450,7 +1459,7 @@ export function sq(c: Value): LazySeq | null {
   if (c instanceof Vec) {
     const v = changetype<Vec>(c);
     if (v.n == 0) return null;
-    return new ArrSeq(v.a, 0, v.n).force();
+    return new ArrSeq(v.a, 0, v.n, v.plist).force();
   }
   const a = items(c);
   if (a.length == 0) return null;
@@ -1462,16 +1471,17 @@ class ArrSeq extends LazySeq {
     public a: Array<Value>,
     public i: i32,
     public n: i32,
+    public plist: bool = false,
   ) {
     super();
   }
   compute(): void {
-    this.cell(unchecked(this.a[this.i]), this.i + 1 < this.n ? new ArrSeq(this.a, this.i + 1, this.n) : NIL);
+    this.cell(unchecked(this.a[this.i]), this.i + 1 < this.n ? new ArrSeq(this.a, this.i + 1, this.n, this.plist) : NIL);
   }
 }
 
 class ConsSeq extends LazySeq {
-  constructor(x: Value, rest: Value) {
+  constructor(x: Value, rest: Value, public plist: bool = false) {
     super();
     this.done = true;
     this.cell(x, rest);
@@ -2752,7 +2762,7 @@ export function kwithMeta(v: Value, m: Value): Value {
   }
   if (v instanceof Vec) {
     const o = changetype<Vec>(v);
-    const r = new Vec(o.a, o.n, o.list);
+    const r = new Vec(o.a, o.n, o.list, o.plist);
     r.meta = m;
     return r;
   }

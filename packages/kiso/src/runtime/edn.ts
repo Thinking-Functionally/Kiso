@@ -18,7 +18,7 @@ function toData(f: Form): unknown {
     case 'char': return d.value;
     case 'keyword': return d.ns ? keyword(d.name, d.ns) : keyword(d.name);
     case 'symbol': return d.ns ? symbol(d.ns, d.name) : symbol(d.name);
-    case 'list': return listOf(d.items.map(toData));
+    case 'list': return listOf(d.items.map(toData), true);
     case 'vector': return vector(...d.items.map(toData));
     case 'set': return hashSet(...d.items.map(toData));
     case 'map': return hashMap(...d.items.map(toData));

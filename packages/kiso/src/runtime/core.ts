@@ -3,7 +3,7 @@
 // These functions are used by compiled output and by the runtime itself.
 // They implement Clojure semantics (truthiness, nil handling, etc.).
 
-import { isList, cons as listCons, count as listCount, EMPTY_LIST, list, listOf } from './list.js';
+import { conjList, isPersistentList, isList, cons as listCons, count as listCount, EMPTY_LIST, list, listOf } from './list.js';
 import { isVector, PersistentVector, vector } from './vector.js';
 import { setStructuralHooks } from './hash-map.js';
 import { isHashMap, PersistentHashMap, hashMap as hm } from './hash-map.js';
@@ -155,7 +155,7 @@ function conjImpl(coll: unknown, ...items: unknown[]): unknown {
     } else if (isVector(result)) {
       result = (result as PersistentVector).conj(item);
     } else if (isList(result)) {
-      result = listCons(item, result);
+      result = conjList(item, result);
     } else if (isHashSet(result)) {
       result = (result as PersistentHashSet).conj(item);
     } else if (isSortedSet(result)) {
@@ -659,7 +659,7 @@ export function reverse(coll: unknown): unknown {
   let s = seq(coll);
   while (s !== null) { arr.push(seqFirst(s)); s = seqNext(s); }
   arr.reverse();
-  return listOf(arr);
+  return listOf(arr, true);
 }
 
 export function range(...args: number[]): unknown {
@@ -1222,7 +1222,7 @@ export function reductions(f: (...args: unknown[]) => unknown, ...rest: unknown[
   let init: unknown, coll: unknown;
   if (rest.length === 1) {
     const s0 = seq(rest[0]);
-    if (s0 === null) return list(f());
+    if (s0 === null) return listOf([f()]);
     init = seqFirst(s0);
     coll = seqNext(s0);
   } else { init = rest[0]; coll = rest[1]; }
@@ -1595,7 +1595,7 @@ export function with_meta(obj: unknown, m: unknown): unknown {
     const items: unknown[] = [];
     let s = seq(obj);
     while (s !== null) { items.push(seqFirst(s)); s = seqNext(s); }
-    copy = listOf(items);
+    copy = listOf(items, isPersistentList(obj));
   } else {
     // For other objects/functions, attach directly
     copy = obj;

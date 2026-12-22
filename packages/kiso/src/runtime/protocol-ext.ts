@@ -7,7 +7,7 @@ import { defprotocol, type Protocol } from './protocols.js';
 import { PersistentVector } from './vector.js';
 import {
   first as listFirst, rest as listRest, count as listCount,
-  cons, list, EMPTY_LIST,
+  conjList, list, EMPTY_LIST,
 } from './list.js';
 import { PersistentHashMap } from './hash-map.js';
 import { PersistentHashSet } from './hash-set.js';
@@ -49,14 +49,14 @@ export function installProtocols(): void {
   extend(consProto, m(ISeq, 'first'), function (this: any) { return listFirst(this); });
   extend(consProto, m(ISeq, 'rest'), function (this: any) { return listRest(this); });
   extend(consProto, m(ICounted, 'count'), function (this: any) { return listCount(this); });
-  extend(consProto, m(ICollection, 'conj'), function (this: any, val: unknown) { return cons(val, this); });
+  extend(consProto, m(ICollection, 'conj'), function (this: any, val: unknown) { return conjList(val, this); });
 
   // EmptyList prototype (different class)
   if (emptyProto !== consProto) {
     extend(emptyProto, m(ISeq, 'first'), function () { return null; });
     extend(emptyProto, m(ISeq, 'rest'), function () { return EMPTY_LIST; });
     extend(emptyProto, m(ICounted, 'count'), function () { return 0; });
-    extend(emptyProto, m(ICollection, 'conj'), function (this: any, val: unknown) { return cons(val, this); });
+    extend(emptyProto, m(ICollection, 'conj'), function (this: any, val: unknown) { return conjList(val, this); });
   }
 
   // -- PersistentVector --

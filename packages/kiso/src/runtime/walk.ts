@@ -3,7 +3,7 @@
 import { isVector, vector } from './vector.js';
 import { isHashMap, PersistentHashMap, EMPTY_MAP } from './hash-map.js';
 import { isHashSet, EMPTY_SET } from './hash-set.js';
-import { isList } from './list.js';
+import { isList, isPersistentList, listOf } from './list.js';
 import { list as makeList } from './list.js';
 import { isKeyword, keyword } from './keyword.js';
 import { seq, toArray } from './seq.js';
@@ -36,7 +36,7 @@ export function walk(inner: WalkFn, outer: WalkFn, form: unknown): unknown {
   }
   if (isList(form)) {
     const items = toArray(form).map(inner);
-    return outer(makeList(...items));
+    return outer(listOf(items, isPersistentList(form)));
   }
   if (isHashSet(form)) {
     let result = EMPTY_SET;

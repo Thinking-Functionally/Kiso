@@ -7,7 +7,7 @@
 
 import { isKeyword } from './keyword.js';
 import { isVector } from './vector.js';
-import { isList } from './list.js';
+import { isPersistentList } from './list.js';
 import { isHashMap } from './hash-map.js';
 import { isHashSet } from './hash-set.js';
 import { isSortedMap } from './sorted-map.js';
@@ -35,7 +35,7 @@ const BUILTIN_TYPES: [names: string[], test: (x: unknown) => boolean][] = [
   [['Keyword'], isKeyword],
   [['function', 'Function', 'fn', 'Fn'], (x) => typeof x === 'function' && !isKeyword(x)],
   [['vector', 'Vector', 'PersistentVector'], isVector],
-  [['list', 'List', 'PersistentList'], isList],
+  [['list', 'List', 'PersistentList'], isPersistentList],
   [['map', 'Map', 'PersistentHashMap', 'PersistentArrayMap'], (x) => isHashMap(x) || isSortedMap(x)],
   [['set', 'Set', 'PersistentHashSet'], (x) => isHashSet(x) || isSortedSet(x)],
   [['array'], Array.isArray],
