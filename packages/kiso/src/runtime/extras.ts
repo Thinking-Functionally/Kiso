@@ -10,7 +10,7 @@ import { isSortedSet } from './sorted-set.js';
 import { isKeyword } from './keyword.js';
 import { isSymbol } from './symbol.js';
 import { equiv } from './equiv.js';
-import { keepMeta, map, take, drop, take_while, drop_while, reverse, truthy, nth, invoke } from './core.js';
+import { keepMeta, map, filter, take, drop, take_while, drop_while, reverse, truthy, nth, invoke } from './core.js';
 
 const call = (f: unknown, ...a: unknown[]): unknown => (typeof f === 'function' ? (f as (...x: unknown[]) => unknown)(...a) : invoke(f, ...a));
 
@@ -20,6 +20,9 @@ export function vec(coll: unknown): unknown {
 }
 export function mapv(f: unknown, ...colls: unknown[]): unknown {
   return vec(map(f, ...colls));
+}
+export function filterv(pred: unknown, coll: unknown): unknown {
+  return vec(filter(pred as never, coll as never));
 }
 export function vector_p(x: unknown): boolean { return isVector(x); }
 export function list_p(x: unknown): boolean { return isList(x); }
