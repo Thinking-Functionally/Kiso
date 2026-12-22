@@ -5,7 +5,7 @@ const js = (src: string) => compile(src, { target: 'js' }).code;
 
 describe('unimplemented clojure.core names', () => {
   it('are compile errors, as functions, values or macros', () => {
-    for (const src of ['(volatile! 0)', '(map update-vals [1])', '(amap a i r 0)', '(cljs.core/volatile! 0)']) {
+    for (const src of ['(volatile! 0)', '(map m3-fmix [1])', '(amap a i r 0)', '(cljs.core/volatile! 0)']) {
       expect(() => js(src), src).toThrow(/is a clojure\.core name that Kiso does not implement/);
     }
   });

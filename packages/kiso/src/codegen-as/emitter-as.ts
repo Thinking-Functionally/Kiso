@@ -84,6 +84,8 @@ const CORE_OPS: Record<string, CoreOp> = {
   'seqable?': { kind: 'bool', fn: 'isSeqable', arity: 1 },
   'coll?': { kind: 'bool', fn: 'isColl', arity: 1 },
   'associative?': { kind: 'bool', fn: 'isAssociative', arity: 1 },
+  'NaN?': { kind: 'bool', fn: 'kisNaN', arity: 1 },
+  'record?': { kind: 'bool', fn: 'isRecord', arity: 1 },
   'every?': { kind: 'bool', fn: 'kevery', arity: 2 },
   set: { kind: 'value', fn: 'kset', arity: 1 },
   disj: { kind: 'value', fn: 'kdisj', arity: 2 },
@@ -279,7 +281,7 @@ const RUNTIME_IMPORTS = [
   'kdissoc', 'kcontains', 'kkeys', 'kvals', 'kfirst', 'ksecond', 'klast', 'kpeek', 'kpop', 'kvec', 'kmax', 'kmin',
   'callV0', 'callV1', 'callV2', 'callV3', 'callVN', 'kkeyword1', 'kkeyword2', 'ktransient', 'kpersistent', 'kconjBang', 'kassocBang', 'kdissocBang', 'kdisjBang', 'kreduce2', 'kreduce3', 'kreduced', 'isReduced', 'kunreduced', 'kensureReduced', 'kupdate', 'kgetIn', 'kgetIn3',
   'println', 'print', 'pr', 'kcaptureOut', 'prn', 'prStr', 'str',
-  'SetV', 'Vec', 'MapV', 'ExInfo', 'EMPTY_SET', 'mkSet', 'hashSet', 'kset', 'kdisj', 'isSet', 'isList', 'isSeq', 'isCounted', 'isStack', 'isIndexed', 'isReversible', 'isSeqable', 'isColl', 'isAssociative', 'items', 'klist', 'kseq', 'krest', 'knext',
+  'SetV', 'Vec', 'MapV', 'ExInfo', 'EMPTY_SET', 'mkSet', 'hashSet', 'kset', 'kdisj', 'isSet', 'isList', 'isSeq', 'isCounted', 'isStack', 'isIndexed', 'isReversible', 'isSeqable', 'isColl', 'isAssociative', 'kisNaN', 'isRecord', 'items', 'klist', 'kseq', 'krest', 'knext',
   'kcons', 'kemptyOf', 'kreverse', 'kconcat', 'ktake', 'kdrop', 'kmapN', 'kmap2', 'kmap3', 'kmapv', 'kfilter', 'kfilterv', 'kremove', 'ksome',
   'Rec', 'Reified', 'noImpl', 'kevery', 'kinto', 'krange1', 'krange2', 'krange3', 'kapply', 'lazySeq', 'kdoall', 'kdorun', 'kiterate', 'krepeat1', 'krepeat2', 'kcycle', 'ktakeWhile', 'kdropWhile', 'kmapcat', 'krange0', 'ksort1', 'ksort2', 'ksortBy2', 'ksortBy3', 'kcompare', 'kexInfo', 'kexMessage', 'Sym', 'ksymbol1', 'ksymbol2', 'isSymbol', 'kcmpN', 'ksqrt', 'kpow', 'kfloor', 'kceil', 'katom', 'kderef', 'kreset', 'kaddWatch', 'kremoveWatch', 'kint', 'kint', 'kquot', 'kbitShl', 'kbitShr', 'kbitAnd', 'kbitOr', 'kbitXor', 'kbitUshr', 'kbitAndNot', 'kbitSet', 'kbitClear', 'kbitFlip', 'kbitTest', 'kbitCount', 'kabs', 'kboolean', 'isInteger', 'isFloat', 'isFn', 'SortedMapV', 'sortedMap', 'sortedSet', 'kderive', 'kunderive', 'kparents', 'kancestors', 'kdescendants', 'kisa', 'kpreferMethod', 'kdefmulti', 'kmultiAddMethod', 'karray', 'kintoArray', 'kaget', 'kaset', 'kalength', 'kaclone', 'Arr', 'sortedMapBy', 'sortedSetBy', 'ksortedMapEmptyBy', 'ksortedSetEmptyBy', 'isSortedMap', 'isSortedSet', 'isSorted', 'ksubseq3', 'ksubseq5', 'krsubseq3', 'krsubseq5', 'ktype', 'kmeta', 'kwithMeta', 'kresetMeta', 'kidentical', 'khash', 'krealized', 'isSequential', 'isTrue', 'isFalse', 'kname', 'knamespace', 'cljstrUpperCase', 'cljstrLowerCase', 'cljstrTrim', 'cljstrBlank', 'cljstrStartsWith', 'cljstrEndsWith', 'cljstrIncludes', 'cljstrReverse', 'cljstrReplace', 'cljstrSplit2', 'cljstrSplit3', 'cljstrReplaceFirst', 'Re', 'kreCompile', 'kreFind', 'kreMatches', 'kreSeq', 'krePattern', 'isRegex', 'cljstrCapitalize', 'cljstrIndexOf2', 'cljstrIndexOf3', 'cljstrLastIndexOf2', 'cljstrLastIndexOf3', 'cljstrTriml', 'cljstrTrimr', 'cljstrTrimNewline', 'cljstrSplitLines', 'cljstrEscape', 'isChar', 'kchar', 'Atom', 'kswap', 'ksubs2', 'ksubs3', 'cljstrJoin1', 'cljstrJoin2',  'kexData', 'restOf',
 ];

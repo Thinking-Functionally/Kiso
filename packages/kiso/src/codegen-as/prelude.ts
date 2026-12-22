@@ -6,6 +6,59 @@ import { readAllStr } from '../reader/reader.js';
 import { isCoreNs, publicNs, type Form } from '../reader/form.js';
 
 const PRELUDE = `
+(defn any? [x] true)
+(defn infinite? [x] (or (= x ##Inf) (= x ##-Inf)))
+(defn double? [x] (number? x))
+(defn int? [x] (and (integer? x) (<= -9007199254740991 x 9007199254740991)))
+(defn pos-int? [x] (and (int? x) (pos? x)))
+(defn neg-int? [x] (and (int? x) (neg? x)))
+(defn nat-int? [x] (and (int? x) (not (neg? x))))
+(defn ident? [x] (or (keyword? x) (symbol? x)))
+(defn simple-ident? [x] (and (ident? x) (nil? (namespace x))))
+(defn qualified-ident? [x] (and (ident? x) (some? (namespace x))))
+(defn simple-keyword? [x] (and (keyword? x) (nil? (namespace x))))
+(defn qualified-keyword? [x] (and (keyword? x) (some? (namespace x))))
+(defn simple-symbol? [x] (and (symbol? x) (nil? (namespace x))))
+(defn qualified-symbol? [x] (and (symbol? x) (some? (namespace x))))
+(defn keyword-identical? [a b] (and (keyword? a) (= a b)))
+(defn symbol-identical? [a b] (and (symbol? a) (= a b)))
+(defn list*
+  ([args] (seq args))
+  ([a args] (cons a (seq args)))
+  ([a b args] (cons a (cons b (seq args))))
+  ([a b c args] (cons a (cons b (cons c (seq args)))))
+  ([a b c d & more] (cons a (cons b (cons c (cons d (apply list* more)))))))
+(defn nthrest [coll n]
+  (loop [n n xs coll]
+    (if (and (pos? n) (seq xs)) (recur (dec n) (rest xs)) xs)))
+(defn tree-seq [branch? children root]
+  (kiso-tree-walk branch? children root))
+(defn kiso-tree-walk [branch? children node]
+  (lazy-seq
+   (cons node (when (branch? node)
+                (mapcat (fn [c] (kiso-tree-walk branch? children c)) (children node))))))
+(defn replace [smap coll]
+  (let [swap (fn [x] (if (contains? smap x) (get smap x) x))]
+    (if (vector? coll) (mapv swap coll) (map swap coll))))
+(defn replicate [n x] (take n (repeat x)))
+(defn splitv-at [n coll] [(vec (take n coll)) (drop n coll)])
+(defn partitionv
+  ([n coll] (map vec (partition n coll)))
+  ([n step coll] (map vec (partition n step coll)))
+  ([n step pad coll] (map vec (partition n step pad coll))))
+(defn partitionv-all
+  ([n coll] (map vec (partition-all n coll)))
+  ([n step coll] (map vec (partition-all n step coll))))
+(defn bounded-count [n coll]
+  (if (counted? coll)
+    (count coll)
+    (loop [i 0 s (seq coll)]
+      (if (and s (< i n)) (recur (inc i) (next s)) i))))
+(defn run! [proc coll] (loop [s (seq coll)] (when s (proc (first s)) (recur (next s)))))
+(defn update-keys [m f] (reduce (fn [acc k] (assoc acc (f k) (get m k))) {} (keys m)))
+(defn update-vals [m f] (reduce (fn [acc k] (assoc acc k (f (get m k)))) {} (keys m)))
+(defn random-sample [prob coll] (filter (fn [_] (< (rand) prob)) coll))
+(defn parse-boolean [s] (case s "true" true "false" false nil))
 (defn nnext [xs] (next (next xs)))
 (defn ffirst [xs] (first (first xs)))
 (defn fnext [xs] (first (next xs)))

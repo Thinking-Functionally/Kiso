@@ -1077,6 +1077,19 @@ export function isIndexed(v: Value): bool {
 export function isReversible(v: Value): bool {
   return isVector(v) || isSorted(v) || seqKind(v) == SEQ_INDEXED;
 }
+// js/isNaN coerces: nil, booleans and numeric strings are numbers
+export function kisNaN(v: Value): bool {
+  if (v instanceof Num) return isNaN(changetype<Num>(v).v);
+  if (v === NIL || v instanceof Bool) return false;
+  if (v instanceof Str) {
+    const t = changetype<Str>(v).v.trim();
+    return t.length > 0 && isNaN(F64.parseFloat(t));
+  }
+  return true;
+}
+export function isRecord(v: Value): bool {
+  return v instanceof Rec;
+}
 export function isSeqable(v: Value): bool {
   return v === NIL || v instanceof Str || v instanceof Arr || v instanceof Vec || v instanceof LazySeq ||
     v instanceof MapV || v instanceof SetV || v instanceof Rec;

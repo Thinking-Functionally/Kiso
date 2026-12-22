@@ -41,6 +41,24 @@ export const exprs = [
   '(apply bit-and [7 5 4])', '(map bit-set [0 0] [0 3])', '(map bit-clear [7] [0])', '(map bit-flip [7] [1])',
   '(map bit-test [5 5] [0 1])', '(map unsigned-bit-shift-right [-8] [28])', '(apply bit-and-not [15 1])',
   '(map bit-shift-left [1] [3])', '(map bit-shift-right [16] [2])',
+  // type predicates
+  ...['nil', '1', '-1', '0', '1.5', '##NaN', '##Inf', '"a"', ':a', ':n/a', "'a", "'n/a", '[1 2]', '{}'].flatMap((v) =>
+    ['any?', 'NaN?', 'infinite?', 'double?', 'ident?', 'simple-ident?', 'qualified-ident?', 'simple-keyword?',
+      'qualified-keyword?', 'simple-symbol?', 'qualified-symbol?', 'record?'].map((p) => `(${p} ${v})`)),
+  ...['nil', '1', '-1', '0', '1.5', '##Inf', '"a"'].flatMap((v) => ['int?', 'pos-int?', 'neg-int?', 'nat-int?'].map((p) => `(${p} ${v})`)),
+  '(map any? [1 nil])', '(filter ident? [1 :a \'b])', '(keyword-identical? :a :a)', '(keyword-identical? :a :b)',
+  "(symbol-identical? 'a 'a)",
+  // seq functions
+  '(list* [1 2])', '(list* 1 [2 3])', '(list* 1 2 [3])', '(list* 1 2 3 4 [5])', '(list* nil)', '(list* 1 nil)',
+  '(nthrest [1 2 3] 1)', '(nthrest [1 2 3] 0)', '(nthrest [1 2 3] 9)', '(nthrest nil 2)', '(take 2 (nthrest (range) 3))',
+  '(nthnext [1 2 3] 1)', '(nthnext [1 2 3] 9)', '(nthnext nil 0)',
+  '(tree-seq vector? seq [1 [2 [3]] 4])', '(replace {1 :a 2 :b} [1 2 3 1])', "(replace {1 :a} '(1 2))",
+  '(replace {1 nil} [1])', '(replicate 3 :x)', '(splitv-at 2 [1 2 3])', '(partitionv 2 [1 2 3])',
+  '(partitionv 2 1 [1 2 3])', '(partitionv 2 2 [0] [1 2 3])', '(partitionv-all 2 [1 2 3])',
+  '(bounded-count 2 [1 2 3])', '(bounded-count 2 (map inc [1 2 3]))', '(run! println [])', '(run! identity [1 2])',
+  "(update-keys {:a 1 :b 2} name)", '(update-vals {:a 1 :b 2} inc)', '(update-keys nil name)', '(update-vals {} inc)',
+  '(contains? #{1 2 3} (rand-nth [1 2 3]))', '(count (random-sample 1.0 [1 2 3]))', '(count (random-sample 0.0 [1 2 3]))',
+  '(map parse-boolean ["true" "false" "TRUE" ""])',
 ];
 
 export const call = (op, value) => op.replace(/%/g, value);

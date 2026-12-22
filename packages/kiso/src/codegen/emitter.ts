@@ -907,6 +907,11 @@ function nsToPath(currentNs: string, targetNs: string): string {
 // -- Runtime Import Collection --
 
 const RUNTIME_FUNCTIONS = new Set([
+  'any?', 'NaN?', 'infinite?', 'double?', 'int?', 'pos-int?', 'neg-int?', 'nat-int?', 'ident?', 'simple-ident?',
+  'qualified-ident?', 'simple-keyword?', 'qualified-keyword?', 'simple-symbol?', 'qualified-symbol?', 'record?',
+  'keyword-identical?', 'symbol-identical?', 'list*', 'nthrest', 'nthnext', 'tree-seq', 'replace', 'replicate',
+  'splitv-at', 'partitionv', 'partitionv-all', 'bounded-count', 'run!', 'update-keys', 'update-vals',
+  'random-sample', 'parse-boolean', 'rand-nth',
   'chan', 'buffer', 'dropping-buffer', 'sliding-buffer', 'take!', 'put!', 'close!', 'offer!', 'timeout', 'go-start', 'go-dispatch', 'go-alts',
   'atom', 'deref', 'reset!', 'swap!', 'isAtom',
   'cons', 'first', 'rest', 'count', 'list', 'seq', 'next',
