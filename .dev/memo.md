@@ -11,7 +11,8 @@ Session handover document. Read at session start.
 ## Current Task
 
 DONE (D88): first slice of `packages/stats` (CSV → `summary` → `lm` → SVG scatter plot), checked against R.
-Open: fix the two Kiso gaps listed under Workarounds in tracker.md (`filterv`, `keyword` on a keyword).
+The Kiso gaps it found (`filterv`, `keyword`) are fixed (D89–D100) and its workarounds are removed.
+Next for stats: a distribution interface (pdf, cdf, quantile, sampling), then GLM.
 
 Previous (D87): Conditional-let destructuring and `for`/`doseq` macro hygiene are fixed on JS and AS. Macro
 core references cannot be captured by same-named user locals, and AS lowering respects analyzed local/global
