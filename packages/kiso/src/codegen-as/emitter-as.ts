@@ -516,7 +516,7 @@ class Emitter {
       case 'self':
         return 'this';
       case 'global':
-        if (this.globals.has(v.name)) return `g_${mangle(v.name)}`;
+        if (this.isUserGlobal(v)) return `g_${mangle(v.name)}`;
         return this.coreFnValue(v.name);
       case 'field':
         return `s_.f_${mangle(v.name)}`;
@@ -615,8 +615,12 @@ class Emitter {
     return [`function ${fname}(x: Value): bool {`, `  return ${[...new Set(tests)].join(' || ')};`, '}'];
   }
 
+  private isUserGlobal(v: { name: string; injected?: boolean }): boolean {
+    return this.globals.has(v.name) && !(v.injected && (Object.hasOwn(CORE_OPS, v.name) || Object.hasOwn(ARRAY_OPS, v.name)));
+  }
+
   private coreOpFor(e: LExpr): { name: string; op: string } | null {
-    if (e.type === 'var' && e.kind === 'global' && !this.globals.has(e.name)) return { name: e.name, op: e.name };
+    if (e.type === 'var' && e.kind === 'global' && !this.isUserGlobal(e)) return { name: e.name, op: e.name };
     return null;
   }
 

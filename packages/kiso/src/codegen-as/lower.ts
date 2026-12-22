@@ -129,7 +129,7 @@ function expr(node: Node, out: LStmt[], ctx: Ctx): LExpr {
     case 'var-ref':
       return node.local
         ? ctx.fs.resolve(node.name)
-        : { type: 'var', name: node.name, kind: 'global' };
+        : { type: 'var', name: node.name, kind: 'global', injected: !node.written };
     case 'js-raw': {
       const rewritten = rewriteDotimesRaw(node.code);
       if (!rewritten) throw new Error(`js-raw is not supported in AssemblyScript: ${node.code}`);

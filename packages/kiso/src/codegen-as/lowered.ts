@@ -13,7 +13,8 @@ export type LVarKind =
   | 'field' // deftype/defrecord field, read from `this`
   | 'self'; // named fn referring to itself
 
-export type LVar = { type: 'var'; name: string; kind: LVarKind };
+/** `injected`: a global reference built by the compiler or a macro, so a core op wins over a same-named user `def`. */
+export type LVar = { type: 'var'; name: string; kind: LVarKind; injected?: boolean };
 
 export type LExpr =
   | { type: 'literal'; value: unknown; jsType: string }

@@ -45,7 +45,7 @@ export type KeywordNode = { type: 'keyword'; ns: string | null; name: string };
 export type VectorNode = { type: 'vector'; items: Node[] };
 export type MapNode = { type: 'map'; keys: Node[]; vals: Node[] };
 export type SetNode = { type: 'set'; items: Node[] };
-export type VarRefNode = { type: 'var-ref'; name: string; local: boolean };
+export type VarRefNode = { type: 'var-ref'; name: string; local: boolean; written?: boolean };
 export type InvokeNode = { type: 'invoke'; fn: Node; args: Node[] };
 
 export type IfNode = { type: 'if'; test: Node; then: Node; else: Node };

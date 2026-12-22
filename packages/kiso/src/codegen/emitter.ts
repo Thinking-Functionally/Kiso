@@ -29,7 +29,7 @@ type EmitCtx = {
   declared?: Set<string>; // module-level names already declared with `let`
   renames?: Map<string, string>; // in-scope local name → JS identifier (set when a binding shadows)
   valueDefs?: Set<string>; // munged top-level defs whose init is not a fn (may hold a map/vector/set used as IFn)
-  userDefs?: Set<string>; // munged top-level names defined by this module
+  ownNames?: Set<string>; // Clojure names this module defines or refers (unmunged: `+` must not match a user `add`)
   shadowNames?: Set<string>; // munged module-level names (user defs, runtime imports) a local must not shadow in its own init
 };
 
@@ -58,7 +58,7 @@ function scopeWith(ctx: EmitCtx, names: string[]): EmitCtx {
 function emitNode(node: Node, ctx: EmitCtx): string {
   switch (node.type) {
     case 'literal': return emitLiteral(node);
-    case 'keyword': return emitKeyword(node);
+    case 'keyword': return emitKeyword(node, ctx);
     case 'var-ref': {
       // js/Foo → Foo (JS global reference)
       if (node.name.startsWith('js/')) return node.name.slice(3);
@@ -90,16 +90,16 @@ function emitNode(node: Node, ctx: EmitCtx): string {
         if (renamed) return renamed;
       }
       const munged = munge(node.name);
-      if (!node.local && node.name === 'keyword' && !ctx.userDefs?.has(munged)) return 'keyword_of';
-      // Use aliased import for runtime functions that collide with user defs
-      if (!node.local && RUNTIME_FUNCTIONS.has(node.name) && ctx.runtimeAliases?.has(munged)) {
-        return ctx.runtimeAliases.get(munged)!;
+      if (!node.local && !(node.written && ctx.ownNames?.has(node.name))) {
+        if (node.name === 'keyword') return 'keyword_of';
+        // Use aliased import for runtime functions that collide with user defs
+        if (RUNTIME_FUNCTIONS.has(node.name)) return rt(ctx, munged);
       }
       return munged;
     }
-    case 'vector': return `vector(${node.items.map((n) => emitNode(n, ctx)).join(', ')})`;
+    case 'vector': return `${rt(ctx, 'vector')}(${node.items.map((n) => emitNode(n, ctx)).join(', ')})`;
     case 'map': return emitMap(node, ctx);
-    case 'set': return `hashSet(${node.items.map((n) => emitNode(n, ctx)).join(', ')})`;
+    case 'set': return `${rt(ctx, 'hashSet')}(${node.items.map((n) => emitNode(n, ctx)).join(', ')})`;
     case 'js-array': return `[${node.items.map((n: Node) => emitNode(n, ctx)).join(', ')}]`;
     case 'js-object': return `({${node.keys.map((k: string, i: number) => `${JSON.stringify(k)}: ${emitNode(node.vals[i]!, ctx)}`).join(', ')}})`;
     case 'invoke': return emitInvoke(node, ctx);
@@ -163,8 +163,16 @@ export function emitModuleWithMappings(nodes: Node[], hooks?: Map<string, Codege
   const nestedDefs = new Set<string>();
   for (const node of flat) if (node.type !== 'def') collectDefs(node, nestedDefs);
   for (const node of flat) if (node.type === 'def' && node.init) collectDefs(node.init, nestedDefs);
+  const ownNames = new Set<string>(nestedDefs);
+  for (const node of flat) {
+    if (node.type === 'def' || node.type === 'deftype' || node.type === 'defrecord') ownNames.add(node.name);
+  }
   const hoisted = [...nestedDefs].map(munge).filter((n) => !userDefs.has(n));
   for (const n of hoisted) userDefs.add(n);
+  // Names referred from other namespaces are claimed the same way as local defs
+  for (const node of flat) {
+    if (node.type === 'ns') for (const req of node.requires) for (const r of req.refers) if (!isMacro(r)) { userDefs.add(munge(r)); ownNames.add(r); }
+  }
 
   // Collect ns alias names (e.g. "str" from `:as str`) that will become `import * as str`
   const nsAliasNames = new Set<string>();
@@ -188,7 +196,7 @@ export function emitModuleWithMappings(nodes: Node[], hooks?: Map<string, Codege
   for (const node of nodes) {
     if (node.type === 'def' && node.init && node.init.type !== 'fn') valueDefs.add(munge(node.name));
   }
-  const ctx: EmitCtx = { loopBindings: null, nsAliases, indent: 0, hooks, runtimeAliases, autoImports, userDefs, shadowNames, declared, valueDefs };
+  const ctx: EmitCtx = { loopBindings: null, nsAliases, indent: 0, hooks, runtimeAliases, autoImports, ownNames, shadowNames, declared, valueDefs };
 
   // Extract the current ns name for resolving auto-import paths
   const currentNs = nodes.find(n => n.type === 'ns')?.name ?? '';
@@ -316,11 +324,16 @@ function emitLiteral(node: { value: unknown; jsType: string }): string {
   return String(node.value);
 }
 
-function emitKeyword(node: { ns: string | null; name: string }): string {
+/** The local binding of a runtime import: aliased when the module defines or refers the same name. */
+function rt(ctx: EmitCtx, name: string): string {
+  return ctx.runtimeAliases?.get(name) ?? name;
+}
+
+function emitKeyword(node: { ns: string | null; name: string }, ctx: EmitCtx): string {
   if (node.ns) {
-    return `keyword(${JSON.stringify(node.name)}, ${JSON.stringify(node.ns)})`;
+    return `${rt(ctx, 'keyword')}(${JSON.stringify(node.name)}, ${JSON.stringify(node.ns)})`;
   }
-  return `keyword(${JSON.stringify(node.name)})`;
+  return `${rt(ctx, 'keyword')}(${JSON.stringify(node.name)})`;
 }
 
 function emitMap(node: { keys: Node[]; vals: Node[] }, ctx: EmitCtx): string {
@@ -329,7 +342,7 @@ function emitMap(node: { keys: Node[]; vals: Node[] }, ctx: EmitCtx): string {
     kvs.push(emitNode(node.keys[i]!, ctx));
     kvs.push(emitNode(node.vals[i]!, ctx));
   }
-  return `hashMap(${kvs.join(', ')})`;
+  return `${rt(ctx, 'hashMap')}(${kvs.join(', ')})`;
 }
 
 function makeHelpers(ctx: EmitCtx): CodegenHelpers {
@@ -358,10 +371,10 @@ function emitInvoke(node: { fn: Node; args: Node[] }, ctx: EmitCtx): string {
   }
   // IFn dispatch: set/map/vector in fn position → invoke() wrapper
   if (node.fn.type === 'set' || node.fn.type === 'map' || node.fn.type === 'vector') {
-    return `invoke(${emitNode(node.fn, ctx)}, ${node.args.map((n) => emitNode(n, ctx)).join(', ')})`;
+    return `${rt(ctx, 'invoke')}(${emitNode(node.fn, ctx)}, ${node.args.map((n) => emitNode(n, ctx)).join(', ')})`;
   }
   // A local may hold a map/set/vector/keyword-like IFn; ifn() passes functions through
-  const callee = (node.fn.type === 'var-ref' && (node.fn.local || ctx.valueDefs?.has(munge(node.fn.name)))) || node.fn.type === 'invoke' ? `ifn(${emitNode(node.fn, ctx)})` : emitNode(node.fn, ctx);
+  const callee = (node.fn.type === 'var-ref' && (node.fn.local || ctx.valueDefs?.has(munge(node.fn.name)))) || node.fn.type === 'invoke' ? `${rt(ctx, 'ifn')}(${emitNode(node.fn, ctx)})` : emitNode(node.fn, ctx);
   return `${callee}(${node.args.map((n) => emitNode(n, ctx)).join(', ')})`;
 }
 
@@ -382,7 +395,7 @@ function emitIfChain(node: { test: Node; then: Node; else: Node }, ctx: EmitCtx)
   let cur: Node = node as unknown as Node;
   while (cur.type === 'if') {
     const ifNode = cur as unknown as { test: Node; then: Node; else: Node };
-    lines.push(`${i}if (truthy(${emitNode(ifNode.test, inner)})) return ${emitNode(ifNode.then, inner)};`);
+    lines.push(`${i}if (${rt(ctx, 'truthy')}(${emitNode(ifNode.test, inner)})) return ${emitNode(ifNode.then, inner)};`);
     cur = ifNode.else;
   }
   lines.push(`${i}return ${emitNode(cur, inner)};`);
@@ -400,7 +413,7 @@ function emitIf(node: { test: Node; then: Node; else: Node }, ctx: EmitCtx): str
   const then = emitNode(node.then, inner);
   const els = emitNode(node.else, inner);
   const i = ind(inner);
-  return `(truthy(${test})\n${i}? ${then}\n${i}: ${els})`;
+  return `(${rt(ctx, 'truthy')}(${test})\n${i}? ${then}\n${i}: ${els})`;
 }
 
 function emitCase(node: CaseNode, ctx: EmitCtx): string {
@@ -479,7 +492,7 @@ function emitFn(node: { name: string | null; arities: FnArity[] }, outerCtx: Emi
     const body = emitFnBody(arity.body, ctx, bi);
     if (arity.restParam) {
       const rp = munge(arity.restParam);
-      return `${ci}default: {\n${bi}let [${params}${params ? ', ' : ''}...${rp}] = __args;\n${bi}${rp} = restArgs(${rp});\n${bi}${body}\n${ci}}`;
+      return `${ci}default: {\n${bi}let [${params}${params ? ', ' : ''}...${rp}] = __args;\n${bi}${rp} = ${rt(outerCtx, 'restArgs')}(${rp});\n${bi}${body}\n${ci}}`;
     }
     return `${ci}case ${n}: {\n${bi}let [${params}] = __args;\n${bi}${body}\n${ci}}`;
   }).join('\n');
@@ -512,7 +525,7 @@ function emitSingleArity(name: string, arity: FnArity, outerCtx: EmitCtx): strin
   const inner = deeper(outerCtx);
   const ctx: EmitCtx = { ...scopeWith(inner, [...arity.params, ...(arity.restParam ? [arity.restParam] : [])]), loopBindings: arity.params };
   const body = emitFnBody(arity.body, ctx, ind(inner));
-  const restInit = arity.restParam ? `${munge(arity.restParam)} = restArgs(${munge(arity.restParam)});\n${ind(inner)}` : '';
+  const restInit = arity.restParam ? `${munge(arity.restParam)} = ${rt(outerCtx, 'restArgs')}(${munge(arity.restParam)});\n${ind(inner)}` : '';
   return `function ${name}(${params.join(', ')}) {\n${ind(inner)}${restInit}${body}\n${ind(outerCtx)}}`;
 }
 
@@ -568,7 +581,7 @@ function emitDefrecord(node: DefrecordNode, ctx: EmitCtx): string {
   }
   const factoryName = `_to_${name}`;
   const mapFactoryName = `map_to_${name}`;
-  const mapFactoryParams = fields.map((f) => `keyword("${f}")`);
+  const mapFactoryParams = fields.map((f) => `${rt(ctx, 'keyword')}("${f}")`);
   const mapFactoryBody = fields.map((_f, idx) => `m.get(${mapFactoryParams[idx]})`).join(', ');
 
   return [
@@ -668,7 +681,7 @@ function emitStmt(node: Node, ctx: EmitCtx): string {
     const test = emitNode(node.test, ctx);
     const thenStmt = emitStmt(node.then, inner);
     const elseStmt = emitStmt(node.else, inner);
-    return `if (truthy(${test})) {\n${ii}${thenStmt}\n${i}} else {\n${ii}${elseStmt}\n${i}}`;
+    return `if (${rt(ctx, 'truthy')}(${test})) {\n${ii}${thenStmt}\n${i}} else {\n${ii}${elseStmt}\n${i}}`;
   }
   if (node.type === 'recur') {
     return emitRecurStmt(node, ctx);

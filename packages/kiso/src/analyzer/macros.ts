@@ -934,7 +934,7 @@ defmacro('for', (items, form) => {
     makeList([
       sym('do'),
       loop,
-      makeList([sym('js*'), makeStr(`vector(...${(resultSym.data as { name: string }).name})`)]),
+      makeList([coreSym('vec'), makeList([sym('js*'), makeStr((resultSym.data as { name: string }).name)])]),
     ]),
   ], ...loc(form));
 });

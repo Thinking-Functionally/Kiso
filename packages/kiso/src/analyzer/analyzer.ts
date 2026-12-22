@@ -96,7 +96,8 @@ export class Analyzer {
       return { type: 'var-ref', name: form.data.name, local: false };
     }
     const name = form.data.ns ? `${form.data.ns}/${form.data.name}` : form.data.name;
-    return { type: 'var-ref', name, local: isLocal(scope, name) };
+    // `written`: the symbol comes from source text (macro-built symbols carry no location), so a user `def` may claim it.
+    return { type: 'var-ref', name, local: isLocal(scope, name), written: form.data.ns === null && form.line > 0 };
   }
 
   private analyzeMapLiteral(form: Form, scope: Scope): Node {
@@ -117,7 +118,7 @@ export class Analyzer {
     const items = form.data.items;
     if (items.length === 0) {
       // () is an empty list (not nil)
-      const head: Form = { ...form, data: { type: 'symbol', ns: null, name: 'list' } } as Form;
+      const head: Form = { ...form, data: { type: 'symbol', ns: 'kiso.core', name: 'list' } } as Form;
       return this.analyzeList({ ...form, data: { type: 'list', items: [head] } } as Form, scope);
     }
 
