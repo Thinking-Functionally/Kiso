@@ -451,6 +451,8 @@ on renderFn return type: function → bind() handles reactivity, plain hiccup �
 
 ## Workarounds (Platform Constraints)
 
+- **Missing `filterv`**: Kiso has no `filterv`; `packages/stats` uses `(vec (filter ...))`.
+- **`keyword` rejects keywords**: `(keyword :a)` throws on JS; `packages/stats` guards with `keyword?`.
 - **defc names require hyphen**: Custom Element names require a hyphen (web standard). `(defc counter ...)` fails — use `(defc sample-counter ...)`.
 - **Shadow DOM isolates querySelector**: Elements inside `defc` components are invisible to `document.querySelector`. Use plain DOM for shell, su for demos.
 
@@ -547,3 +549,4 @@ and compile during build (requires self-hosted compilation / namespace loading i
 - D85: upgrade AssemblyScript 0.28.20 → 0.28.21 (patch fixes ASI behavior to align with TypeScript). Kiso dev/peer ranges and all tracked consumer lockfiles are aligned; Jane Street's explicit pin is updated too. AS baseline 290/290, full suite 1240 + su 119, typecheck, and build pass.
 - D86: fix `if-let`, `when-let`, `if-some`, and `when-some` with destructuring bindings. Each macro now evaluates its initializer once into a fresh temp, tests the temp, and binds/destructures only in the selected branch on both JS and AS. Regression: `conditional_let_destructure_test.cljs`.
 - D87: make `for`/`doseq` macro-injected runtime calls hygienic. Macro core refs use the internal `kiso.core/...` namespace and the analyzer resolves them as non-local. AS lowering now honors `VarRef.local` instead of re-resolving a global by name against user locals. Regression covers shadowing `seq`, `first`, and `next` on JS and AS.
+- D88: `packages/stats` (private) starts an R-like statistical environment, using Incanter as an API reference only (no code ported; it is EPL-1.0). Numeric core is f64 (`Float64Array`) with jax-js reserved as a later accelerator, since jax arrays need manual disposal and WebGPU has no f64. Least squares is rank-aware Householder QR, not normal equations. Datasets are maps of vectors where `nil` is NA, distinct from `NaN`. Formulas are strings or maps because the reader treats `~` as unquote. Plots are data, rendered to SVG. Interactivity is Vite HMR for now (no REPL). Also fixed: nested `dotimes` on JS read the outer loop's limit, because `js*` strings bypass scope renaming.

@@ -10,7 +10,10 @@ Session handover document. Read at session start.
 
 ## Current Task
 
-DONE (D87): Conditional-let destructuring and `for`/`doseq` macro hygiene are fixed on JS and AS. Macro
+DONE (D88): first slice of `packages/stats` (CSV → `summary` → `lm` → SVG scatter plot), checked against R.
+Open: fix the two Kiso gaps listed under Workarounds in tracker.md (`filterv`, `keyword` on a keyword).
+
+Previous (D87): Conditional-let destructuring and `for`/`doseq` macro hygiene are fixed on JS and AS. Macro
 core references cannot be captured by same-named user locals, and AS lowering respects analyzed local/global
 resolution. Full Kiso/su tests, typecheck, and build pass.
 
