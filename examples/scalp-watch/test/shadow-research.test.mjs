@@ -94,6 +94,7 @@ test('shadow modules can be enabled independently', () => {
     'entry-confirmation': false,
     'index-regime-exits': false,
     'baseline-improvements': false,
+    'baseline-tail-close': false,
   });
 });
 
@@ -532,6 +533,54 @@ test('baseline improvements filter cost-inefficient risk without mutating baseli
   )));
   assert.equal(result.baseline.totalR, 0);
   assert.equal(positions.length, 2);
+});
+
+test('baseline tail-close research exits at the last completed bar before cutoff', () => {
+  const dataset = {
+    symbol: 'BE.US',
+    day: '2026-12-21',
+    bars: [
+      { minute: 600, open: 100, high: 100.5, low: 99.5, close: 100, volume: 10 },
+      { minute: 949, open: 100, high: 101, low: 99, close: 101, volume: 10 },
+      { minute: 950, open: 101, high: 102, low: 100, close: 100.5, volume: 10 },
+    ],
+  };
+  const result = shadowResearch({
+    datasets: [dataset],
+    baseline: {
+      positions: [{
+        day: '2026-12-21',
+        reason: 'close',
+        r: 0.5,
+        signal: {
+          symbol: 'BE.US',
+          side: 'long',
+          minute: 600,
+          price: 100,
+          stop: 98,
+          target: 110,
+          risk: 2,
+        },
+      }],
+    },
+    options: {
+      shadowResearch: {
+        parity: false, costs: false, 'reference-orb': false,
+        statistics: false, 'early-close': false, optimization: false,
+        'paper-findings': false, 'fixed-index-microstructure': false,
+        'dynamic-exits': false, 'entry-confirmation': false,
+        'index-regime-exits': false, 'baseline-improvements': false,
+        'baseline-tail-close': true,
+      },
+    },
+  });
+
+  const at950 = result.baselineTailClose.variants
+    .find((variant) => variant.closeMinute === 950);
+  assert.equal(at950.positions[0].exitMinute, 950);
+  assert.equal(at950.positions[0].exitPrice, 100.5);
+  assert.equal(at950.positions[0].reason, 'early-close');
+  assert.equal(result.baseline.totalR, 0);
 });
 
 test('baseline improvements keep eager risk bindings across a large batch', () => {

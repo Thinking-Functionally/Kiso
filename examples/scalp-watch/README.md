@@ -301,6 +301,12 @@ drawdown and symbol/day cohorts. The strict regime gates reject missing
 point-in-time index bars rather than treating absence as confirmation.
 Nothing in this module changes the production baseline or opens paper trades.
 
+The `baseline-tail-close` Kiso research module evaluates production ORB exits at
+15:45, 15:50, 15:55 and 16:00 using the last completed bar available at each
+cutoff. Stop/target rules remain unchanged, and missing candles do not get
+invented or forward-filled. It is research-only; production close remains
+16:00 unless this module passes cost and walk-forward evidence.
+
 The tests compile the Kiso strategy, run it through the JavaScript backend, bundle
 the Worker, and execute it inside real Miniflare/workerd. They verify strategy edge
 cases, body and symbol validation, secret redaction, admin notification auth,

@@ -3,7 +3,7 @@
 (def default-cost-bps [0 2 5 10 20])
 (def default-reference-targets [2 5 10])
 (def default-early-closes {"2026-11-27" 780})
-(def module-names ["parity" "costs" "reference-orb" "statistics" "early-close" "optimization" "paper-findings" "fixed-index-microstructure" "dynamic-exits" "entry-confirmation" "index-regime-exits" "baseline-improvements"])
+(def module-names ["parity" "costs" "reference-orb" "statistics" "early-close" "optimization" "paper-findings" "fixed-index-microstructure" "dynamic-exits" "entry-confirmation" "index-regime-exits" "baseline-improvements" "baseline-tail-close"])
 
 (defn finite-number? [value]
   (and (number? value)
@@ -50,11 +50,13 @@
                                         "entry-confirmation" :entryConfirmation
                                         "index-regime-exits" :indexRegimeExits
                                         "baseline-improvements" :baselineImprovements
+                                        "baseline-tail-close" :baselineTailClose
                                         (keyword module-name))
                             default-value (and (not= module-name "dynamic-exits")
                                                (not= module-name "entry-confirmation")
                                                (not= module-name "index-regime-exits")
-                                               (not= module-name "baseline-improvements"))
+                                               (not= module-name "baseline-improvements")
+                                               (not= module-name "baseline-tail-close"))
                             value (get enabled (keyword module-name)
                                        (get enabled camel-key default-value))]
                         (if (boolean? value) value default-value))))
@@ -1397,6 +1399,62 @@
       []
       ["all" "long" "short"])}))
 
+(def baseline-tail-close-minutes [945 950 955 960])
+
+(defn tail-close-result [position dataset close-minute]
+  (let [signal (:signal position)
+        direction (if (= (:side signal) "long") 1 -1)
+        entry (:price signal)
+        risk (:risk signal)
+        bars (vec (filter #(and (> (:minute %) (:minute signal))
+                                (<= (:minute %) close-minute))
+                          (sort-by :minute (:bars dataset))))]
+    (loop [remaining bars]
+      (if-let [bar (first remaining)]
+        (let [stop-hit? (if (= direction 1)
+                          (<= (:low bar) (:stop signal))
+                          (>= (:high bar) (:stop signal)))
+              target-hit? (if (= direction 1)
+                            (>= (:high bar) (:target signal))
+                            (<= (:low bar) (:target signal)))]
+          (cond
+            stop-hit?
+            (assoc position :exitPrice (:stop signal)
+                   :exitMinute (:minute bar) :reason "stop" :r -1)
+
+            target-hit?
+            (assoc position :exitPrice (:target signal)
+                   :exitMinute (:minute bar) :reason "target" :r 2)
+
+            :else (recur (next remaining))))
+        (when-let [last-bar (last bars)]
+          (let [exit-price (:close last-bar)]
+            (assoc position :exitPrice exit-price
+                   :exitMinute (:minute last-bar)
+                   :reason "early-close"
+                   :r (/ (* direction (- exit-price entry)) risk))))))))
+
+(defn baseline-tail-close [positions datasets config]
+  (let [lookup (dataset-index datasets)]
+    {:closeMinutes baseline-tail-close-minutes
+     :variants
+     (mapv
+      (fn [close-minute]
+        (let [selected
+              (vec
+               (keep (fn [position]
+                       (when-let [dataset
+                                  (get lookup [(signal-metric position :symbol)
+                                               (position-day position)])]
+                         (tail-close-result position dataset close-minute)))
+                     positions))]
+          {:closeMinute close-minute
+           :gross (summarize-positions selected)
+           :costs (cost-summary selected config)
+           :walkForward (rolling-validation (vec (apply-cost selected 2)))
+           :positions selected}))
+      baseline-tail-close-minutes)}))
+
 (defn enabled? [config module-name]
   (get-in config [:enabled module-name] true))
 
@@ -1459,6 +1517,9 @@
       (enabled? config "baseline-improvements")
       (assoc :baselineImprovements
              (baseline-improvements positions datasets config))
+
+      (enabled? config "baseline-tail-close")
+      (assoc :baselineTailClose (baseline-tail-close positions datasets config))
 
       (enabled? config "early-close")
       (assoc :earlyClose
