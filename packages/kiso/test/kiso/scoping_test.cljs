@@ -33,6 +33,13 @@
 (deftest math-static-calls
   (is (= 3 (Math/abs -3))))
 
+(deftest nested-dotimes-uses-its-own-limit
+  (let [seen (atom [])]
+    (dotimes [i 2]
+      (dotimes [j 3]
+        (swap! seen conj [i j])))
+    (is (= [[0 0] [0 1] [0 2] [1 0] [1 1] [1 2]] @seen))))
+
 (def ifn-v [10 20])
 
 (deftest ifn-call-positions

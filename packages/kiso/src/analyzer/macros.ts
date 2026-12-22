@@ -1018,8 +1018,12 @@ defmacro('dotimes', (items, form) => {
   const name = nth(bindings.data.items, 0);
   const count = nth(bindings.data.items, 1);
   const body = items.slice(2);
-  const limitSym = sym('dt__limit');
-  const iSym = sym('dt__i');
+  // Names are unique per expansion because js* strings are invisible to scope renaming.
+  const id = ++gensymCounter;
+  const limit = `dt__limit__${id}`;
+  const index = `dt__i__${id}`;
+  const limitSym = sym(limit);
+  const iSym = sym(index);
   return makeList([
     sym('let*'),
     makeVector([limitSym, count]),
@@ -1028,12 +1032,12 @@ defmacro('dotimes', (items, form) => {
       makeVector([iSym, { data: { type: 'integer', value: 0 }, line: 0, col: 0 } as Form]),
       makeList([
         sym('if'),
-        makeList([sym('js*'), makeStr('dt__i < dt__limit')]),
+        makeList([sym('js*'), makeStr(`${index} < ${limit}`)]),
         makeList([
           sym('let*'),
           makeVector([name, iSym]),
           makeList([sym('do'), ...body,
-            makeList([sym('recur'), makeList([sym('js*'), makeStr('dt__i + 1')])])]),
+            makeList([sym('recur'), makeList([sym('js*'), makeStr(`${index} + 1`)])])]),
         ]),
         makeNil(),
       ]),
