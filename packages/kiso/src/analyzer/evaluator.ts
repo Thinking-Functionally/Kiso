@@ -17,6 +17,14 @@ export function makeEnv(parent: Env | null = null): Env {
   return { bindings: new Map(), parent };
 }
 
+function requiredString(f: Form): string {
+  if (f.data.type !== 'string') throw new Error('expected a string');
+  return f.data.value;
+}
+function optionalString(f: Form): string | null {
+  return f.data.type === 'nil' ? null : requiredString(f);
+}
+
 function envGet(env: Env, name: string): Form | undefined {
   const val = env.bindings.get(name);
   if (val !== undefined) return val;
@@ -449,22 +457,22 @@ export class MacroEvaluator {
 
     // Symbol/keyword operations
     set('symbol', (...args) => {
-      if (args.length === 1) {
-        const a = args[0]!;
-        if (a.data.type === 'string') return makeSymbol(null, a.data.value);
-        if (a.data.type === 'symbol') return a;
-        throw new Error('symbol requires a string');
-      }
-      return makeSymbol(args[0]!.data.type === 'string' ? args[0]!.data.value : null, (args[1]!.data as any).value);
+      if (args.length === 2) return makeSymbol(optionalString(args[0]!), requiredString(args[1]!));
+      const d = args[0]!.data;
+      if (d.type === 'symbol') return args[0]!;
+      if (d.type === 'keyword') return makeSymbol(d.ns, d.name);
+      const s = requiredString(args[0]!);
+      const i = s.indexOf('/');
+      return i > 0 && i < s.length - 1 ? makeSymbol(s.slice(0, i), s.slice(i + 1)) : makeSymbol(null, s);
     });
     set('keyword', (...args) => {
-      if (args.length === 1) {
-        const a = args[0]!;
-        if (a.data.type === 'string') return makeKeyword(null, a.data.value);
-        if (a.data.type === 'keyword') return a;
-        throw new Error('keyword requires a string');
-      }
-      return makeKeyword(args[0]!.data.type === 'string' ? args[0]!.data.value : null, (args[1]!.data as any).value);
+      if (args.length === 2) return makeKeyword(optionalString(args[0]!), requiredString(args[1]!));
+      const d = args[0]!.data;
+      if (d.type === 'keyword') return args[0]!;
+      if (d.type === 'symbol') return makeKeyword(d.ns, d.name);
+      if (d.type !== 'string') return makeNil();
+      const i = d.value.indexOf('/');
+      return i > 0 ? makeKeyword(d.value.slice(0, i), d.value.slice(i + 1)) : makeKeyword(null, d.value);
     });
     set('name', (a) => {
       const d = a!.data;
