@@ -83,6 +83,13 @@ describe('lm', () => {
       0.00488399681651703, 0.00214274163161676, 0.226073200069373, 0.455478499142214], 1e-7);
   });
 
+  it('labels namespaced column keywords with their full name', () => {
+    const ds = read_csv('y,a/x,b/x,c/g\n1,1,2,p\n3,2,1,q\n4,3,5,p\n8,4,4,q\n7,5,7,p\n');
+    const terms = vector(keyword('x', 'a'), keyword('x', 'b'), keyword('g', 'c'));
+    const m = fit(hash_map(keyword('response'), keyword('y'), keyword('terms'), terms), ds);
+    expect(field(m, 'term')).toEqual(['(Intercept)', 'a/x', 'b/x', 'c/gq']);
+  });
+
   it('marks aliased terms and rejects input it cannot model', () => {
     const ds = read_csv('y,x,z,s,one,bad\n1,1,2,a,k,1\n3,2,4,b,k,Inf\n2,3,6,a,k,3\n5,4,8,b,k,4\n');
     expect(Number.isNaN(fit('y ~ x + z', ds).coefficients[2].estimate)).toBe(true);

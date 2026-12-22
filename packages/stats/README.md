@@ -43,6 +43,8 @@ because the Clojure reader reads it as unquote.
 - Text columns are treatment-coded with the first level, in code-unit order, as
   the reference.
 - Aliased coefficients are `NaN` (R prints `NA`).
+- A CSV header is used whole as the column name, so `km/h` is `:km/h`. Labels
+  and term names show the full name, including any namespace.
 
 ## Development
 

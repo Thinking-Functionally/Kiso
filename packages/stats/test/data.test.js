@@ -1,6 +1,6 @@
 // Quantiles and means come from R 4.6.2.
 import { describe, expect, it } from 'vitest';
-import { clj_to_js, keyword, vector } from '@thinking-functionally/kiso/runtime';
+import { clj_to_js, get, keyword, name, nth, vector } from '@thinking-functionally/kiso/runtime';
 import { column, dataset, ncol, nrow, read_csv, summary } from '../src/stats/data.cljs';
 
 const col = (ds, name) => clj_to_js(column(ds, keyword(name)));
@@ -34,6 +34,16 @@ describe('read-csv', () => {
     expect(() => read_csv('a,b\n1\n')).toThrow(/row 2/);
     expect(() => read_csv('a,a\n1,2\n')).toThrow(/duplicate/);
     expect(() => read_csv('a\n"1\n')).toThrow(/quote/);
+  });
+});
+
+describe('column names', () => {
+  it('keeps a CSV header containing a slash as the whole name', () => {
+    const ds = read_csv('km/h,a/\n1,2\n');
+    const names = clj_to_js(summary(ds)).map((s) => s.name);
+    expect(names).toEqual(['km/h', 'a/']);
+    expect(name(get(nth(summary(ds), 0), keyword('name')))).toBe('km/h');
+    expect(clj_to_js(column(ds, keyword('h', 'km')))).toEqual([1]);
   });
 });
 

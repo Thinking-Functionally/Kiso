@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clj_to_js, hash_map, keyword } from '@thinking-functionally/kiso/runtime';
+import { clj_to_js, hash_map, keyword, vector } from '@thinking-functionally/kiso/runtime';
 import { read_csv } from '../src/stats/data.cljs';
 import { lm } from '../src/stats/model.cljs';
 import { add_fit, render_svg, scatter, ticks } from '../src/stats/plot.cljs';
@@ -26,6 +26,16 @@ describe('plot', () => {
     expect(spec.layers[1].slope).toBeCloseTo(2, 10);
     expect(() => add_fit(scatter(data, x, y), lm(data, 'y ~ x + z'))).toThrow(/one numeric/);
     expect(() => add_fit(scatter(data, x, y), lm(data, 'y ~ z'))).toThrow(/one numeric/);
+  });
+
+  it('labels namespaced column keywords with their full name', () => {
+    const data = read_csv('km/h,l/km\n1,3\n2,5\n3,7\n');
+    const speed = keyword('h', 'km');
+    const use = keyword('km', 'l');
+    const formula = hash_map(keyword('response'), use, keyword('terms'), vector(speed));
+    const spec = clj_to_js(add_fit(scatter(data, speed, use), lm(data, formula)));
+    expect([spec['x-label'], spec['y-label']]).toEqual(['km/h', 'l/km']);
+    expect(spec.layers[1].slope).toBeCloseTo(2, 10);
   });
 
   it('chooses round tick values', () => {

@@ -13,7 +13,7 @@
 (defn- numeric-column [ds column-name]
   (let [values (data/column ds column-name)]
     (when-not (every? (fn [v] (or (nil? v) (number? v))) values)
-      (fail (str (name column-name) " must be numeric")))
+      (fail (str (data/label column-name) " must be numeric")))
     values))
 
 (defn scatter
@@ -21,15 +21,15 @@
   left out. Options: :title :x-label :y-label :width :height."
   ([ds x y] (scatter ds x y {}))
   ([ds x y options]
-   (let [points (vec (filter (fn [p] (and (finite? (first p)) (finite? (second p))))
-                             (map vector (numeric-column ds x) (numeric-column ds y))))]
+   (let [points (filterv (fn [p] (and (finite? (first p)) (finite? (second p))))
+                         (map vector (numeric-column ds x) (numeric-column ds y)))]
      (when (empty? points)
        (fail "no points to plot"))
      (merge {:width 640
              :height 420
              :title ""
-             :x-label (name x)
-             :y-label (name y)}
+             :x-label (data/label x)
+             :y-label (data/label y)}
             options
             {:x x
              :y y
@@ -44,7 +44,7 @@
         slope (last coefficients)]
     (when-not (and (= (:terms model) [(:x plot)])
                    (= (:response model) (:y plot))
-                   (= (:term slope) (name (:x plot))))
+                   (= (:term slope) (data/label (:x plot))))
       (fail "add-fit needs a model of the plotted columns with one numeric predictor"))
     (assoc plot :layers
            (conj (:layers plot)

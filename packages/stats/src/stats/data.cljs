@@ -6,6 +6,11 @@
 (defn- fail [message]
   (throw (ex-info message {})))
 
+(defn label
+  "Display text for a column name, including any namespace (:km/h is \"km/h\")."
+  [column-name]
+  (subs (str column-name) 1))
+
 (defn dataset
   "Build a dataset from [name values] pairs, keeping their order."
   [pairs]
@@ -88,7 +93,7 @@
       (when (not= (count (nth body i)) width)
         (fail (str "row " (+ i 2) " has " (count (nth body i)) " cells, expected " width))))
     (dataset (mapv (fn [j]
-                     [(keyword (nth header j))
+                     [(keyword nil (nth header j))
                       (infer-column (mapv (fn [row] (nth row j)) body))])
                    (range width)))))
 
@@ -125,7 +130,7 @@
        :max (quantile-sorted xs 1)})))
 
 (defn- column-summary [column-name values]
-  (let [present (vec (filter some? values))
+  (let [present (filterv some? values)
         base {:name column-name
               :n (count present)
               :na (- (count values) (count present))}]

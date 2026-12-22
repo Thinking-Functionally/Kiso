@@ -24,15 +24,11 @@
      :terms (vec (map keyword (filter (fn [token] (and (not= token "0") (not= token "1"))) tokens)))
      :intercept (not (some (fn [token] (= token "0")) tokens))}))
 
-;; Kiso's `keyword` throws when given a keyword.
-(defn- as-keyword [x]
-  (if (keyword? x) x (keyword x)))
-
 (defn- normalize-formula [formula]
   (if (string? formula)
     (parse-formula formula)
-    {:response (as-keyword (:response formula))
-     :terms (vec (map as-keyword (:terms formula)))
+    {:response (keyword (:response formula))
+     :terms (vec (map keyword (:terms formula)))
      :intercept (not (false? (:intercept formula)))}))
 
 (defn- numeric? [values]
@@ -43,7 +39,7 @@
     (dotimes [i (count values)]
       (let [v (nth values i)]
         (when-not (js/Number.isFinite v)
-          (fail (str (name column-name) " has a value that is not finite")))
+          (fail (str (data/label column-name) " has a value that is not finite")))
         (aset out i v)))
     out))
 
@@ -58,11 +54,11 @@
   treatment dummy per level, leaving out the first unless full? is true."
   [values column-name full?]
   (if (numeric? values)
-    [[(name column-name) (finite-array values column-name)]]
+    [[(data/label column-name) (finite-array values column-name)]]
     (let [levels (vec (sort (distinct values)))]
       (when (< (count levels) 2)
-        (fail (str (name column-name) " needs at least 2 levels")))
-      (vec (map (fn [level] [(str (name column-name) level) (indicator values level)])
+        (fail (str (data/label column-name) " needs at least 2 levels")))
+      (vec (map (fn [level] [(str (data/label column-name) level) (indicator values level)])
                 (if full? levels (rest levels)))))))
 
 (defn- design
@@ -96,8 +92,8 @@
   (let [{:keys [response terms intercept]} (normalize-formula formula)
         used (vec (map (fn [column-name] [column-name (data/column ds column-name)])
                        (cons response terms)))
-        rows (vec (filter (fn [i] (every? (fn [pair] (some? (nth (second pair) i))) used))
-                          (range (data/nrow ds))))
+        rows (filterv (fn [i] (every? (fn [pair] (some? (nth (second pair) i))) used))
+                      (range (data/nrow ds)))
         n (count rows)
         _ (when (zero? n)
             (fail "no complete rows"))
@@ -105,7 +101,7 @@
                     (let [values (data/column ds column-name)]
                       (vec (map (fn [i] (nth values i)) rows))))
         _ (when-not (numeric? (values-of response))
-            (fail (str "response " (name response) " must be numeric")))
+            (fail (str "response " (data/label response) " must be numeric")))
         y (finite-array (values-of response) response)
         columns (design values-of terms intercept n)
         [beta unscaled residuals rank] (linalg/least-squares (map second columns) y)
