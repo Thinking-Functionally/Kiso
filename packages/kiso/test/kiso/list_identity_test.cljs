@@ -70,3 +70,11 @@
   (is (list? (range 0)))
   (is (list? (sort [])))
   (is (= :list (kind (range 0)))))
+
+(deftest eager-seqs-are-still-counted
+  (is (counted? (range 3)))
+  (is (counted? (sort [2 1])))
+  (is (counted? '(1)))
+  (is (counted? (rest '(1 2))))
+  (is (counted? [1]))
+  (is (not (counted? (map inc [1])))))

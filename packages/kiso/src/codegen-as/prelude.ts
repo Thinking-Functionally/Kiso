@@ -154,7 +154,6 @@ const PRELUDE = `
 (defn print-str [& xs] (apply str (interpose " " (map str xs))))
 (defn associative? [x] (or (map? x) (vector? x)))
 (defn ifn? [x] (or (fn? x) (keyword? x) (symbol? x) (map? x) (set? x) (vector? x)))
-(defn counted? [x] (or (vector? x) (map? x) (set? x) (list? x)))
 (defn reversible? [x] (vector? x))
 (defn comparator [pred] (fn [a b] (cond (pred a b) -1 (pred b a) 1 :else 0)))
 (defn rand ([] (/ (rand-int 1073741824) 1073741824)) ([n] (* n (rand))))

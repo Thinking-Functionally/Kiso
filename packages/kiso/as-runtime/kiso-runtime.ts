@@ -1006,6 +1006,9 @@ export function isList(v: Value): bool {
   if (v instanceof ArrSeq) return changetype<ArrSeq>(v).plist;
   return v instanceof ConsSeq && changetype<ConsSeq>(v).plist;
 }
+export function isCounted(v: Value): bool {
+  return v instanceof Vec || isMap(v) || isSet(v) || isList(v);
+}
 export function isSeq(v: Value): bool {
   return (v instanceof Vec && changetype<Vec>(v).list) || v instanceof LazySeq;
 }
