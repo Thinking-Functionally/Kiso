@@ -34,9 +34,20 @@ function computeSymbolHash(name: string, ns: string | null): number {
   return h;
 }
 
-/** Create a new symbol (not interned): `(symbol name)` or `(symbol ns name)`. */
-export function symbol(nsOrName: string, name?: string): Sym {
-  return name === undefined ? new Sym(nsOrName, null) : new Sym(name, nsOrName);
+// Checked by tag: keyword.ts imports this module, so it cannot be imported back.
+const KW_TAG = Symbol.for('kiso.keyword');
+
+/** ClojureScript `symbol`: `(symbol x)` or `(symbol ns name)`. Symbols are not interned. */
+export function symbol(nsOrName: unknown, name?: string): Sym {
+  if (name !== undefined) return new Sym(name, (nsOrName as string | null) ?? null);
+  if (nsOrName instanceof Sym) return nsOrName;
+  if (typeof nsOrName === 'function') {
+    const kw = nsOrName as unknown as { _tag: symbol; ns: string | null; name: string };
+    if (kw._tag === KW_TAG) return new Sym(kw.name, kw.ns);
+  }
+  const s = nsOrName as string;
+  const i = s.indexOf('/');
+  return i > 0 && i < s.length - 1 ? new Sym(s.slice(i + 1), s.slice(0, i)) : new Sym(s, null);
 }
 
 export function isSymbol(x: unknown): x is Sym {

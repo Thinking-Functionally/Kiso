@@ -2609,6 +2609,10 @@ export function kceil(a: Value): Value {
 
 export function ksymbol1(v: Value): Value {
   if (v instanceof Sym) return v;
+  if (v instanceof Kw) {
+    const k = changetype<Kw>(v);
+    return new Sym(k.ns, k.name);
+  }
   const t = strOf(v);
   const i = t.indexOf("/");
   return i > 0 && i < t.length - 1 ? new Sym(t.substring(0, i), t.substring(i + 1)) : new Sym("", t);
