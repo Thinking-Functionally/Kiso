@@ -59,6 +59,31 @@ export const exprs = [
   "(update-keys {:a 1 :b 2} name)", '(update-vals {:a 1 :b 2} inc)', '(update-keys nil name)', '(update-vals {} inc)',
   '(contains? #{1 2 3} (rand-nth [1 2 3]))', '(count (random-sample 1.0 [1 2 3]))', '(count (random-sample 0.0 [1 2 3]))',
   '(map parse-boolean ["true" "false" "TRUE" ""])',
+  // mutable state
+  '(let [v (volatile! 1)] [(volatile? v) @v (vreset! v 2) @v (vswap! v + 5) @v])', '(volatile? (atom 1))', '(volatile? 1)',
+  '(let [n (atom 0) d (delay (swap! n inc))] [(delay? d) @n (realized? d) @d (force d) @n (realized? d)])',
+  '[(force 1) (delay? 1)]',
+  '(let [a (atom 1)] [(reset-vals! a 2) (swap-vals! a + 3) (swap-vals! a + 1 2 3) @a])',
+  '(let [a (atom [1])] [(compare-and-set! a [1] 2) (compare-and-set! a 9 3) @a])',
+  // numeric casts and unchecked arithmetic
+  ...['byte', 'short', 'float', 'double', 'unchecked-byte', 'unchecked-char', 'unchecked-short', 'unchecked-int',
+    'unchecked-long', 'unchecked-float', 'unchecked-double', 'unchecked-inc', 'unchecked-dec', 'unchecked-negate',
+    'unchecked-inc-int', 'unchecked-dec-int', 'unchecked-negate-int'].flatMap((f) => [`(${f} 65)`, `(${f} -3)`]),
+  ...['unchecked-add', 'unchecked-subtract', 'unchecked-multiply', 'unchecked-add-int', 'unchecked-subtract-int',
+    'unchecked-multiply-int', 'unchecked-divide-int', 'unchecked-remainder-int', 'js-mod'].flatMap((f) => [`(${f} 17 5)`, `(${f} -17 5)`]),
+  '(unchecked-add-int 2147483647 1)', '(unchecked-multiply-int 65536 65536)', '(map unchecked-inc [1 2])',
+  '(reduce unchecked-add 0 [1 2 3])',
+  // arrays
+  ...['int-array', 'long-array', 'double-array', 'object-array'].flatMap((f) =>
+    [`(vec (${f} 3))`, `(vec (${f} [1 2]))`]),
+  '(vec (int-array 3 7))', '(vec (int-array 3 [1]))', '(alength (make-array 4))', '(let [a (int-array [1 2])] [(aset a 0 9) (aget a 0)])',
+  '(let [a (int-array [1 2 3])] (areduce a i acc 0 (+ acc (aget a i))))',
+  '(let [a (int-array [1 2 3])] (vec (amap a i out (* 2 (aget a i)))))',
+  '[(array? (array 1)) (array? [1]) (array? nil)]',
+  // misc
+  '(let [a (gensym) b (gensym "p__")] [(symbol? a) (= a b) (subs (name b) 0 3)])', '(with-out-str (print 1) (newline) (flush) (print 2))',
+  '(vec (lazy-cat [1] (map inc [1 2])))', '(take 3 (lazy-cat [1] (range)))', '[(ex-cause (ex-info "m" {})) (ex-cause 1)]',
+  '(ex-message (ex-cause (ex-info "outer" {} (ex-info "inner" {}))))',
 ];
 
 export const call = (op, value) => op.replace(/%/g, value);

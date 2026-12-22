@@ -7,6 +7,7 @@ import {
   type Form,
   makeNil,
   makeBool,
+  makeInt,
   makeSymbol,
   makeStr,
   makeList,
@@ -236,6 +237,45 @@ defmacro('when', (items, form) => {
 defmacro('with-out-str', (items, form) =>
   // (with-out-str body...) → (capture-out (fn [] body...)): returns what body printed.
   makeList([sym('capture-out'), makeList([sym('fn'), makeVector([]), ...items.slice(1)])], ...loc(form)));
+
+// Expanded by the analyzer rather than up front, so that a module's own `delay` or a local `amap` wins.
+export const LATE_MACROS = new Map<string, MacroFn>();
+const lateMacro = (name: string, fn: MacroFn): void => void LATE_MACROS.set(name, fn);
+
+lateMacro('delay', (items, form) =>
+  makeList([sym('make-delay'), makeList([sym('fn'), makeVector([]), ...items.slice(1)])], ...loc(form)));
+
+lateMacro('vswap!', (items, form) => {
+  // (vswap! v f args...) → (vreset! v (f (deref v) args...))
+  const v = nth(items, 1);
+  const call = makeList([nth(items, 2), makeList([sym('deref'), v]), ...items.slice(3)]);
+  return makeList([sym('vreset!'), v, call], ...loc(form));
+});
+
+lateMacro('lazy-cat', (items, form) =>
+  makeList([sym('concat'), ...items.slice(1).map((c) => makeList([sym('lazy-seq'), c]))], ...loc(form)));
+
+// (areduce a idx ret init expr) and (amap a idx ret expr), as in cljs.core
+lateMacro('areduce', (items, form) => {
+  const [a, idx, ret, init, expr] = items.slice(1) as [Form, Form, Form, Form, Form];
+  const arr = freshSym('a');
+  const len = freshSym('l');
+  return makeList([sym('let'), makeVector([arr, a, len, makeList([sym('alength'), arr])]),
+    makeList([sym('loop'), makeVector([idx, makeInt(0), ret, init]),
+      makeList([sym('if'), makeList([sym('<'), idx, len]),
+        makeList([sym('recur'), makeList([sym('inc'), idx]), expr]), ret])])], ...loc(form));
+});
+
+lateMacro('amap', (items, form) => {
+  const [a, idx, ret, expr] = items.slice(1) as [Form, Form, Form, Form];
+  const arr = freshSym('a');
+  const len = freshSym('l');
+  return makeList([sym('let'), makeVector([arr, a, len, makeList([sym('alength'), arr]), ret, makeList([sym('aclone'), arr])]),
+    makeList([sym('loop'), makeVector([idx, makeInt(0)]),
+      makeList([sym('if'), makeList([sym('<'), idx, len]),
+        makeList([sym('do'), makeList([sym('aset'), ret, idx, expr]), makeList([sym('recur'), makeList([sym('inc'), idx])])]),
+        ret])])], ...loc(form));
+});
 
 defmacro('when-not', (items, form) => {
   // (when-not test body...) → (if (not test) (do body...) nil)

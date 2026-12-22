@@ -1012,6 +1012,7 @@ export class ExInfo extends Value {
   constructor(
     public msg: string,
     public data: Value,
+    public cause: Value = NIL,
   ) {
     super();
   }
@@ -1182,7 +1183,13 @@ export function knext(c: Value): Value {
 export function kcons(x: Value, c: Value): Value {
   if (c === NIL) return new Vec([x], 1, true, SEQ_LIST);
   if (!isSeqable(c)) abort("Value is not seqable");
-  return new ConsSeq(x, isSeq(c) ? c : kseq(c), SEQ_CONS);
+  return new ConsSeq(x, consTail(c), SEQ_CONS);
+}
+// `sq` views a collection by index, so consing onto a vector does not copy it.
+function consTail(c: Value): Value {
+  if (isSeq(c)) return c;
+  const s = sq(c);
+  return s === null ? NIL : <Value>s;
 }
 export function kemptyOf(c: Value): Value {
   return keepMeta(c, kemptyOfImpl(c));
@@ -1289,8 +1296,14 @@ export function kapply(f: Value, lead: Array<Value>, c: Value): Value {
   for (let i = 0; i < n; i++) args.push(unchecked(a[i]));
   return callVN(f, args);
 }
-export function kexInfo(msg: Value, data: Value): Value {
+export function kexInfo2(msg: Value, data: Value): Value {
   return new ExInfo(toStr(msg, false), data);
+}
+export function kexInfo3(msg: Value, data: Value, cause: Value): Value {
+  return new ExInfo(toStr(msg, false), data, cause);
+}
+export function kexCause(e: Value): Value {
+  return e instanceof ExInfo ? changetype<ExInfo>(e).cause : NIL;
 }
 export function kexMessage(e: Value): Value {
   return e instanceof ExInfo ? new Str(changetype<ExInfo>(e).msg) : NIL;
@@ -2399,12 +2412,50 @@ export class Atom extends Value {
     super();
   }
 }
+export class Volatile extends Atom {}
+export function kvolatile(v: Value): Value {
+  return new Volatile(v);
+}
+export function isVolatile(v: Value): bool {
+  return v instanceof Volatile;
+}
+export class Delay extends Value {
+  realized: bool = false;
+  v: Value = NIL;
+  constructor(public thunk: Value) {
+    super();
+  }
+  force(): Value {
+    if (!this.realized) {
+      this.v = callV0(this.thunk);
+      this.realized = true;
+    }
+    return this.v;
+  }
+}
+export function kmakeDelay(thunk: Value): Value {
+  return new Delay(thunk);
+}
+export function isDelay(v: Value): bool {
+  return v instanceof Delay;
+}
+export function isArray(v: Value): bool {
+  return v instanceof Arr;
+}
+let gensyms: i32 = 0;
+export function kgensym0(): Value {
+  return ksymbol1(new Str("G__" + (++gensyms).toString()));
+}
+export function kgensym1(prefix: Value): Value {
+  return ksymbol1(new Str(toStr(prefix, false) + (++gensyms).toString()));
+}
 export function katom(v: Value): Value {
   return new Atom(v);
 }
 export function kderef(a: Value): Value {
   if (a instanceof Atom) return changetype<Atom>(a).v;
   if (a instanceof Reduced) return changetype<Reduced>(a).v;
+  if (a instanceof Delay) return changetype<Delay>(a).force();
   abort("deref: not an atom");
   return NIL;
 }
@@ -2935,6 +2986,10 @@ export function khash(v: Value): Value {
   return mkNum(<f64>hashOf(v));
 }
 export function krealized(v: Value): bool {
+  if (v instanceof Delay) return changetype<Delay>(v).realized;
+  return krealizedSeq(v);
+}
+function krealizedSeq(v: Value): bool {
   if (v instanceof LazySeq) return changetype<LazySeq>(v).done;
   return true;
 }
