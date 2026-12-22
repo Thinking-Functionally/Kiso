@@ -48,7 +48,43 @@
           (recur (inc m) c2 d2 next-h)
           next-h)))))
 
-(defn- beta-ratio
+(defn regularized-gamma
+  "[P Q]: the lower and upper regularized incomplete gamma functions, a > 0.
+  Whichever is smaller is computed directly, so both tails stay accurate."
+  [a x]
+  (cond
+    (<= x 0) [0 1]
+    (= x js/Infinity) [1 0]
+    :else
+    (let [front (js/Math.exp (- (* a (js/Math.log x)) x (log-gamma a)))]
+      (if (< x (+ a 1))
+        (let [p (loop [n 1
+                       term (/ 1 a)
+                       total (/ 1 a)]
+                  (let [next-term (* term (/ x (+ a n)))
+                        next-total (+ total next-term)]
+                    (if (and (< n 10000) (> next-term (* next-total 1e-17)))
+                      (recur (inc n) next-term next-total)
+                      (* front next-total))))]
+          [p (- 1 p)])
+        (let [b0 (+ x 1 (- a))
+              q (loop [i 1
+                       b b0
+                       c 1e300
+                       d (/ 1 b0)
+                       h (/ 1 b0)]
+                  (let [an (* (- i) (- i a))
+                        next-b (+ b 2)
+                        next-d (/ 1 (away-from-zero (+ (* an d) next-b)))
+                        next-c (away-from-zero (+ next-b (/ an c)))
+                        delta (* next-d next-c)
+                        next-h (* h delta)]
+                    (if (and (< i 10000) (> (js/Math.abs (- delta 1)) 1e-15))
+                      (recur (inc i) next-b next-c next-d next-h)
+                      (* front next-h))))]
+          [(- 1 q) q])))))
+
+(defn beta-ratio
   "I_x(a, b), where y = 1 - x is passed in so that it keeps full precision."
   [x y a b]
   (cond

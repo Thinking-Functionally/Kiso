@@ -1,7 +1,7 @@
 # @thinking-functionally/stats
 
 R-like statistical computing and graphics in ClojureScript, compiled by Kiso.
-This is a first slice: CSV, `summary`, `lm` and a scatter plot.
+This covers CSV, `summary`, `lm`, a scatter plot and distributions.
 
 ```clojure
 (ns my.analysis
@@ -35,8 +35,39 @@ Formulas are strings (`"y ~ x1 + x2"`, `"y ~ 0 + x"`) or maps
 transformations are not supported. `~` cannot be used in a quoted form
 because the Clojure reader reads it as unquote.
 
+## Distributions
+
+```clojure
+(def d (s/gamma {:shape 2 :rate 0.5}))
+(s/pdf d 1.5)
+(s/quantile d 0.975)
+(s/sample d (s/rng 42) 100)   ; reproducible
+```
+
+| Constructor | R equivalent |
+|---|---|
+| `(normal mean sd)` | `norm` |
+| `(uniform min max)` | `unif` |
+| `(exponential rate)` | `exp` |
+| `(gamma {:shape s :rate r})` or `:scale` | `gamma` |
+| `(chi-squared df)` | `chisq` |
+| `(beta a b)` | `beta` |
+| `(student-t df)` | `t` |
+| `(f-dist df1 df2)` | `f` |
+| `(binomial n prob)` | `binom` |
+| `(poisson lambda)` | `pois` |
+
+Each supports `pdf`, `log-pdf`, `cdf`, `quantile`, `support`, `mean`,
+`variance` and `sample`.
+
 ## Semantics compared with R
 
+The rule is to match R's results unless a difference is listed here. Incanter
+informs the shape of the API, but compatibility with it is not a goal.
+
+- Invalid distribution parameters raise an error; R returns `NaN` with a warning.
+- Sampling takes a generator instead of using `set.seed`. It inverts the cdf, so
+  the numbers differ from R's `r*` functions and large samples are not fast.
 - `nil` is NA and is distinct from `NaN`. `lm` omits NA rows and raises an error
   for `NaN` or infinite values. `summary` propagates `NaN`.
 - `read-csv` reads empty cells and `NA` as NA, in text columns too.
