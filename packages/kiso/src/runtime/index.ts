@@ -3,7 +3,7 @@
 export { vector, isVector } from './vector.js';
 export { hashMap, isHashMap } from './hash-map.js';
 export { hashSet, isHashSet } from './hash-set.js';
-export { keyword, isKeyword } from './keyword.js';
+export { keyword, keyword_of, isKeyword } from './keyword.js';
 export { symbol, isSymbol } from './symbol.js';
 export { list, EMPTY_LIST, isList, restArgs } from './list.js';
 export { Atom, atom, isAtom, deref, reset_m, swap_m, add_watch, remove_watch } from './atom.js';

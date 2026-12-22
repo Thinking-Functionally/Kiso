@@ -132,3 +132,12 @@ describe('keyword hashing', () => {
     expect(keyword('foo').hash).not.toBe(keyword('bar').hash);
   });
 });
+
+describe('keyword from a "ns/name" string', () => {
+  it('splits the namespace, whichever form is interned first', () => {
+    const fromString = keyword('order/first');
+    expect(fromString.ns).toBe('order');
+    expect(fromString.name).toBe('first');
+    expect(keyword('first', 'order')).toBe(fromString);
+  });
+});

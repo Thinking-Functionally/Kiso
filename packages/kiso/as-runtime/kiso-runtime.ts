@@ -2457,12 +2457,19 @@ export function kname(v: Value): Value {
   abort("name: not a keyword or string");
   return NIL;
 }
-export function kkeyword(v: Value): Value {
+export function kkeyword1(v: Value): Value {
   if (v instanceof Kw) return v;
-  if (!(v instanceof Str)) abort("keyword: expected a string or keyword");
+  if (v instanceof Sym) {
+    const y = changetype<Sym>(v);
+    return new Kw(y.ns, y.name);
+  }
+  if (!(v instanceof Str)) return NIL;
   const s = changetype<Str>(v).v;
   const i = s.indexOf("/");
   return i > 0 ? new Kw(s.substring(0, i), s.substring(i + 1)) : new Kw("", s);
+}
+export function kkeyword2(ns: Value, name: Value): Value {
+  return new Kw(ns === NIL ? "" : strOf(ns), strOf(name));
 }
 export function knamespace(v: Value): Value {
   let ns = "";

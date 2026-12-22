@@ -5,6 +5,7 @@
 // Hash uses seed 0x9e3779b9 (from CW hash.zig).
 
 import { hashString } from './hash.js';
+import { Sym } from './symbol.js';
 import { isHashMap, PersistentHashMap } from './hash-map.js';
 
 const KW_HASH_SEED = 0x9e3779b9;
@@ -42,6 +43,10 @@ export function setKeywordLookup(f: (coll: unknown, key: unknown, notFound: unkn
 
 /** Get or create an interned keyword. Callable as a map lookup function. */
 export function keyword(name: string, ns?: string): Keyword {
+  if (ns === undefined) {
+    const slash = name.indexOf('/');
+    if (slash > 0) return keyword(name.slice(slash + 1), name.slice(0, slash));
+  }
   const nsVal = ns ?? null;
   const key = internKey(name, nsVal);
   const existing = INTERN.get(key);
@@ -69,6 +74,15 @@ export function keyword(name: string, ns?: string): Keyword {
 
   INTERN.set(key, fn);
   return fn;
+}
+
+/** ClojureScript `keyword`: `(keyword x)` or `(keyword ns name)`. Compiled user code calls this; literals use `keyword`. */
+export function keyword_of(...args: unknown[]): Keyword | null {
+  if (args.length === 2) return keyword(args[1] as string, (args[0] as string | null) ?? undefined);
+  const x = args[0];
+  if (isKeyword(x)) return x;
+  if (x instanceof Sym) return keyword(x.name, x.ns ?? undefined);
+  return typeof x === 'string' ? keyword(x) : null;
 }
 
 export function isKeyword(x: unknown): x is Keyword {

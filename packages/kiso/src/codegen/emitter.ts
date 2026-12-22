@@ -29,6 +29,7 @@ type EmitCtx = {
   declared?: Set<string>; // module-level names already declared with `let`
   renames?: Map<string, string>; // in-scope local name → JS identifier (set when a binding shadows)
   valueDefs?: Set<string>; // munged top-level defs whose init is not a fn (may hold a map/vector/set used as IFn)
+  userDefs?: Set<string>; // munged top-level names defined by this module
   shadowNames?: Set<string>; // munged module-level names (user defs, runtime imports) a local must not shadow in its own init
 };
 
@@ -89,6 +90,7 @@ function emitNode(node: Node, ctx: EmitCtx): string {
         if (renamed) return renamed;
       }
       const munged = munge(node.name);
+      if (!node.local && node.name === 'keyword' && !ctx.userDefs?.has(munged)) return 'keyword_of';
       // Use aliased import for runtime functions that collide with user defs
       if (!node.local && RUNTIME_FUNCTIONS.has(node.name) && ctx.runtimeAliases?.has(munged)) {
         return ctx.runtimeAliases.get(munged)!;
@@ -186,7 +188,7 @@ export function emitModuleWithMappings(nodes: Node[], hooks?: Map<string, Codege
   for (const node of nodes) {
     if (node.type === 'def' && node.init && node.init.type !== 'fn') valueDefs.add(munge(node.name));
   }
-  const ctx: EmitCtx = { loopBindings: null, nsAliases, indent: 0, hooks, runtimeAliases, autoImports, shadowNames, declared, valueDefs };
+  const ctx: EmitCtx = { loopBindings: null, nsAliases, indent: 0, hooks, runtimeAliases, autoImports, userDefs, shadowNames, declared, valueDefs };
 
   // Extract the current ns name for resolving auto-import paths
   const currentNs = nodes.find(n => n.type === 'ns')?.name ?? '';
@@ -933,7 +935,7 @@ function scanNodeForRuntime(node: Node, used: Set<string>): void {
     case 'var-ref': {
       if (!node.local && HOST_JS.has(node.name)) used.add(HOST_JS.get(node.name)!);
       if (!node.local && RUNTIME_FUNCTIONS.has(node.name)) {
-        used.add(munge(node.name));
+        used.add(node.name === 'keyword' ? 'keyword_of' : munge(node.name));
       }
       const slash = node.name.indexOf('/');
       if (!node.local && slash > 0 && RUNTIME_CLASSES.has(node.name.slice(0, slash))) used.add(node.name.slice(0, slash));
