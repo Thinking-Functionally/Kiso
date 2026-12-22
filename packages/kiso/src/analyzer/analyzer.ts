@@ -3,7 +3,7 @@
 // Handles special form dispatch, scope tracking, and interop rewriting.
 
 import { isCoreNs, bindingName, publicNs, SQ_NS, type Form } from '../reader/form.js';
-import { expandAll, currentMacroTarget, LATE_MACROS } from './macros.js';
+import { expandAll, currentMacroTarget } from './macros.js';
 import { expandBinding } from './destructure.js';
 import { goTransform } from './go.js';
 import type {
@@ -26,9 +26,6 @@ function isLocal(scope: Scope, name: string): boolean {
 }
 
 export class Analyzer {
-  /** Names the module defines or refers; they take precedence over late macros. */
-  moduleNames: ReadonlySet<string> = new Set();
-
   analyze(form: Form): Node {
     const expanded = expandAll(form);
     return this.analyzeForm(expanded, makeScope(null));
@@ -129,14 +126,6 @@ export class Analyzer {
     }
 
     const head = items[0]!;
-
-    if (head.data.type === 'symbol' && (head.data.ns === null || head.data.ns === SQ_NS || isCoreNs(head.data.ns))) {
-      const { name, ns } = head.data;
-      const macro = LATE_MACROS.get(name);
-      if (macro && (ns !== null || (!isLocal(scope, name) && !this.moduleNames.has(name)))) {
-        return this.analyzeForm(expandAll(macro(items, form)), scope);
-      }
-    }
 
     // Special form dispatch (check locals first per CW)
     if (head.data.type === 'symbol' && head.data.ns === null && !isLocal(scope, head.data.name)) {

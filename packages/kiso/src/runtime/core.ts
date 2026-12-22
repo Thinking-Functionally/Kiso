@@ -5,7 +5,6 @@
 
 import { KIND, conjList, isPersistentList, isList, cons as consCell, cell as listCons, cellKind, count as listCount, EMPTY_LIST, list, listOf } from './list.js';
 import { compare } from './compare.js';
-import { Delay } from './delay.js';
 import { isVector, PersistentVector, vector } from './vector.js';
 import { setStructuralHooks } from './hash-map.js';
 import { isHashMap, PersistentHashMap, hashMap as hm } from './hash-map.js';
@@ -1424,7 +1423,7 @@ export function toFn(f: unknown): (...args: unknown[]) => unknown {
   return (...args: unknown[]) => invoke(f, ...args);
 }
 export const ifn = toFn;
-export function realized_p(x: unknown): boolean { return x instanceof LazySeq || x instanceof Delay ? (x as any).realized : true; }
+export function realized_p(x: unknown): boolean { return x instanceof LazySeq ? (x as any).realized : true; }
 
 // -- Numeric --
 

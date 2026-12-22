@@ -63,26 +63,6 @@ export function generate(node: Node): string {
 }
 
 /** Extract namespace name from the first (ns ...) form, if present. */
-/** Names brought in by `(:require [lib :refer [...]])`. */
-function referredNames(forms: Form[]): string[] {
-  const out: string[] = [];
-  const visit = (f: Form, referring: boolean): void => {
-    if (f.data.type === 'symbol' && referring) out.push(f.data.name);
-    if (f.data.type !== 'list' && f.data.type !== 'vector') return;
-    let next = referring;
-    for (const item of f.data.items) {
-      visit(item, next);
-      next = item.data.type === 'keyword' && item.data.name === 'refer';
-    }
-  };
-  for (const f of forms) {
-    if (f.data.type !== 'list') continue;
-    const head = f.data.items[0]?.data;
-    if (head?.type === 'symbol' && head.name === 'ns') visit(f, false);
-  }
-  return out;
-}
-
 function extractNsName(forms: Form[]): string | null {
   if (forms.length === 0) return null;
   const first = forms[0]!;
@@ -144,7 +124,6 @@ export function compile(source: string, options?: CompileOptions): CompileResult
   setMacroTarget(options?.target === 'as' ? 'as' : 'js');
   setTestMacros(options?.testMacros === true);
   try {
-    analyzer.moduleNames = new Set([...topLevelNames(forms), ...referredNames(forms)]);
     nodes = forms.map((f) => {
       try {
         return analyzer.analyze(f);
