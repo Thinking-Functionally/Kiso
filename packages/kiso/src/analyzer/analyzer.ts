@@ -558,7 +558,8 @@ export class Analyzer {
     const clauses: CaseClause[] = [];
     let i = 0;
     while (i + 1 < rest.length) {
-      const testConst = this.analyzeForm(rest[i]!, scope);
+      // `case` constants are not evaluated: a symbol matches that symbol
+      const testConst = this.quoteForm(rest[i]!);
       const thenExpr = this.analyzeForm(rest[i + 1]!, scope);
       clauses.push({ test: testConst, then: thenExpr });
       i += 2;

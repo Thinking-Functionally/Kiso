@@ -499,7 +499,8 @@ function emitCase(node: CaseNode, ctx: EmitCtx): string {
   for (const c of node.clauses) {
     const testVal = emitNode(c.test, inner);
     const thenVal = emitNode(c.then, inner);
-    lines.push(`${test} === ${testVal} ? ${thenVal}`);
+    // Constants of primitive type compare by identity; keywords, symbols and collections by value
+    lines.push(c.test.type === 'literal' ? `${test} === ${testVal} ? ${thenVal}` : `${rt(ctx, 'eq')}(${test}, ${testVal}) ? ${thenVal}`);
   }
   lines.push(defaultVal);
   return `(\n${i}${lines.join(`\n${i}: `)}\n${ind(ctx)})`;
@@ -1121,6 +1122,7 @@ function scanNodeForRuntime(node: Node, used: Set<string>): void {
       break;
     }
     case 'case*': {
+      if (node.clauses.some((c) => c.test.type !== 'literal')) used.add('eq');
       scanNodeForRuntime(node.test, used);
       for (const c of node.clauses) {
         scanNodeForRuntime(c.test, used);
