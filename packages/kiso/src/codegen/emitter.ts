@@ -21,7 +21,8 @@ export type CodegenHook = (args: Node[], helpers: CodegenHelpers) => string;
 
 type EmitCtx = {
   loopBindings: string[] | null; // current loop/fn binding names for recur
-  nsAliases?: Map<string, string>; // ns → alias (e.g. "su.core" → "su")
+  nsAliases?: Map<string, string>; // ns → JS binding of its alias (e.g. "su.core" → "su")
+  aliasBindings?: Map<string, string>; // source alias → JS binding
   indent: number; // indentation level (0 = top-level)
   hooks?: Map<string, CodegenHook>;
   runtimeAliases?: Map<string, string>; // munged-name → alias for collided imports
@@ -72,11 +73,8 @@ function emitNode(node: Node, ctx: EmitCtx): string {
         const alias = ctx.nsAliases?.get(ns);
         if (alias) return `${alias}.${munge(local)}`;
         // Check if ns is itself an alias (e.g. su/mount where su is alias for su.core)
-        if (ctx.nsAliases) {
-          for (const [, a] of ctx.nsAliases) {
-            if (a === ns) return `${munge(ns)}.${munge(local)}`;
-          }
-        }
+        const binding = ctx.aliasBindings?.get(ns);
+        if (binding) return `${binding}.${munge(local)}`;
         // No explicit alias: auto-generate namespace import
         if (ctx.autoImports) {
           if (!ctx.autoImports.has(ns)) {
@@ -88,13 +86,13 @@ function emitNode(node: Node, ctx: EmitCtx): string {
       if (node.local) {
         const renamed = ctx.renames?.get(node.name);
         if (renamed) return renamed;
+      }
+      const munged = munge(node.name);
       if (node.core && !RUNTIME_FUNCTIONS.has(node.name) && ctx.ownNames?.has(node.name)) {
         throw new Error(`${node.name} is not a core function, so it cannot be referenced as a core var`);
       }
-      }
-      const munged = munge(node.name);
       if (!node.local && !(node.written && ctx.ownNames?.has(node.name))) {
-        if (node.name === 'keyword') return 'keyword_of';
+        if (node.name === 'keyword') return rt(ctx, 'keyword_of');
         // Use aliased import for runtime functions that collide with user defs
         if (RUNTIME_FUNCTIONS.has(node.name)) return rt(ctx, munged);
       }
@@ -126,7 +124,7 @@ function emitNode(node: Node, ctx: EmitCtx): string {
     case 'defrecord': return emitDefrecord(node, ctx);
     case 'extend-type': return emitExtendType(node, ctx);
     case 'reify': return emitReify(node, ctx);
-    case 'ns': return emitNs(node);
+    case 'ns': return emitNs(node, ctx);
   }
 }
 
@@ -185,11 +183,19 @@ export function emitModuleWithMappings(nodes: Node[], hooks?: Map<string, Codege
 
   // Detect runtime import collisions and build alias map
   const runtimeImports = collectRuntimeImports(nodes);
+  // Any name the module binds (def, param, local, field, ns alias) would shadow a same-named runtime import.
+  // Keyed by taken name, not by import list, so imports added during emission are aliased too.
+  const bound = collectBoundNames(nodes);
   const runtimeAliases = new Map<string, string>();
-  for (const name of runtimeImports) {
-    if (userDefs.has(name) || nsAliasNames.has(name)) {
-      runtimeAliases.set(name, `_rt_${name}`);
-    }
+  for (const name of [...userDefs, ...nsAliasNames, ...bound]) runtimeAliases.set(name, `_rt_${name}`);
+
+  // A def, param or local reusing an alias would shadow the namespace import, so rename the import.
+  const aliasBindings = new Map<string, string>();
+  for (const [ns, alias] of nsAliases) {
+    const js = munge(alias);
+    const binding = userDefs.has(js) || bound.has(js) ? `_ns_${js}` : js;
+    aliasBindings.set(alias, binding);
+    nsAliases.set(ns, binding);
   }
 
   const autoImports = new Map<string, string>();
@@ -199,7 +205,7 @@ export function emitModuleWithMappings(nodes: Node[], hooks?: Map<string, Codege
   for (const node of nodes) {
     if (node.type === 'def' && node.init && node.init.type !== 'fn') valueDefs.add(munge(node.name));
   }
-  const ctx: EmitCtx = { loopBindings: null, nsAliases, indent: 0, hooks, runtimeAliases, autoImports, ownNames, shadowNames, declared, valueDefs };
+  const ctx: EmitCtx = { loopBindings: null, nsAliases, aliasBindings, indent: 0, hooks, runtimeAliases, autoImports, ownNames, shadowNames, declared, valueDefs };
 
   // Extract the current ns name for resolving auto-import paths
   const currentNs = nodes.find(n => n.type === 'ns')?.name ?? '';
@@ -295,7 +301,7 @@ function emitTopLevelCtx(node: Node, ctx: EmitCtx): string {
     return `${code}\nexport { ${node.name}, ${factoryName}, ${mapFactoryName} };`;
   }
   if (node.type === 'ns') {
-    return emitNs(node);
+    return emitNs(node, ctx);
   }
   // Flatten top-level do blocks (e.g. from defprotocol/defmulti macro expansion)
   if (node.type === 'do') {
@@ -325,6 +331,28 @@ function emitLiteral(node: { value: unknown; jsType: string }): string {
   if (typeof node.value === 'string') return JSON.stringify(node.value);
   if (typeof node.value === 'bigint') return `${node.value}n`;
   return String(node.value);
+}
+
+/** Munged names bound anywhere in the module. Over-approximating is harmless: it only adds an import alias. */
+function collectBoundNames(node: unknown, out: Set<string> = new Set()): Set<string> {
+  if (Array.isArray(node)) {
+    for (const x of node) collectBoundNames(x, out);
+  } else if (node !== null && typeof node === 'object') {
+    const rec = node as Record<string, unknown>;
+    if (rec.type === 'var-ref' || rec.type === 'keyword' || rec.type === 'literal') return out;
+    for (const [key, value] of Object.entries(rec)) {
+      if (key === 'name' || key === 'params' || key === 'restParam' || key === 'fields' || key === 'binding') {
+        for (const v of [value].flat()) if (typeof v === 'string') out.add(munge(v));
+      }
+      collectBoundNames(value, out);
+    }
+  }
+  return out;
+}
+
+/** Runtime protocol methods are keyed by their Clojure name, which need not be a JS identifier. */
+function methodRef(protoVar: string, name: string): string {
+  return /^[A-Za-z_$][\w$]*$/.test(name) ? `${protoVar}.methods.${name}` : `${protoVar}.methods[${JSON.stringify(name)}]`;
 }
 
 /** The local binding of a runtime import: aliased when the module defines or refers the same name. */
@@ -551,7 +579,7 @@ function emitDeftype(node: DeftypeNode, ctx: EmitCtx): string {
       const mctx = scopeWith(ii, [...m.params, ...node.fields]);
       const unpack = [`const ${self} = this;`, ...node.fields.map((f) => `const ${munge(f)} = this.${munge(f)};`)].map((l) => `${i2}${l}\n`).join('');
       const body = emitNode(m.body, mctx);
-      members.push(`${i}[${protoVar}.methods.${m.name}](${mParams.join(', ')}) {\n${unpack}${i2}return ${body};\n${i}}`);
+      members.push(`${i}[${methodRef(protoVar, m.name)}](${mParams.join(', ')}) {\n${unpack}${i2}return ${body};\n${i}}`);
     }
   }
   const factoryName = `_to_${name}`;
@@ -579,7 +607,7 @@ function emitDefrecord(node: DefrecordNode, ctx: EmitCtx): string {
       const mctx = scopeWith(ii, [...m.params, ...node.fields]);
       const unpack = [`const ${self} = this;`, ...node.fields.map((f) => `const ${munge(f)} = this.${munge(f)};`)].map((l) => `${i2}${l}\n`).join('');
       const body = emitNode(m.body, mctx);
-      members.push(`${i}[${protoVar}.methods.${m.name}](${mParams.join(', ')}) {\n${unpack}${i2}return ${body};\n${i}}`);
+      members.push(`${i}[${methodRef(protoVar, m.name)}](${mParams.join(', ')}) {\n${unpack}${i2}return ${body};\n${i}}`);
     }
   }
   const factoryName = `_to_${name}`;
@@ -603,7 +631,7 @@ function emitReify(node: ReifyNode, ctx: EmitCtx): string {
       const mParams = dedupeParams(m.params.slice(1)); // skip 'this'
       const self = m.params[0] ? munge(m.params[0]) : 'this_';
       const body = emitNode(m.body, scopeWith(ctx, m.params));
-      methods.push(`[${protoVar}.methods.${m.name}](${mParams.join(', ')}) { const ${self} = this; return ${body}; }`);
+      methods.push(`[${methodRef(protoVar, m.name)}](${mParams.join(', ')}) { const ${self} = this; return ${body}; }`);
     }
   }
   return `({ ${methods.join(', ')} })`;
@@ -620,8 +648,8 @@ function emitExtendType(node: ExtendTypeNode, ctx: EmitCtx): string {
       const self = m.params[0] ? munge(m.params[0]) : 'this_';
       const body = emitNode(m.body, scopeWith(ctx, m.params));
       const fnJs = `function(${mParams.join(', ')}) { const ${self} = this; return ${body}; }`;
-      if (isNil) stmts.push(`(${protoVar}.nil ??= {})[${protoVar}.methods.${m.name}] = ${fnJs}`);
-      else stmts.push(`${target}.prototype[${protoVar}.methods.${m.name}] = ${fnJs}`);
+      if (isNil) stmts.push(`(${protoVar}.nil ??= {})[${methodRef(protoVar, m.name)}] = ${fnJs}`);
+      else stmts.push(`${target}.prototype[${methodRef(protoVar, m.name)}] = ${fnJs}`);
     }
   }
   return `(${stmts.join(', ')})`;
@@ -771,12 +799,12 @@ function emitTry(
   return `(() => {\n${i}try {\n${i2}return ${body};\n${i}}${catchBlock}${finallyBlock}\n${ind(ctx)}})()`;
 }
 
-function emitNs(node: { name: string; requires: { ns: string; alias: string | null; refers: string[] }[] }): string {
+function emitNs(node: { name: string; requires: { ns: string; alias: string | null; refers: string[] }[] }, ctx: EmitCtx): string {
   const lines: string[] = [];
   for (const req of node.requires) {
     const path = nsToPath(node.name, req.ns);
     if (req.alias) {
-      lines.push(`import * as ${munge(req.alias)} from '${path}';`);
+      lines.push(`import * as ${ctx.aliasBindings?.get(req.alias) ?? munge(req.alias)} from '${path}';`);
     }
     const runtimeRefers = req.refers.filter(r => !isMacro(r));
     if (runtimeRefers.length > 0) {

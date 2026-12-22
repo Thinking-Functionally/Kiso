@@ -7,7 +7,7 @@ import { runKisoAs } from './build-wasm.js';
 
 export async function runJs(src: string, call: string[] = []): Promise<{ output: string; exports: Record<string, (...a: number[]) => unknown> }> {
   const code = compile(src, { target: 'js' }).code
-    .replace(/^import \{([^}]*)\} from [^;]+;\s*$/gm, (_m, names: string) => `const {${names}} = __rt;`)
+    .replace(/^import \{([^}]*)\} from [^;]+;\s*$/gm, (_m, names: string) => `const {${names.replace(/ as /g, ': ')}} = __rt;`)
     .replace(/^export (let|const|function) /gm, '$1 ');
   const names = [...code.matchAll(/^(?:let|const|function) ([A-Za-z0-9_$]+)/gm)].map((m) => m[1]);
   const lines: string[] = [];
