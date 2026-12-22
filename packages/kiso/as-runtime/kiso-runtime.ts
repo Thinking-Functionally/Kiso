@@ -1169,7 +1169,12 @@ export function knext(c: Value): Value {
 export function kcons(x: Value, c: Value): Value {
   if (c === NIL) return new Vec([x], 1, true, SEQ_LIST);
   if (!isSeqable(c)) abort("Value is not seqable");
-  return new ConsSeq(x, isSeq(c) ? c : kseq(c), SEQ_CONS);
+  return new ConsSeq(x, consTail(c), SEQ_CONS);
+}
+function consTail(c: Value): Value {
+  if (isSeq(c)) return c;
+  const s = sq(c);
+  return s === null ? NIL : <Value>s;
 }
 export function kemptyOf(c: Value): Value {
   return keepMeta(c, kemptyOfImpl(c));

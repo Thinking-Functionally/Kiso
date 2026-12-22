@@ -8,13 +8,14 @@ import { instantiateKiso, type NodeHostOptions } from '../../../src/host/node.js
 export type { BuildOptions };
 export { buildWasm };
 
-export type Instance = { exports: Record<string, (...a: number[]) => number | void>; output: string; runMain(): number; runMainAsync(): Promise<number> };
+export type Instance = { exports: Record<string, (...a: number[]) => number | void>; memory: WebAssembly.Memory; output: string; runMain(): number; runMainAsync(): Promise<number> };
 
 export async function runWasm(bytes: Uint8Array, host: NodeHostOptions = {}): Promise<Instance> {
   const output = { text: '' };
   const inst = await instantiateKiso(bytes, { ...host, write: (s) => void (output.text += s) });
   return {
     exports: inst.exports,
+    memory: inst.memory,
     get output() {
       return output.text;
     },

@@ -22,3 +22,15 @@ it('clojure.string alias', async () => {
 it('variadic comparisons, direct and first-class', async () => {
   expect(await run('(defn -main [] (println (< 1 2 3 4) (< 1 3 2 4) (>= 5 5 4 4) (<= 1) (apply < [1 2 3 4 5]) (apply >= [3 3 2]) (every? true? (map < [1 2] [2 3]))))')).toBe('true false true true true true true');
 });
+
+it('cons views a vector without copying it', async () => {
+  const inst = await runKisoAs(
+    '(def v (vec (range 100000))) (defn ^:export probe [] (loop [i 0] (if (< i 2000) (do (first (cons i v)) (recur (inc i))) 0)))',
+    { runtime: 'incremental' },
+  );
+  const before = inst.memory.buffer.byteLength;
+  const started = performance.now();
+  inst.exports.probe!();
+  expect(performance.now() - started).toBeLessThan(300);
+  expect(inst.memory.buffer.byteLength - before).toBeLessThan(8 * 1024 * 1024);
+});
