@@ -615,7 +615,8 @@ class Emitter {
     return [`function ${fname}(x: Value): bool {`, `  return ${[...new Set(tests)].join(' || ')};`, '}'];
   }
 
-  private isUserGlobal(v: { name: string; injected?: boolean }): boolean {
+  private isUserGlobal(v: { name: string; injected?: boolean; core?: boolean }): boolean {
+    if (v.core) return false;
     return this.globals.has(v.name) && !(v.injected && (Object.hasOwn(CORE_OPS, v.name) || Object.hasOwn(ARRAY_OPS, v.name)));
   }
 

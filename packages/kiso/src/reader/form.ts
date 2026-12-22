@@ -34,6 +34,11 @@ export type Form = {
   meta?: Form;
 };
 
+/** `clojure.core/x`, `cljs.core/x` and the compiler's own `kiso.core/x` always mean the core var `x`. */
+export function isCoreNs(ns: string | null): boolean {
+  return ns === 'clojure.core' || ns === 'cljs.core' || ns === 'kiso.core';
+}
+
 // -- Constructors --
 
 function make(data: FormData, line = 0, col = 0): Form {

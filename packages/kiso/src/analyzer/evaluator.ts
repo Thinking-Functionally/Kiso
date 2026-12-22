@@ -4,7 +4,7 @@
 // Only implements special forms needed for macro expansion.
 
 import type { Form } from '../reader/form.js';
-import { makeNil, makeBool, makeList, makeVector, makeMap, makeSet, makeSymbol, makeKeyword, makeInt, makeStr, prStr as formPrStr } from '../reader/form.js';
+import { isCoreNs, makeNil, makeBool, makeList, makeVector, makeMap, makeSet, makeSymbol, makeKeyword, makeInt, makeStr, prStr as formPrStr } from '../reader/form.js';
 
 // -- Environment --
 
@@ -112,7 +112,7 @@ export class MacroEvaluator {
   }
 
   private resolveSymbol(name: string, ns: string | null, env: Env): Form {
-    const fullName = ns ? `${ns}/${name}` : name;
+    const fullName = ns && !isCoreNs(ns) ? `${ns}/${name}` : name;
     const local = envGet(env, fullName);
     if (local !== undefined) return local;
     const global = envGet(this.globals, fullName);
@@ -124,7 +124,7 @@ export class MacroEvaluator {
     if (items.length === 0) return makeList([]);
 
     const head = items[0]!;
-    if (head.data.type === 'symbol' && !head.data.ns) {
+    if (head.data.type === 'symbol' && (!head.data.ns || isCoreNs(head.data.ns))) {
       const special = this.getSpecialForm(head.data.name);
       if (special) return special(items, env);
     }

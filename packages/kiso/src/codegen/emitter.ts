@@ -88,6 +88,9 @@ function emitNode(node: Node, ctx: EmitCtx): string {
       if (node.local) {
         const renamed = ctx.renames?.get(node.name);
         if (renamed) return renamed;
+      if (node.core && !RUNTIME_FUNCTIONS.has(node.name) && ctx.ownNames?.has(node.name)) {
+        throw new Error(`${node.name} is not a core function, so it cannot be referenced as a core var`);
+      }
       }
       const munged = munge(node.name);
       if (!node.local && !(node.written && ctx.ownNames?.has(node.name))) {

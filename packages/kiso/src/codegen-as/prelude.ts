@@ -3,7 +3,7 @@
 // definitions always win. Everything here must stay inside the AS-supported subset.
 
 import { readAllStr } from '../reader/reader.js';
-import type { Form } from '../reader/form.js';
+import { isCoreNs, type Form } from '../reader/form.js';
 
 const PRELUDE = `
 (defn nnext [xs] (next (next xs)))
@@ -288,7 +288,24 @@ const XF_SHAPES: Record<string, { len: number; fn: string }> = {
 let parsed: Map<string, Form> | null = null;
 let deps: Map<string, Set<string>> | null = null;
 
-const symName = (f: Form): string | null => (f.data.type === 'symbol' ? (f.data.ns ? `${f.data.ns}/${f.data.name}` : f.data.name) : null);
+const symName = (f: Form): string | null => (f.data.type === 'symbol' ? (f.data.ns && !isCoreNs(f.data.ns) ? `${f.data.ns}/${f.data.name}` : f.data.name) : null);
+
+/** Point symbols that mean a renamed prelude fn at its new name. */
+function renameSymbols(f: Form, match: (ns: string | null, name: string) => boolean): Form {
+  const d = f.data;
+  if (d.type === 'symbol') return match(d.ns, d.name) ? { ...f, data: { ...d, ns: null, name: CORE_COPY + d.name } } : f;
+  if ('items' in d) return { ...f, data: { ...d, items: (d.items as Form[]).map((x) => renameSymbols(x, match)) } as Form['data'] };
+  if (d.type === 'tagged') return { ...f, data: { ...d, form: renameSymbols(d.form, match) } };
+  return f;
+}
+const CORE_COPY = 'kiso-core--';
+
+function collectCoreRefs(f: Form, out: Set<string>): void {
+  const d = f.data;
+  if (d.type === 'symbol' && isCoreNs(d.ns)) out.add(d.name);
+  if ('items' in d) for (const x of d.items as Form[]) collectCoreRefs(x, out);
+  else if (d.type === 'tagged') collectCoreRefs(d.form, out);
+}
 
 function collect(f: Form, out: Set<string>): void {
   const n = symName(f);
@@ -324,16 +341,28 @@ export function injectPrelude(forms: Form[], defined: Set<string>): Form[] {
   for (const f of forms) collect(f, used);
   const need: string[] = [];
   const seen = new Set<string>();
-  const visit = (n: string): void => {
-    if (seen.has(n) || defined.has(n) || !parsed!.has(n)) return;
+  // A prelude fn the user redefines is still required by other prelude fns and `clojure.core/x`; keep a renamed copy.
+  const copies = new Set<string>();
+  const coreRefs = new Set<string>();
+  for (const f of forms) collectCoreRefs(f, coreRefs);
+  const visit = (n: string, asCore: boolean): void => {
+    if (!parsed!.has(n)) return;
+    if (defined.has(n)) {
+      if (!asCore) return;
+      copies.add(n);
+    }
+    if (seen.has(n)) return;
     seen.add(n);
-    for (const d of deps!.get(n)!) visit(d);
+    for (const d of deps!.get(n)!) visit(d, true);
     need.push(n);
   };
-  for (const n of used) visit(n);
+  for (const n of used) visit(n, coreRefs.has(n));
   if (need.length === 0) return forms;
+  if (copies.size > 0) {
+    forms = forms.map((f) => renameSymbols(f, (ns, name) => isCoreNs(ns) && copies.has(name)));
+  }
   const nsIdx = forms.findIndex((f) => f.data.type === 'list' && symName((f.data.items as Form[])[0]!) === 'ns');
-  const pre = need.map((n) => parsed!.get(n)!);
+  const pre = need.map((n) => (copies.size > 0 ? renameSymbols(parsed!.get(n)!, (ns, name) => copies.has(name) && (ns === null || isCoreNs(ns))) : parsed!.get(n)!));
   // Linked library forms precede the main ns; the prelude must come before all of them.
   return nsIdx === 0 ? [...forms.slice(0, 1), ...pre, ...forms.slice(1)] : [...pre, ...forms];
 }

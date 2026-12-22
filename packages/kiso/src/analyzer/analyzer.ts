@@ -2,7 +2,7 @@
 //
 // Handles special form dispatch, scope tracking, and interop rewriting.
 
-import { type Form } from '../reader/form.js';
+import { isCoreNs, type Form } from '../reader/form.js';
 import { expandAll, currentMacroTarget } from './macros.js';
 import { expandBinding } from './destructure.js';
 import { goTransform } from './go.js';
@@ -92,8 +92,8 @@ export class Analyzer {
 
   private analyzeSymbol(form: Form, scope: Scope): Node {
     if (form.data.type !== 'symbol') throw new Error('Expected symbol');
-    if (form.data.ns === 'kiso.core') {
-      return { type: 'var-ref', name: form.data.name, local: false };
+    if (isCoreNs(form.data.ns)) {
+      return { type: 'var-ref', name: form.data.name, local: false, core: true };
     }
     const name = form.data.ns ? `${form.data.ns}/${form.data.name}` : form.data.name;
     // `written`: the symbol comes from source text (macro-built symbols carry no location), so a user `def` may claim it.

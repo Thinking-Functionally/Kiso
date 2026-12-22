@@ -13,6 +13,7 @@ import {
   makeVector,
   makeMap,
   makeKeyword,
+  isCoreNs,
 } from '../reader/form.js';
 
 export type MacroFn = (items: Form[], form: Form) => Form;
@@ -62,7 +63,7 @@ export function expandOnce(form: Form): Form {
   const items = form.data.items;
   if (items.length === 0) return form;
   const head = items[0]!;
-  if (head.data.type !== 'symbol' || head.data.ns !== null) return form;
+  if (head.data.type !== 'symbol' || (head.data.ns !== null && !isCoreNs(head.data.ns))) return form;
   const macroFn = (asyncMacrosOn ? ASYNC_MACROS.get(head.data.name) : undefined) ?? (testMacrosOn ? TEST_MACROS.get(head.data.name) : undefined) ?? (macroTarget === 'as' ? AS_MACROS.get(head.data.name) : undefined) ?? MACROS.get(head.data.name);
   if (!macroFn) return form;
   return macroFn(items, form);
