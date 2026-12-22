@@ -453,6 +453,7 @@ on renderFn return type: function → bind() handles reactivity, plain hiccup �
 
 - **Missing `filterv`**: Kiso has no `filterv`; `packages/stats` uses `(vec (filter ...))`.
 - **`keyword` rejects keywords**: `(keyword :a)` throws on JS; `packages/stats` guards with `keyword?`.
+- **`keyword` 2-arity is reversed**: `(keyword "user" "id")` yields `:id/user` on JS (CLJS: `:user/id`). `packages/stats` does not use it.
 - **defc names require hyphen**: Custom Element names require a hyphen (web standard). `(defc counter ...)` fails — use `(defc sample-counter ...)`.
 - **Shadow DOM isolates querySelector**: Elements inside `defc` components are invisible to `document.querySelector`. Use plain DOM for shell, su for demos.
 
