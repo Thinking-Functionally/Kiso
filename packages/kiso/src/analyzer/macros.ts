@@ -14,6 +14,8 @@ import {
   makeMap,
   makeKeyword,
   isCoreNs,
+  SQ_NS,
+  SPECIAL_SYMBOLS,
 } from '../reader/form.js';
 
 export type MacroFn = (items: Form[], form: Form) => Form;
@@ -63,7 +65,7 @@ export function expandOnce(form: Form): Form {
   const items = form.data.items;
   if (items.length === 0) return form;
   const head = items[0]!;
-  if (head.data.type !== 'symbol' || (head.data.ns !== null && !isCoreNs(head.data.ns))) return form;
+  if (head.data.type !== 'symbol' || (head.data.ns !== null && head.data.ns !== SQ_NS && !isCoreNs(head.data.ns))) return form;
   const macroFn = (asyncMacrosOn ? ASYNC_MACROS.get(head.data.name) : undefined) ?? (testMacrosOn ? TEST_MACROS.get(head.data.name) : undefined) ?? (macroTarget === 'as' ? AS_MACROS.get(head.data.name) : undefined) ?? MACROS.get(head.data.name);
   if (!macroFn) return form;
   return macroFn(items, form);
@@ -156,7 +158,10 @@ function expandSyntaxQuote(form: Form, gensymMap: Map<string, string>): Form {
       return makeList([sym('quote'), makeSymbol(null, resolved, l, c)], l, c);
     }
 
-    return makeList([sym('quote'), form], l, c);
+    if (ns !== null || SPECIAL_SYMBOLS.has(name) || (name.startsWith('.') && name.length > 1)) {
+      return makeList([sym('quote'), form], l, c);
+    }
+    return makeList([sym('quote'), makeSymbol(SQ_NS, name, l, c)], l, c);
   }
 
   // Unquote: (unquote x) → x

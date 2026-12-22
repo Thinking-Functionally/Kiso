@@ -2,7 +2,7 @@
 //
 // Handles special form dispatch, scope tracking, and interop rewriting.
 
-import { isCoreNs, type Form } from '../reader/form.js';
+import { isCoreNs, bindingName, publicNs, SQ_NS, type Form } from '../reader/form.js';
 import { expandAll, currentMacroTarget } from './macros.js';
 import { expandBinding } from './destructure.js';
 import { goTransform } from './go.js';
@@ -95,6 +95,9 @@ export class Analyzer {
     if (isCoreNs(form.data.ns)) {
       return { type: 'var-ref', name: form.data.name, local: false, core: true };
     }
+    if (form.data.ns === SQ_NS) {
+      return { type: 'var-ref', name: form.data.name, local: false, written: true, hygienic: true };
+    }
     const name = form.data.ns ? `${form.data.ns}/${form.data.name}` : form.data.name;
     // `written`: the symbol comes from source text (macro-built symbols carry no location), so a user `def` may claim it.
     return { type: 'var-ref', name, local: isLocal(scope, name), written: form.data.ns === null && form.line > 0 };
@@ -158,7 +161,7 @@ export class Analyzer {
     if (head.data.type === 'symbol' && head.data.ns !== null && head.data.name.endsWith('.') && head.data.name.length > 1) {
       const ctorName = head.data.name.slice(0, -1);
       const args = items.slice(1).map((f) => this.analyzeForm(f, scope));
-      return { type: 'new', ctor: { type: 'var-ref', name: ctorName, local: false }, args };
+      return { type: 'new', ctor: { type: 'var-ref', name: ctorName, local: false, hygienic: head.data.ns === SQ_NS }, args };
     }
 
     // Regular invocation
@@ -248,8 +251,8 @@ export class Analyzer {
     for (let i = 0; i < bindItems.length; i += 2) {
       const nameForm = bindItems[i]!;
       if (nameForm.data.type !== 'symbol') throw new Error('letfn* binding name must be a symbol');
-      names.push(nameForm.data.name);
-      letScope.locals.add(nameForm.data.name);
+      names.push(bindingName(nameForm));
+      letScope.locals.add(bindingName(nameForm));
     }
 
     // Phase 2: analyze initializers with all names in scope
@@ -323,7 +326,7 @@ export class Analyzer {
       if (p.data.type === 'symbol' && p.data.name === '&') {
         const rest = paramItems[i + 1]!;
         if (rest.data.type === 'symbol') {
-          restParam = rest.data.name;
+          restParam = bindingName(rest);
         } else {
           const syntheticName = `_rest`;
           restParam = syntheticName;
@@ -332,7 +335,7 @@ export class Analyzer {
         break;
       }
       if (p.data.type === 'symbol') {
-        params.push(p.data.name);
+        params.push(bindingName(p));
       } else {
         const syntheticName = `_p${i}`;
         params.push(syntheticName);
@@ -376,8 +379,8 @@ export class Analyzer {
       const pattern = bindItems[i]!;
       if (pattern.data.type !== 'symbol') throw new Error('loop* binding must be a symbol');
       const init = this.analyzeForm(bindItems[i + 1]!, loopScope);
-      bindings.push({ name: pattern.data.name, init });
-      loopScope.locals.add(pattern.data.name);
+      bindings.push({ name: bindingName(pattern), init });
+      loopScope.locals.add(bindingName(pattern));
     }
 
     const body = items.slice(2).map((f) => this.analyzeForm(f, loopScope));
@@ -406,8 +409,8 @@ export class Analyzer {
         fn: { type: 'var-ref', name: 'symbol', local: false },
         // Both runtimes follow Clojure: (symbol name) or (symbol ns name); AS always passes ns (nil when absent).
         args: currentMacroTarget() === 'as'
-          ? [form.data.ns ? lit(form.data.ns, 'string') : lit(null, 'null'), lit(form.data.name, 'string')]
-          : form.data.ns ? [lit(form.data.ns, 'string'), lit(form.data.name, 'string')] : [lit(form.data.name, 'string')],
+          ? [publicNs(form.data.ns) ? lit(form.data.ns, 'string') : lit(null, 'null'), lit(form.data.name, 'string')]
+          : publicNs(form.data.ns) ? [lit(form.data.ns, 'string'), lit(form.data.name, 'string')] : [lit(form.data.name, 'string')],
       };
       case 'keyword': return { type: 'keyword', ns: form.data.ns, name: form.data.name };
       case 'list': return {
@@ -514,7 +517,7 @@ export class Analyzer {
           const exType = item.data.items[1]!;
           const binding = item.data.items[2]!;
           if (binding.data.type !== 'symbol') throw new Error('catch binding must be a symbol');
-          const catchScope = makeScope(scope, [binding.data.name]);
+          const catchScope = makeScope(scope, [bindingName(binding)]);
           const catchBody = item.data.items.slice(3).map((f) => this.analyzeForm(f, catchScope));
           const catchBodyNode: Node = catchBody.length === 1 ? catchBody[0]! : { type: 'do', statements: catchBody.slice(0, -1), ret: catchBody[catchBody.length - 1]! };
           let exTypeName: string;
@@ -578,7 +581,7 @@ export class Analyzer {
     if (fieldsForm.data.type !== 'vector') throw new Error('deftype* requires a fields vector');
     const fields = fieldsForm.data.items.map((f) => {
       if (f.data.type !== 'symbol') throw new Error('field must be a symbol');
-      return f.data.name;
+      return bindingName(f);
     });
 
     // Parse protocol implementations: Protocol (method [this args] body) ...
@@ -604,7 +607,7 @@ export class Analyzer {
         if (paramsForm.data.type !== 'vector') throw new Error('method params must be a vector');
         const params = paramsForm.data.items.map((p) => {
           if (p.data.type !== 'symbol') throw new Error('param must be a symbol');
-          return p.data.name;
+          return bindingName(p);
         });
         // Method body: analyze with fields + params in scope
         const methodScope = makeScope(scope, [...fields, ...params]);
@@ -649,7 +652,7 @@ export class Analyzer {
         if (paramsForm.data.type !== 'vector') throw new Error('method params must be a vector');
         const params = paramsForm.data.items.map((p) => {
           if (p.data.type !== 'symbol') throw new Error('param must be a symbol');
-          return p.data.name;
+          return bindingName(p);
         });
         const methodScope = makeScope(scope, params);
         const bodyForms = methodItems.slice(2).map((f) => this.analyzeForm(f, methodScope));
@@ -682,7 +685,7 @@ export class Analyzer {
         if (paramsForm.data.type !== 'vector') throw new Error('method params must be a vector');
         const params = paramsForm.data.items.map((p) => {
           if (p.data.type !== 'symbol') throw new Error('param must be a symbol');
-          return p.data.name;
+          return bindingName(p);
         });
         const methodScope = makeScope(scope, params);
         const bodyForms = methodItems.slice(2).map((f) => this.analyzeForm(f, methodScope));

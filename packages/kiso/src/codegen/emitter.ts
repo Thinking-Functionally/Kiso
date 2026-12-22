@@ -23,6 +23,7 @@ type EmitCtx = {
   loopBindings: string[] | null; // current loop/fn binding names for recur
   nsAliases?: Map<string, string>; // ns → JS binding of its alias (e.g. "su.core" → "su")
   aliasBindings?: Map<string, string>; // source alias → JS binding
+  templateNames?: Set<string>; // module-level names referenced from syntax-quote; same-named locals are renamed
   indent: number; // indentation level (0 = top-level)
   hooks?: Map<string, CodegenHook>;
   runtimeAliases?: Map<string, string>; // munged-name → alias for collided imports
@@ -185,6 +186,8 @@ export function emitModuleWithMappings(nodes: Node[], hooks?: Map<string, Codege
   const runtimeImports = collectRuntimeImports(nodes);
   // Any name the module binds (def, param, local, field, ns alias) would shadow a same-named runtime import.
   // Keyed by taken name, not by import list, so imports added during emission are aliased too.
+  const templateNames = collectTemplateRefs(nodes);
+  if (templateNames.size > 0) renameCapturingBindings(nodes, templateNames);
   const bound = collectBoundNames(nodes);
   const runtimeAliases = new Map<string, string>();
   for (const name of [...userDefs, ...nsAliasNames, ...bound]) runtimeAliases.set(name, `_rt_${name}`);
@@ -205,7 +208,7 @@ export function emitModuleWithMappings(nodes: Node[], hooks?: Map<string, Codege
   for (const node of nodes) {
     if (node.type === 'def' && node.init && node.init.type !== 'fn') valueDefs.add(munge(node.name));
   }
-  const ctx: EmitCtx = { loopBindings: null, nsAliases, aliasBindings, indent: 0, hooks, runtimeAliases, autoImports, ownNames, shadowNames, declared, valueDefs };
+  const ctx: EmitCtx = { loopBindings: null, nsAliases, aliasBindings, templateNames, indent: 0, hooks, runtimeAliases, autoImports, ownNames, shadowNames, declared, valueDefs };
 
   // Extract the current ns name for resolving auto-import paths
   const currentNs = nodes.find(n => n.type === 'ns')?.name ?? '';
@@ -353,6 +356,42 @@ function collectBoundNames(node: unknown, out: Set<string> = new Set()): Set<str
 /** Runtime protocol methods are keyed by their Clojure name, which need not be a JS identifier. */
 function methodRef(protoVar: string, name: string): string {
   return /^[A-Za-z_$][\w$]*$/.test(name) ? `${protoVar}.methods.${name}` : `${protoVar}.methods[${JSON.stringify(name)}]`;
+}
+
+/** Names that syntax-quoted code refers to at module level. */
+function collectTemplateRefs(node: unknown, out: Set<string> = new Set()): Set<string> {
+  if (Array.isArray(node)) {
+    for (const x of node) collectTemplateRefs(x, out);
+  } else if (node !== null && typeof node === 'object') {
+    const rec = node as Record<string, unknown>;
+    if (rec.type === 'var-ref' && rec.hygienic === true && rec.local === false) out.add(rec.name as string);
+    for (const value of Object.values(rec)) collectTemplateRefs(value, out);
+  }
+  return out;
+}
+
+const localName = (name: string, templateNames?: Set<string>): string => (templateNames?.has(name) ? `${name}__local` : name);
+
+/**
+ * JS scoping is textual, so a local would capture a same-named module-level reference made by a macro template.
+ * Renaming every binding and local reference of those names keeps them apart. Field names are properties and stay.
+ */
+function renameCapturingBindings(node: unknown, names: Set<string>): void {
+  if (Array.isArray(node)) {
+    for (const x of node) renameCapturingBindings(x, names);
+    return;
+  }
+  if (node === null || typeof node !== 'object') return;
+  const rec = node as Record<string, unknown>;
+  if (rec.type === 'var-ref') {
+    if (rec.local === true) rec.name = localName(rec.name as string, names);
+    return;
+  }
+  if (typeof rec.name === 'string' && (rec.type === 'fn' || (rec.type === undefined && 'init' in rec))) rec.name = localName(rec.name, names);
+  if (Array.isArray(rec.params)) rec.params = (rec.params as string[]).map((p) => localName(p, names));
+  if (typeof rec.restParam === 'string') rec.restParam = localName(rec.restParam, names);
+  if (typeof rec.binding === 'string') rec.binding = localName(rec.binding, names);
+  for (const value of Object.values(rec)) renameCapturingBindings(value, names);
 }
 
 /** The local binding of a runtime import: aliased when the module defines or refers the same name. */
@@ -577,7 +616,7 @@ function emitDeftype(node: DeftypeNode, ctx: EmitCtx): string {
       const mParams = dedupeParams(m.params.slice(1));
       const self = m.params[0] ? munge(m.params[0]) : 'this_';
       const mctx = scopeWith(ii, [...m.params, ...node.fields]);
-      const unpack = [`const ${self} = this;`, ...node.fields.map((f) => `const ${munge(f)} = this.${munge(f)};`)].map((l) => `${i2}${l}\n`).join('');
+      const unpack = [`const ${self} = this;`, ...node.fields.map((f) => `const ${munge(localName(f, ctx.templateNames))} = this.${munge(f)};`)].map((l) => `${i2}${l}\n`).join('');
       const body = emitNode(m.body, mctx);
       members.push(`${i}[${methodRef(protoVar, m.name)}](${mParams.join(', ')}) {\n${unpack}${i2}return ${body};\n${i}}`);
     }
@@ -605,7 +644,7 @@ function emitDefrecord(node: DefrecordNode, ctx: EmitCtx): string {
       const mParams = dedupeParams(m.params.slice(1));
       const self = m.params[0] ? munge(m.params[0]) : 'this_';
       const mctx = scopeWith(ii, [...m.params, ...node.fields]);
-      const unpack = [`const ${self} = this;`, ...node.fields.map((f) => `const ${munge(f)} = this.${munge(f)};`)].map((l) => `${i2}${l}\n`).join('');
+      const unpack = [`const ${self} = this;`, ...node.fields.map((f) => `const ${munge(localName(f, ctx.templateNames))} = this.${munge(f)};`)].map((l) => `${i2}${l}\n`).join('');
       const body = emitNode(m.body, mctx);
       members.push(`${i}[${methodRef(protoVar, m.name)}](${mParams.join(', ')}) {\n${unpack}${i2}return ${body};\n${i}}`);
     }

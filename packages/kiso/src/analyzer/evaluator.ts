@@ -4,7 +4,7 @@
 // Only implements special forms needed for macro expansion.
 
 import type { Form } from '../reader/form.js';
-import { isCoreNs, makeNil, makeBool, makeList, makeVector, makeMap, makeSet, makeSymbol, makeKeyword, makeInt, makeStr, prStr as formPrStr } from '../reader/form.js';
+import { isCoreNs, publicNs, makeNil, makeBool, makeList, makeVector, makeMap, makeSet, makeSymbol, makeKeyword, makeInt, makeStr, prStr as formPrStr } from '../reader/form.js';
 
 // -- Environment --
 
@@ -120,7 +120,7 @@ export class MacroEvaluator {
   }
 
   private resolveSymbol(name: string, ns: string | null, env: Env): Form {
-    const fullName = ns && !isCoreNs(ns) ? `${ns}/${name}` : name;
+    const fullName = publicNs(ns) && !isCoreNs(ns) ? `${ns}/${name}` : name;
     const local = envGet(env, fullName);
     if (local !== undefined) return local;
     const global = envGet(this.globals, fullName);
@@ -469,7 +469,7 @@ export class MacroEvaluator {
       if (args.length === 2) return makeKeyword(optionalString(args[0]!), requiredString(args[1]!));
       const d = args[0]!.data;
       if (d.type === 'keyword') return args[0]!;
-      if (d.type === 'symbol') return makeKeyword(d.ns, d.name);
+      if (d.type === 'symbol') return makeKeyword(publicNs(d.ns), d.name);
       if (d.type !== 'string') return makeNil();
       const i = d.value.indexOf('/');
       return i > 0 ? makeKeyword(d.value.slice(0, i), d.value.slice(i + 1)) : makeKeyword(null, d.value);
@@ -484,7 +484,7 @@ export class MacroEvaluator {
     set('namespace', (a) => {
       const d = a!.data;
       if (d.type === 'keyword') return d.ns ? makeStr(d.ns) : makeNil();
-      if (d.type === 'symbol') return d.ns ? makeStr(d.ns) : makeNil();
+      if (d.type === 'symbol') return publicNs(d.ns) ? makeStr(d.ns!) : makeNil();
       throw new Error('namespace requires a keyword or symbol');
     });
 

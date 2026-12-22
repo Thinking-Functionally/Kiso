@@ -3,7 +3,7 @@
 // Core macros are pure Form→Form transforms (from macros.ts).
 // User macros are evaluated by the mini evaluator.
 
-import type { Form } from '../reader/form.js';
+import { publicNs, type Form } from '../reader/form.js';
 import { expandOnce as coreExpandOnce, expandAll as coreExpandAll } from './macros.js';
 import { MacroEvaluator, makeEnv, type Env } from './evaluator.js';
 
@@ -66,7 +66,7 @@ export class MacroExpander {
     const items = form.data.items;
     if (items.length === 0) return form;
     const head = items[0]!;
-    if (head.data.type !== 'symbol' || head.data.ns !== null) return form;
+    if (head.data.type !== 'symbol' || publicNs(head.data.ns) !== null) return form;
 
     const userMacro = this.userMacros.get(head.data.name);
     if (!userMacro) return form;

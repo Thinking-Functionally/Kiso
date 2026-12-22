@@ -3,7 +3,7 @@
 // (no shared state, so it works on both backends). On the AS target `try` is unavailable, so `thrown?` assertions count as skipped
 // and a throwing assertion aborts the program.
 
-import { type Form, makeInt, makeKeyword, makeList, makeStr, makeSymbol, makeVector, prStr } from '../reader/form.js';
+import { publicNs, type Form, makeInt, makeKeyword, makeList, makeStr, makeSymbol, makeVector, prStr } from '../reader/form.js';
 import { TEST_MACROS, currentMacroTarget } from './macros.js';
 
 const sym = (n: string): Form => makeSymbol(null, n);
@@ -11,7 +11,7 @@ const list = (...xs: Form[]): Form => makeList(xs);
 const say = (tag: string, ...rest: Form[]): Form => list(sym('println'), makeStr(`CLJT ${tag}`), ...rest);
 
 function isSym(f: Form, name: string): boolean {
-  return f.data.type === 'symbol' && f.data.ns === null && f.data.name === name;
+  return f.data.type === 'symbol' && publicNs(f.data.ns) === null && f.data.name === name;
 }
 
 function isThrown(f: Form): boolean {

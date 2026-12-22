@@ -39,6 +39,27 @@ export function isCoreNs(ns: string | null): boolean {
   return ns === 'clojure.core' || ns === 'cljs.core' || ns === 'kiso.core';
 }
 
+/** Namespace marking a symbol written inside syntax-quote: it means the module-level var, never a local. */
+export const SQ_NS = 'kiso.sq';
+/** The namespace a user can observe. */
+export function publicNs(ns: string | null): string | null {
+  return ns === SQ_NS ? null : ns;
+}
+/** Names syntax-quote must leave unqualified. */
+export const SPECIAL_SYMBOLS = new Set([
+  'def', 'if', 'do', 'let*', 'letfn*', '.', 'fn*', 'loop*', 'go*', 'recur', 'quote', 'throw', 'ns', 'js*', 'set!', 'new',
+  'try', 'case*', 'var', 'deftype*', 'defrecord*', 'extend-type*', 'reify', 'catch', 'finally', '&', 'unquote', 'unquote-splicing',
+]);
+
+/** The name a binding form introduces. ClojureScript rejects qualified bindings, including syntax-quoted ones. */
+export function bindingName(form: Form): string {
+  if (form.data.type !== 'symbol') throw new Error('binding must be a symbol');
+  if (form.data.ns === SQ_NS) {
+    throw new Error(`Cannot bind \`${form.data.name}\` inside syntax-quote; use ${form.data.name}# for a fresh name or ~'${form.data.name} to capture on purpose`);
+  }
+  return form.data.name;
+}
+
 // -- Constructors --
 
 function make(data: FormData, line = 0, col = 0): Form {
@@ -134,7 +155,7 @@ export function prStr(form: Form): string {
     case 'string': return `"${escapeString(d.value)}"`;
     case 'char': return formatChar(d.value);
     case 'keyword': return `:${formatName(d.ns, d.name)}`;
-    case 'symbol': return formatName(d.ns, d.name);
+    case 'symbol': return formatName(publicNs(d.ns), d.name);
     case 'list': return `(${d.items.map(prStr).join(' ')})`;
     case 'vector': return `[${d.items.map(prStr).join(' ')}]`;
     case 'map': return formatMap(d.items);

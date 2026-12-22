@@ -3,7 +3,7 @@
 // definitions always win. Everything here must stay inside the AS-supported subset.
 
 import { readAllStr } from '../reader/reader.js';
-import { isCoreNs, type Form } from '../reader/form.js';
+import { isCoreNs, publicNs, type Form } from '../reader/form.js';
 
 const PRELUDE = `
 (defn nnext [xs] (next (next xs)))
@@ -288,7 +288,7 @@ const XF_SHAPES: Record<string, { len: number; fn: string }> = {
 let parsed: Map<string, Form> | null = null;
 let deps: Map<string, Set<string>> | null = null;
 
-const symName = (f: Form): string | null => (f.data.type === 'symbol' ? (f.data.ns && !isCoreNs(f.data.ns) ? `${f.data.ns}/${f.data.name}` : f.data.name) : null);
+const symName = (f: Form): string | null => (f.data.type === 'symbol' ? (publicNs(f.data.ns) && !isCoreNs(f.data.ns) ? `${f.data.ns}/${f.data.name}` : f.data.name) : null);
 
 /** Point symbols that mean a renamed prelude fn at its new name. */
 function renameSymbols(f: Form, match: (ns: string | null, name: string) => boolean): Form {

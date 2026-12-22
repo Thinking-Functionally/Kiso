@@ -4,7 +4,7 @@
 // Associative: {:keys [a b] :or {a 0} :as m} → get-based bindings
 // Based on CW's analyzer.zig destructuring algorithm.
 
-import type { Form } from '../reader/form.js';
+import { bindingName, type Form } from '../reader/form.js';
 import type { Node, LetBinding } from './node.js';
 
 type AnalyzeFn = (form: Form, scope: { locals: Set<string>; parent: unknown }) => Node;
@@ -27,7 +27,7 @@ export function expandBinding(
   scope: { locals: Set<string>; parent: unknown },
 ): LetBinding[] {
   if (pattern.data.type === 'symbol') {
-    return [{ name: pattern.data.name, init }];
+    return [{ name: bindingName(pattern), init }];
   }
   if (pattern.data.type === 'vector') {
     return expandSequential(pattern.data.items, init, analyzeForm, scope);
