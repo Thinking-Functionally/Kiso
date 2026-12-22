@@ -1394,6 +1394,9 @@ export function realized_p(x: unknown): boolean { return x instanceof LazySeq ? 
 export function quot(a: number, b: number): number { return Math.trunc(a / b); }
 
 export function compare(a: unknown, b: unknown): number {
+  if ((isKeyword(a) && isKeyword(b)) || (isSymbol(a) && isSymbol(b))) {
+    if (equiv(a, b)) return 0;
+  }
   if (a === b) return 0;
   if (a === null) return -1;
   if (b === null) return 1;

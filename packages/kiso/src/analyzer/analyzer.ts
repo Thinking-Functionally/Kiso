@@ -410,7 +410,9 @@ export class Analyzer {
         // Both runtimes follow Clojure: (symbol name) or (symbol ns name); AS always passes ns (nil when absent).
         args: currentMacroTarget() === 'as'
           ? [publicNs(form.data.ns) ? lit(form.data.ns, 'string') : lit(null, 'null'), lit(form.data.name, 'string')]
-          : publicNs(form.data.ns) ? [lit(form.data.ns, 'string'), lit(form.data.name, 'string')] : [lit(form.data.name, 'string')],
+          : publicNs(form.data.ns) ? [lit(form.data.ns, 'string'), lit(form.data.name, 'string')]
+          // a slash in a name without namespace must not be split again
+          : form.data.name.indexOf('/') > 0 ? [lit(null, 'null'), lit(form.data.name, 'string')] : [lit(form.data.name, 'string')],
       };
       case 'keyword': return { type: 'keyword', ns: form.data.ns, name: form.data.name };
       case 'list': return {

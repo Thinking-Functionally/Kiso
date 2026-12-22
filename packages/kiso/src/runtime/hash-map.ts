@@ -35,7 +35,8 @@ let hooks: Hooks | null = null;
 export function setStructuralHooks(h: Hooks): void { hooks = h; }
 
 function keysEqual(a: unknown, b: unknown): boolean {
-  return a === b || (hooks !== null && typeof a === 'object' && a !== null && hooks.eq(a, b));
+  // keywords are functions
+  return a === b || (hooks !== null && (typeof a === 'object' || typeof a === 'function') && a !== null && hooks.eq(a, b));
 }
 
 // -- HAMT Node --

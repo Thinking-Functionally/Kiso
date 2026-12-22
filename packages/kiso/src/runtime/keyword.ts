@@ -4,7 +4,7 @@
 // Keywords implement IFn: keyword('foo')(map) performs lookup.
 // Hash uses seed 0x9e3779b9 (from CW hash.zig).
 
-import { hashString } from './hash.js';
+import { hashNamed } from './hash.js';
 import { Sym } from './symbol.js';
 import { isHashMap, PersistentHashMap } from './hash-map.js';
 
@@ -21,20 +21,13 @@ export interface Keyword {
   toString(): string;
 }
 
-function computeKeywordHash(name: string, ns: string | null): number {
-  let h = KW_HASH_SEED;
-  if (ns !== null) {
-    h = (Math.imul(h, 31) + hashString(ns)) | 0;
-  }
-  h = (Math.imul(h, 31) + hashString(name)) | 0;
-  return h;
-}
-
 // Intern table: "ns/name" or "name" → Keyword
 const INTERN = new Map<string, Keyword>();
 
 function internKey(name: string, ns: string | null): string {
-  return ns ? `${ns}/${name}` : name;
+  if (ns) return `${ns}/${name}`;
+  // `(keyword nil "a/b")` is a different keyword object from `:a/b`, though equal to it
+  return name.indexOf('/') > 0 ? `\0${name}` : name;
 }
 
 let keywordLookup: ((coll: unknown, key: unknown, notFound: unknown) => unknown) | null = null;
@@ -42,7 +35,8 @@ let keywordLookup: ((coll: unknown, key: unknown, notFound: unknown) => unknown)
 export function setKeywordLookup(f: (coll: unknown, key: unknown, notFound: unknown) => unknown): void { keywordLookup = f; }
 
 /** Get or create an interned keyword. Callable as a map lookup function. */
-export function keyword(name: string, ns?: string): Keyword {
+/** `ns` omitted: split "ns/name". `ns` null: no namespace, keep `name` whole. */
+export function keyword(name: string, ns?: string | null): Keyword {
   if (ns === undefined) {
     const slash = name.indexOf('/');
     if (slash > 0) return keyword(name.slice(slash + 1), name.slice(0, slash));
@@ -52,7 +46,7 @@ export function keyword(name: string, ns?: string): Keyword {
   const existing = INTERN.get(key);
   if (existing) return existing;
 
-  const hash = computeKeywordHash(name, nsVal);
+  const hash = hashNamed(KW_HASH_SEED, name, nsVal);
 
   // Create callable keyword — (:foo m) ≡ (get m :foo)
   const fn = function kwFn(coll: unknown, notFound?: unknown): unknown {
@@ -78,7 +72,7 @@ export function keyword(name: string, ns?: string): Keyword {
 
 /** ClojureScript `keyword`: `(keyword x)` or `(keyword ns name)`. Compiled user code calls this; literals use `keyword`. */
 export function keyword_of(...args: unknown[]): Keyword | null {
-  if (args.length === 2) return keyword(args[1] as string, (args[0] as string | null) ?? undefined);
+  if (args.length === 2) return keyword(args[1] as string, (args[0] as string | null) ?? null);
   const x = args[0];
   if (isKeyword(x)) return x;
   if (x instanceof Sym) return keyword(x.name, x.ns ?? undefined);

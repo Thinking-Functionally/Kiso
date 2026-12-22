@@ -58,6 +58,21 @@ export function hashFloat(n: number): number {
   return (lo ^ hi) | 0;
 }
 
+/**
+ * Keywords and symbols are equal when their full names are, as in CLJS. So `(keyword nil "a/b")`, whose
+ * name keeps the slash, must hash like `:a/b`.
+ */
+export function hashNamed(seed: number, name: string, ns: string | null): number {
+  const slash = ns === null ? name.indexOf('/') : -1;
+  if (slash > 0) return hashNamed(seed, name.slice(slash + 1), name.slice(0, slash));
+  const h = ns === null ? seed : (Math.imul(seed, 31) + hashString(ns)) | 0;
+  return (Math.imul(h, 31) + hashString(name)) | 0;
+}
+
+export function fullName(x: { ns: string | null; name: string }): string {
+  return x.ns === null ? x.name : `${x.ns}/${x.name}`;
+}
+
 export function hashString(s: string): number {
   let h = 0;
   for (let i = 0; i < s.length; i++) {

@@ -267,6 +267,21 @@ function hashStr(s: string): i32 {
   return h;
 }
 
+// Keywords and symbols are equal when their full names are, as in CLJS: (keyword nil "a/b") = :a/b
+function fullName(ns: string, name: string): string {
+  return ns.length == 0 ? name : ns + "/" + name;
+}
+function hashNamed(seed: i32, ns: string, name: string): i32 {
+  if (ns.length == 0) {
+    const i = name.indexOf("/");
+    if (i > 0) return hashNamed(seed, name.substring(0, i), name.substring(i + 1));
+  }
+  return (hashStr(ns) * seed + hashStr(name)) | 1;
+}
+function sameName(ns1: string, name1: string, ns2: string, name2: string): bool {
+  return (ns1 == ns2 && name1 == name2) || fullName(ns1, name1) == fullName(ns2, name2);
+}
+
 export function hashOf(v: Value): i32 {
   if (v === NIL) return 0;
   if (v instanceof Rec) {
@@ -290,12 +305,12 @@ export function hashOf(v: Value): i32 {
   }
   if (v instanceof Sym) {
     const k = changetype<Sym>(v);
-    if (k.h == 0) k.h = (hashStr(k.ns) * 37 + hashStr(k.name)) | 1;
+    if (k.h == 0) k.h = hashNamed(37, k.ns, k.name);
     return k.h;
   }
   if (v instanceof Kw) {
     const k = changetype<Kw>(v);
-    if (k.h == 0) k.h = (hashStr(k.ns) * 31 + hashStr(k.name)) | 1;
+    if (k.h == 0) k.h = hashNamed(31, k.ns, k.name);
     return k.h;
   }
   if (v instanceof Vec) {
@@ -339,13 +354,15 @@ export function eq(a: Value, b: Value): bool {
   if (a instanceof Str) return b instanceof Str && changetype<Str>(a).v == changetype<Str>(b).v;
   if (a instanceof Sym) {
     if (!(b instanceof Sym)) return false;
-    return changetype<Sym>(a).ns == changetype<Sym>(b).ns && changetype<Sym>(a).name == changetype<Sym>(b).name;
+    const x = changetype<Sym>(a);
+    const y = changetype<Sym>(b);
+    return sameName(x.ns, x.name, y.ns, y.name);
   }
   if (a instanceof Kw) {
     if (!(b instanceof Kw)) return false;
     const x = changetype<Kw>(a);
     const y = changetype<Kw>(b);
-    return x.ns == y.ns && x.name == y.name;
+    return sameName(x.ns, x.name, y.ns, y.name);
   }
   if (a instanceof LazySeq || b instanceof LazySeq) {
     if (!(a instanceof LazySeq || a instanceof Vec) || !(b instanceof LazySeq || b instanceof Vec)) return false;
@@ -1811,6 +1828,7 @@ export function kcompareI(a: Value, b: Value): i32 {
     const y = changetype<Str>(b).v;
     return x < y ? -1 : x > y ? 1 : 0;
   }
+  if (((a instanceof Sym && b instanceof Sym) || (a instanceof Kw && b instanceof Kw)) && eq(a, b)) return 0;
   if (a instanceof Sym && b instanceof Sym) {
     const x = changetype<Sym>(a);
     const y = changetype<Sym>(b);

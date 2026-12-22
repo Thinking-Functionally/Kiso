@@ -4,6 +4,7 @@
 // Key semantic: sequential types compare structurally across types.
 // (= '(1 2) [1 2]) → true
 
+import { fullName } from './hash.js';
 import { isList } from './list.js';
 import { isVector } from './vector.js';
 import { isHashMap } from './hash-map.js';
@@ -115,7 +116,7 @@ export function equiv(a: unknown, b: unknown): boolean {
   if (typeof ao._tag === 'symbol' && typeof bo._tag === 'symbol'
       && ao._tag === bo._tag
       && 'name' in ao && 'name' in bo) {
-    return ao.name === bo.name && ao.ns === bo.ns;
+    return fullName(ao as never) === fullName(bo as never);
   }
 
   return false;

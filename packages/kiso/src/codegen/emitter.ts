@@ -403,7 +403,9 @@ function emitKeyword(node: { ns: string | null; name: string }, ctx: EmitCtx): s
   if (node.ns) {
     return `${rt(ctx, 'keyword')}(${JSON.stringify(node.name)}, ${JSON.stringify(node.ns)})`;
   }
-  return `${rt(ctx, 'keyword')}(${JSON.stringify(node.name)})`;
+  // A slash in a name without namespace only comes from compile-time `(keyword nil ...)`; keep it whole
+  const whole = node.name.indexOf('/') > 0 ? ', null' : '';
+  return `${rt(ctx, 'keyword')}(${JSON.stringify(node.name)}${whole})`;
 }
 
 function emitMap(node: { keys: Node[]; vals: Node[] }, ctx: EmitCtx): string {
