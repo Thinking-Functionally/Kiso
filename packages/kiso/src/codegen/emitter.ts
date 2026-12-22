@@ -676,20 +676,35 @@ function emitReify(node: ReifyNode, ctx: EmitCtx): string {
   return `({ ${methods.join(', ')} })`;
 }
 
+const BUILTIN_TYPE_NAMES = new Set([
+  'number', 'Number', 'string', 'String', 'boolean', 'Boolean', 'Keyword', 'function', 'Function', 'fn', 'Fn',
+  'vector', 'Vector', 'PersistentVector', 'list', 'List', 'PersistentList', 'map', 'Map', 'PersistentHashMap',
+  'PersistentArrayMap', 'set', 'Set', 'PersistentHashSet', 'array', 'object', 'default', 'Object',
+]);
+
+/** The type name when `extend-type` names a built-in rather than a class in scope (`js/String` stays a class). */
+function builtinTarget(target: Node, ctx: EmitCtx): string | null {
+  return target.type === 'var-ref' && !target.local && BUILTIN_TYPE_NAMES.has(target.name) && !ctx.ownNames?.has(target.name) ? target.name : null;
+}
+
 function emitExtendType(node: ExtendTypeNode, ctx: EmitCtx): string {
-  const target = emitNode(node.target, ctx);
+  const target = builtinTarget(node.target, ctx) ? '' : emitNode(node.target, ctx);
   const isNil = node.target.type === 'literal' && node.target.value === null;
   const stmts: string[] = [];
+  const builtin = builtinTarget(node.target, ctx);
   for (const impl of node.protocols) {
     const protoVar = emitNode(impl.protocol, ctx);
+    const builtinMethods: string[] = [];
     for (const m of impl.methods) {
       const mParams = dedupeParams(m.params.slice(1)); // skip 'this'
       const self = m.params[0] ? munge(m.params[0]) : 'this_';
       const body = emitNode(m.body, scopeWith(ctx, m.params));
       const fnJs = `function(${mParams.join(', ')}) { const ${self} = this; return ${body}; }`;
-      if (isNil) stmts.push(`(${protoVar}.nil ??= {})[${methodRef(protoVar, m.name)}] = ${fnJs}`);
+      if (builtin) builtinMethods.push(`[${methodRef(protoVar, m.name)}]: ${fnJs}`);
+      else if (isNil) stmts.push(`(${protoVar}.nil ??= {})[${methodRef(protoVar, m.name)}] = ${fnJs}`);
       else stmts.push(`${target}.prototype[${methodRef(protoVar, m.name)}] = ${fnJs}`);
     }
+    if (builtin) stmts.push(`${rt(ctx, 'extend_type')}(${protoVar}, ${JSON.stringify(builtin)}, { ${builtinMethods.join(', ')} })`);
   }
   return `(${stmts.join(', ')})`;
 }
@@ -1113,7 +1128,11 @@ function scanNodeForRuntime(node: Node, used: Set<string>): void {
       break;
     }
     case 'deftype': case 'defrecord': case 'extend-type': case 'reify': {
-      if ('target' in node) scanNodeForRuntime(node.target, used);
+      if ('target' in node) {
+        // A built-in target is passed by name to extend_type, not referenced
+        if (node.target.type === 'var-ref' && !node.target.local && BUILTIN_TYPE_NAMES.has(node.target.name)) used.add('extend_type');
+        else scanNodeForRuntime(node.target, used);
+      }
       for (const impl of node.protocols) {
         scanNodeForRuntime(impl.protocol, used);
         for (const m of impl.methods) scanNodeForRuntime(m.body, used);

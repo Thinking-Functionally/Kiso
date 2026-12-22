@@ -17,6 +17,7 @@ import { LazySeq } from './lazy-seq.js';
 import { seq, first as seqFirst, next as seqNext, IndexedSeq } from './seq.js';
 import { isSortedMap, PersistentTreeMap, EMPTY_SORTED_MAP } from './sorted-map.js';
 import { isSortedSet, PersistentTreeSet, EMPTY_SORTED_SET } from './sorted-set.js';
+import { findMethod, type Protocol } from './protocols.js';
 import { printStr, displayStr } from './printer.js';
 
 // -- Reduced (transducer early termination) --
@@ -1519,17 +1520,16 @@ export function sorted_p(x: unknown): boolean {
 
 // Protocol methods live under per-protocol Symbols on prototypes (extend-type, deftype, defrecord).
 export function satisfies_p(protocol: unknown, x: unknown): boolean {
-  const proto = protocol as { methods?: Record<string, symbol>; nil?: Record<symbol, unknown> } | null;
-  const methods = proto?.methods;
-  if (!methods) return false;
-  const target = (x == null ? (proto.nil ?? {}) : Object(x)) as Record<symbol, unknown>;
-  return Object.values(methods).some((sym) => typeof target[sym] === 'function');
+  const proto = protocol as Protocol | null;
+  if (!proto?.methods) return false;
+  return Object.values(proto.methods).some((sym) => findMethod(proto, sym, x) !== undefined);
 }
 
 // Like CLJS: only types that implement the protocol inline count, not natives extended via extend-type.
 export function implements_p(protocol: unknown, x: unknown): boolean {
   if (x == null || typeof x !== 'object') return false;
-  return satisfies_p(protocol, x);
+  const methods = (protocol as Protocol | null)?.methods;
+  return !!methods && Object.values(methods).some((sym) => typeof (x as Record<symbol, unknown>)[sym] === 'function');
 }
 
 // -- Dynamic vars (print system) --

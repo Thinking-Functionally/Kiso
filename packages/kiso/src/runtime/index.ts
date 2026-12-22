@@ -9,7 +9,7 @@ export { list, EMPTY_LIST, isList, restArgs } from './list.js';
 export { Atom, atom, isAtom, deref, reset_m, swap_m, add_watch, remove_watch } from './atom.js';
 export { equiv } from './equiv.js';
 export { seq, first, rest, next, toArray, into } from './seq.js';
-export { defprotocol, protocolFn } from './protocols.js';
+export { defprotocol, protocolFn, extend_type } from './protocols.js';
 export { arrayMap, isArrayMap } from './array-map.js';
 export { host_json_parse, host_json_stringify } from './interop.js';
 export { registerWasm, host_wasm_call } from './wasm.js';
