@@ -26,4 +26,21 @@ export const ops = [
   '(keys %)', '(vals %)', '(list? (seq %))', '(counted? (rest %))', '(list? (conj % 1))', '(reversible? (seq %))',
 ];
 
+// Standalone expressions, for functions the value matrix does not suit.
+export const exprs = [
+  // bit operations: 32-bit like JavaScript
+  '(bit-and 12 10)', '(bit-and 15 7 2)', '(bit-or 12 3)', '(bit-or 1 2 4)', '(bit-xor 12 10)', '(bit-xor 1 2 7)',
+  '(bit-not 8)', '(bit-not -1)', '(bit-and-not 8 1)', '(bit-and-not 15 1 2)', '(bit-set 8 1)', '(bit-clear 10 1)',
+  '(bit-flip 8 1)', '(bit-flip 10 1)', '(bit-test 8 1)', '(bit-test 8 3)', '(bit-shift-left 1 4)',
+  '(bit-shift-left 1 31)', '(bit-shift-left 1 32)', '(bit-shift-left 5 33)', '(bit-shift-right -8 1)',
+  '(bit-shift-right 4294967296 1)', '(unsigned-bit-shift-right -8 1)', '(unsigned-bit-shift-right -1 0)',
+  '(unsigned-bit-shift-right 8 1)', '(bit-shift-right-zero-fill -8 1)', '(bit-count 0)', '(bit-count 7)',
+  '(bit-count -1)', '(bit-and 4294967297 3)', '(bit-or 2147483648 0)', '(bit-set 0 31)',
+  // as function values
+  '(reduce bit-or 0 [1 2 4])', '(reduce bit-xor [5 3 1])', '(map bit-not [0 1])', '(map bit-count [1 3 7])',
+  '(apply bit-and [7 5 4])', '(map bit-set [0 0] [0 3])', '(map bit-clear [7] [0])', '(map bit-flip [7] [1])',
+  '(map bit-test [5 5] [0 1])', '(map unsigned-bit-shift-right [-8] [28])', '(apply bit-and-not [15 1])',
+  '(map bit-shift-left [1] [3])', '(map bit-shift-right [16] [2])',
+];
+
 export const call = (op, value) => op.replace(/%/g, value);

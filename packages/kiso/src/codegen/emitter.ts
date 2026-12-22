@@ -983,7 +983,8 @@ const RUNTIME_FUNCTIONS = new Set([
   'transduce', 'completing', 'reduced', 'reduced?', 'unreduced', 'ensure-reduced',
   // extras.ts
   'add-watch', 'remove-watch', 'vector', 'keyword', 'vec', 'mapv', 'filterv', 'vector?', 'list?', 'seqable?', 'indexed?', 'seq?', 'true?', 'false?', 'boolean', 'hash-map', 'hash-set', 'keyword?', 'symbol?', 'map?', 'set?', 'int', 'long', 'short',
-  'bit-and', 'bit-or', 'bit-xor', 'bit-not', 'bit-shift-left', 'bit-shift-right', 'distinct?', 'disj',
+  'bit-and', 'bit-or', 'bit-xor', 'bit-not', 'bit-shift-left', 'bit-shift-right', 'unsigned-bit-shift-right', 'bit-shift-right-zero-fill', 'bit-and-not', 'bit-set',
+  'bit-clear', 'bit-flip', 'bit-test', 'bit-count', 'distinct?', 'disj',
   'ifn', 'LazySeq', 'read-string', 'char', 'char?', 'min-key', 'max-key', 'split-at', 'split-with', 'sequence', 'rseq', 'shuffle', 'key', 'val', 'namespace',
 ]);
 

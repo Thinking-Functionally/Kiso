@@ -2476,20 +2476,49 @@ export function kint(x: Value): Value {
 export function kquot(a: Value, b: Value): Value {
   return mkNum(Math.trunc(toF64(a) / toF64(b)));
 }
+// Bit operations are 32-bit, as on JS.
+function int32(v: Value): i32 {
+  const f = toF64(v);
+  return isFinite(f) ? <i32><i64>f : 0;
+}
+function num32(x: i32): Value {
+  return mkNum(<f64>x);
+}
 export function kbitShl(a: Value, n: Value): Value {
-  return mkNum(<f64>(<i64>toF64(a) << <i64>toF64(n)));
+  return num32(int32(a) << int32(n));
 }
 export function kbitShr(a: Value, n: Value): Value {
-  return mkNum(<f64>(<i64>toF64(a) >> <i64>toF64(n)));
+  return num32(int32(a) >> int32(n));
+}
+export function kbitUshr(a: Value, n: Value): Value {
+  return mkNum(<f64>(<u32>int32(a) >> <u32>int32(n)));
 }
 export function kbitAnd(a: Value, b: Value): Value {
-  return mkNum(<f64>(<i64>toF64(a) & <i64>toF64(b)));
+  return num32(int32(a) & int32(b));
+}
+export function kbitAndNot(a: Value, b: Value): Value {
+  return num32(int32(a) & ~int32(b));
 }
 export function kbitOr(a: Value, b: Value): Value {
-  return mkNum(<f64>(<i64>toF64(a) | <i64>toF64(b)));
+  return num32(int32(a) | int32(b));
 }
 export function kbitXor(a: Value, b: Value): Value {
-  return mkNum(<f64>(<i64>toF64(a) ^ <i64>toF64(b)));
+  return num32(int32(a) ^ int32(b));
+}
+export function kbitSet(a: Value, n: Value): Value {
+  return num32(int32(a) | (1 << int32(n)));
+}
+export function kbitClear(a: Value, n: Value): Value {
+  return num32(int32(a) & ~(1 << int32(n)));
+}
+export function kbitFlip(a: Value, n: Value): Value {
+  return num32(int32(a) ^ (1 << int32(n)));
+}
+export function kbitTest(a: Value, n: Value): bool {
+  return (int32(a) & (1 << int32(n))) != 0;
+}
+export function kbitCount(a: Value): Value {
+  return num32(popcnt<i32>(int32(a)));
 }
 export function kabs(a: Value): Value {
   return mkNum(Math.abs(toF64(a)));

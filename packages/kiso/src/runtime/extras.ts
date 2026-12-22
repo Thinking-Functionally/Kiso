@@ -53,6 +53,19 @@ export function bit_xor(a: number, b: number, ...r: number[]): number { return r
 export function bit_not(a: number): number { return ~a; }
 export function bit_shift_left(a: number, n: number): number { return a << n; }
 export function bit_shift_right(a: number, n: number): number { return a >> n; }
+export function unsigned_bit_shift_right(a: number, n: number): number { return a >>> n; }
+export function bit_shift_right_zero_fill(a: number, n: number): number { return a >>> n; }
+export function bit_and_not(a: number, b: number, ...r: number[]): number { return r.reduce((x, y) => x & ~y, a & ~b); }
+export function bit_set(a: number, n: number): number { return a | (1 << n); }
+export function bit_clear(a: number, n: number): number { return a & ~(1 << n); }
+export function bit_flip(a: number, n: number): number { return a ^ (1 << n); }
+export function bit_test(a: number, n: number): boolean { return (a & (1 << n)) !== 0; }
+export function bit_count(a: number): number {
+  let x = a | 0;
+  let c = 0;
+  for (; x !== 0; x &= x - 1) c++;
+  return c;
+}
 
 export function distinct_p(x: unknown, ...more: unknown[]): boolean {
   const all = [x, ...more];

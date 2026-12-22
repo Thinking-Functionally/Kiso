@@ -140,6 +140,14 @@ const CORE_OPS: Record<string, CoreOp> = {
   'quot': { kind: 'value', fn: 'kquot', arity: 2 },
   'bit-shift-left': { kind: 'value', fn: 'kbitShl', arity: 2 },
   'bit-shift-right': { kind: 'value', fn: 'kbitShr', arity: 2 },
+  'unsigned-bit-shift-right': { kind: 'value', fn: 'kbitUshr', arity: 2 },
+  'bit-shift-right-zero-fill': { kind: 'value', fn: 'kbitUshr', arity: 2 },
+  'bit-and-not': { kind: 'value', fn: 'kbitAndNot', arity: 2 },
+  'bit-set': { kind: 'value', fn: 'kbitSet', arity: 2 },
+  'bit-clear': { kind: 'value', fn: 'kbitClear', arity: 2 },
+  'bit-flip': { kind: 'value', fn: 'kbitFlip', arity: 2 },
+  'bit-test': { kind: 'bool', fn: 'kbitTest', arity: 2 },
+  'bit-count': { kind: 'value', fn: 'kbitCount', arity: 1 },
   'bit-and': { kind: 'value', fn: 'kbitAnd', arity: 2 },
   'bit-or': { kind: 'value', fn: 'kbitOr', arity: 2 },
   'bit-xor': { kind: 'value', fn: 'kbitXor', arity: 2 },
@@ -273,7 +281,7 @@ const RUNTIME_IMPORTS = [
   'println', 'print', 'pr', 'kcaptureOut', 'prn', 'prStr', 'str',
   'SetV', 'Vec', 'MapV', 'ExInfo', 'EMPTY_SET', 'mkSet', 'hashSet', 'kset', 'kdisj', 'isSet', 'isList', 'isSeq', 'isCounted', 'isStack', 'isIndexed', 'isReversible', 'isSeqable', 'isColl', 'isAssociative', 'items', 'klist', 'kseq', 'krest', 'knext',
   'kcons', 'kemptyOf', 'kreverse', 'kconcat', 'ktake', 'kdrop', 'kmapN', 'kmap2', 'kmap3', 'kmapv', 'kfilter', 'kfilterv', 'kremove', 'ksome',
-  'Rec', 'Reified', 'noImpl', 'kevery', 'kinto', 'krange1', 'krange2', 'krange3', 'kapply', 'lazySeq', 'kdoall', 'kdorun', 'kiterate', 'krepeat1', 'krepeat2', 'kcycle', 'ktakeWhile', 'kdropWhile', 'kmapcat', 'krange0', 'ksort1', 'ksort2', 'ksortBy2', 'ksortBy3', 'kcompare', 'kexInfo', 'kexMessage', 'Sym', 'ksymbol1', 'ksymbol2', 'isSymbol', 'kcmpN', 'ksqrt', 'kpow', 'kfloor', 'kceil', 'katom', 'kderef', 'kreset', 'kaddWatch', 'kremoveWatch', 'kint', 'kint', 'kquot', 'kbitShl', 'kbitShr', 'kbitAnd', 'kbitOr', 'kbitXor', 'kabs', 'kboolean', 'isInteger', 'isFloat', 'isFn', 'SortedMapV', 'sortedMap', 'sortedSet', 'kderive', 'kunderive', 'kparents', 'kancestors', 'kdescendants', 'kisa', 'kpreferMethod', 'kdefmulti', 'kmultiAddMethod', 'karray', 'kintoArray', 'kaget', 'kaset', 'kalength', 'kaclone', 'Arr', 'sortedMapBy', 'sortedSetBy', 'ksortedMapEmptyBy', 'ksortedSetEmptyBy', 'isSortedMap', 'isSortedSet', 'isSorted', 'ksubseq3', 'ksubseq5', 'krsubseq3', 'krsubseq5', 'ktype', 'kmeta', 'kwithMeta', 'kresetMeta', 'kidentical', 'khash', 'krealized', 'isSequential', 'isTrue', 'isFalse', 'kname', 'knamespace', 'cljstrUpperCase', 'cljstrLowerCase', 'cljstrTrim', 'cljstrBlank', 'cljstrStartsWith', 'cljstrEndsWith', 'cljstrIncludes', 'cljstrReverse', 'cljstrReplace', 'cljstrSplit2', 'cljstrSplit3', 'cljstrReplaceFirst', 'Re', 'kreCompile', 'kreFind', 'kreMatches', 'kreSeq', 'krePattern', 'isRegex', 'cljstrCapitalize', 'cljstrIndexOf2', 'cljstrIndexOf3', 'cljstrLastIndexOf2', 'cljstrLastIndexOf3', 'cljstrTriml', 'cljstrTrimr', 'cljstrTrimNewline', 'cljstrSplitLines', 'cljstrEscape', 'isChar', 'kchar', 'Atom', 'kswap', 'ksubs2', 'ksubs3', 'cljstrJoin1', 'cljstrJoin2',  'kexData', 'restOf',
+  'Rec', 'Reified', 'noImpl', 'kevery', 'kinto', 'krange1', 'krange2', 'krange3', 'kapply', 'lazySeq', 'kdoall', 'kdorun', 'kiterate', 'krepeat1', 'krepeat2', 'kcycle', 'ktakeWhile', 'kdropWhile', 'kmapcat', 'krange0', 'ksort1', 'ksort2', 'ksortBy2', 'ksortBy3', 'kcompare', 'kexInfo', 'kexMessage', 'Sym', 'ksymbol1', 'ksymbol2', 'isSymbol', 'kcmpN', 'ksqrt', 'kpow', 'kfloor', 'kceil', 'katom', 'kderef', 'kreset', 'kaddWatch', 'kremoveWatch', 'kint', 'kint', 'kquot', 'kbitShl', 'kbitShr', 'kbitAnd', 'kbitOr', 'kbitXor', 'kbitUshr', 'kbitAndNot', 'kbitSet', 'kbitClear', 'kbitFlip', 'kbitTest', 'kbitCount', 'kabs', 'kboolean', 'isInteger', 'isFloat', 'isFn', 'SortedMapV', 'sortedMap', 'sortedSet', 'kderive', 'kunderive', 'kparents', 'kancestors', 'kdescendants', 'kisa', 'kpreferMethod', 'kdefmulti', 'kmultiAddMethod', 'karray', 'kintoArray', 'kaget', 'kaset', 'kalength', 'kaclone', 'Arr', 'sortedMapBy', 'sortedSetBy', 'ksortedMapEmptyBy', 'ksortedSetEmptyBy', 'isSortedMap', 'isSortedSet', 'isSorted', 'ksubseq3', 'ksubseq5', 'krsubseq3', 'krsubseq5', 'ktype', 'kmeta', 'kwithMeta', 'kresetMeta', 'kidentical', 'khash', 'krealized', 'isSequential', 'isTrue', 'isFalse', 'kname', 'knamespace', 'cljstrUpperCase', 'cljstrLowerCase', 'cljstrTrim', 'cljstrBlank', 'cljstrStartsWith', 'cljstrEndsWith', 'cljstrIncludes', 'cljstrReverse', 'cljstrReplace', 'cljstrSplit2', 'cljstrSplit3', 'cljstrReplaceFirst', 'Re', 'kreCompile', 'kreFind', 'kreMatches', 'kreSeq', 'krePattern', 'isRegex', 'cljstrCapitalize', 'cljstrIndexOf2', 'cljstrIndexOf3', 'cljstrLastIndexOf2', 'cljstrLastIndexOf3', 'cljstrTriml', 'cljstrTrimr', 'cljstrTrimNewline', 'cljstrSplitLines', 'cljstrEscape', 'isChar', 'kchar', 'Atom', 'kswap', 'ksubs2', 'ksubs3', 'cljstrJoin1', 'cljstrJoin2',  'kexData', 'restOf',
 ];
 
 function unsupported(construct: string, reason: string): never {
@@ -571,7 +579,10 @@ class Emitter {
       dispatch.push(`      case ${n}: return this.call${n}(${names.map((_, i) => `args[${i}]`).join(', ')});`);
     }
     if (methods.length === 0) return unsupported(`var ${name}`, 'not defined in this module and not a supported core function');
-    const foldFn = { '+': 'add', '-': 'sub', '*': 'mul', max: 'kmax', min: 'kmin' }[name];
+    const foldFn = {
+      '+': 'add', '-': 'sub', '*': 'mul', max: 'kmax', min: 'kmin',
+      'bit-and': 'kbitAnd', 'bit-and-not': 'kbitAndNot', 'bit-or': 'kbitOr', 'bit-xor': 'kbitXor',
+    }[name];
     const variadic = name === 'map'
       ? ['    if (args.length > 3) return kmapN(args[0], args.slice(1));']
       : ARRAY_OPS[name]
@@ -791,6 +802,12 @@ class Emitter {
         break;
       case 'update':
         if (a.length >= 3) return `kupdate(${a[0]}, ${a[1]}, ${a[2]}, [${a.slice(3).join(', ')}])`;
+        break;
+      case 'bit-and':
+      case 'bit-and-not':
+      case 'bit-or':
+      case 'bit-xor':
+        if (a.length >= 2) return a.reduce((acc, x) => `${CORE_OPS[name]!.fn}(${acc}, ${x})`);
         break;
       case 'map':
         if (a.length >= 4) return `kmapN(${a[0]}, [${a.slice(1).join(', ')}])`;
