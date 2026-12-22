@@ -3,10 +3,11 @@
 import { isVector, vector } from './vector.js';
 import { isHashMap, PersistentHashMap, EMPTY_MAP } from './hash-map.js';
 import { isHashSet, EMPTY_SET } from './hash-set.js';
-import { isList, isPersistentList, listOf } from './list.js';
+import { isList, cellKind, listOf } from './list.js';
 import { list as makeList } from './list.js';
 import { isKeyword, keyword } from './keyword.js';
 import { seq, toArray } from './seq.js';
+import { seqable_p } from './core.js';
 
 type WalkFn = (x: unknown) => unknown;
 
@@ -36,7 +37,7 @@ export function walk(inner: WalkFn, outer: WalkFn, form: unknown): unknown {
   }
   if (isList(form)) {
     const items = toArray(form).map(inner);
-    return outer(listOf(items, isPersistentList(form)));
+    return outer(listOf(items, cellKind(form)!));
   }
   if (isHashSet(form)) {
     let result = EMPTY_SET;
@@ -46,7 +47,7 @@ export function walk(inner: WalkFn, outer: WalkFn, form: unknown): unknown {
     return outer(result);
   }
   // seq-able but not the above
-  const s = typeof form === 'string' ? null : seq(form);
+  const s = typeof form !== 'string' && seqable_p(form) ? seq(form) : null;
   if (s != null) {
     const items = toArray(s).map(inner);
     return outer(makeList(...items));

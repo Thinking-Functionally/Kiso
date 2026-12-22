@@ -82,7 +82,7 @@ export {
   type_fn, instance_p,
   // Batch 5: prn, pr, predicates
   prn, pr,
-  reversible_p, sorted_p,
+  reversible_p, sorted_p, indexed_p, seqable_p,
   satisfies_p, implements_p,
   // Batch 6: dynamic vars, metadata
   _print_fn_, _print_err_fn_,

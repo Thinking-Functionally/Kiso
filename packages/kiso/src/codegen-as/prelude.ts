@@ -33,14 +33,17 @@ const PRELUDE = `
   (reduce (fn [best y] (if (< (f best) (f y)) best y)) x more))
 (defn max-key [f x & more]
   (reduce (fn [best y] (if (> (f best) (f y)) best y)) x more))
+(defn kiso-distinct [coll seen]
+  (lazy-seq
+   (loop [s (seq coll)]
+     (when s
+       (let [x (first s)]
+         (if (contains? seen x)
+           (recur (next s))
+           (cons x (kiso-distinct (rest s) (conj seen x)))))))))
 (defn distinct [coll]
-  (loop [xs (seq coll) seen #{} out []]
-    (if xs
-      (let [x (first xs)]
-        (if (contains? seen x)
-          (recur (next xs) seen out)
-          (recur (next xs) (conj seen x) (conj out x))))
-      out)))
+  ;; CLJS destructures with nth, so unordered collections are an error
+  (lazy-seq (nth coll 0 nil) (kiso-distinct coll #{})))
 (defn dedupe [coll]
   (loop [xs (seq coll) prev :kiso/none out []]
     (if xs
@@ -56,7 +59,9 @@ const PRELUDE = `
     (if (and ks vs)
       (recur (assoc m (first ks) (first vs)) (next ks) (next vs))
       m)))
-(defn butlast [coll] (let [v (vec coll)] (if (> (count v) 1) (subvec v 0 (dec (count v))) nil)))
+(defn butlast [coll]
+  (loop [out [] s (seq coll)]
+    (if (next s) (recur (conj out (first s)) (next s)) (seq out))))
 (defn drop-last
   ([coll] (drop-last 1 coll))
   ([n coll] (let [v (vec coll)] (take (max 0 (- (count v) n)) v))))
@@ -71,14 +76,23 @@ const PRELUDE = `
 (defn partition
   ([n coll] (partition n n coll))
   ([n step coll]
-   (loop [xs (seq coll) out []]
-     (let [chunk (vec (take n xs))]
-       (if (= (count chunk) n) (recur (nthnext xs step) (conj out chunk)) out)))))
+   (lazy-seq
+    (when-let [s (seq coll)]
+      (let [part (take n s)]
+        (when (= n (count part)) (cons part (partition n step (drop step s))))))))
+  ([n step pad coll]
+   (lazy-seq
+    (when-let [s (seq coll)]
+      (let [part (take n s)]
+        (if (= n (count part))
+          (cons part (partition n step pad (drop step s)))
+          (list (take n (concat part pad)))))))))
 (defn partition-all
   ([n coll] (partition-all n n coll))
   ([n step coll]
-   (loop [xs (seq coll) out []]
-     (if xs (recur (nthnext xs step) (conj out (vec (take n xs)))) out))))
+   (lazy-seq
+    (when-let [s (seq coll)]
+      (cons (take n s) (partition-all n step (drop step s)))))))
 (defn partition-by [f coll]
   (loop [xs (seq coll) out []]
     (if xs
@@ -100,9 +114,14 @@ const PRELUDE = `
 (defn interleave [a b]
   (loop [xs (seq a) ys (seq b) out []]
     (if (and xs ys) (recur (next xs) (next ys) (conj (conj out (first xs)) (first ys))) out)))
+(defn kiso-interpose-rest [sep coll]
+  (lazy-seq
+   (when-let [s (seq coll)]
+     (cons sep (cons (first s) (kiso-interpose-rest sep (rest s)))))))
 (defn interpose [sep coll]
-  (loop [xs (seq coll) out [] first? true]
-    (if xs (recur (next xs) (if first? (conj out (first xs)) (conj (conj out sep) (first xs))) false) out)))
+  (lazy-seq
+   (when-let [s (seq coll)]
+     (cons (first s) (kiso-interpose-rest sep (rest s))))))
 (defn flatten [x]
   (if (sequential? x) (vec (mapcat flatten x)) [x]))
 (defn merge [& maps]
@@ -139,7 +158,6 @@ const PRELUDE = `
 (defn subvec
   ([v start] (subvec v start (count v)))
   ([v start end] (vec (take (- end start) (drop start v)))))
-(defn coll? [x] (or (vector? x) (map? x) (set? x) (seq? x) (list? x)))
 (defn find [m k] (if (contains? m k) [k (get m k)] nil))
 (defn nfirst [xs] (next (first xs)))
 (defn trampoline [f & args]
@@ -152,9 +170,7 @@ const PRELUDE = `
           (let [v (apply f args)] (swap! cache assoc args v) v)
           hit)))))
 (defn print-str [& xs] (apply str (interpose " " (map str xs))))
-(defn associative? [x] (or (map? x) (vector? x)))
 (defn ifn? [x] (or (fn? x) (keyword? x) (symbol? x) (map? x) (set? x) (vector? x)))
-(defn reversible? [x] (vector? x))
 (defn comparator [pred] (fn [a b] (cond (pred a b) -1 (pred b a) 1 :else 0)))
 (defn rand ([] (/ (rand-int 1073741824) 1073741824)) ([n] (* n (rand))))
 (defn distinct? [& xs] (= (count xs) (count (set xs))))

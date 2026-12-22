@@ -224,14 +224,22 @@ export function isNeg(a: Value): bool {
 // slots, so `conj` is amortized O(1) and older versions are unaffected.
 // MapV: insertion-ordered array map with a lazily built open-addressing index (n > 8).
 
+// Which CLJS seq type a seq stands for; the collection predicates answer from this.
+export const SEQ_LIST: u8 = 0; // PersistentList: list?, counted?, supports peek/pop
+export const SEQ_CONS: u8 = 1; // Cons: list?
+export const SEQ_INDEXED: u8 = 2; // IndexedSeq: counted?, indexed?, reversible?
+export const SEQ_RANGE: u8 = 3; // Range: counted?, indexed?
+export const SEQ_COUNTED: u8 = 4; // RSeq, seq of a map: counted?
+export const SEQ_PLAIN: u8 = 5; // KeySeq, ValSeq, lazy seq cells
+
 export class Vec extends Value {
   meta: Value = NIL;
   constructor(
     public a: Array<Value>,
     public n: i32,
     public list: bool,
-    // `list` means seq-like (prints in parens); `plist` is CLJS `list?`
-    public plist: bool = false,
+    // `list` means seq-like (prints in parens), of the seq type `kind`
+    public kind: u8 = 5,
   ) {
     super();
   }
@@ -558,14 +566,14 @@ export function kconj(c: Value, x: Value): Value {
   return keepMeta(c, kconjImpl(c, x));
 }
 function kconjImpl(c: Value, x: Value): Value {
-  if (c === NIL) return new Vec([x], 1, true, true);
+  if (c === NIL) return new Vec([x], 1, true, SEQ_LIST);
   if (c instanceof Vec) {
     const v = changetype<Vec>(c);
     if (v.list) {
       const a = new Array<Value>();
       a.push(x);
       for (let i = 0; i < v.n; i++) a.push(unchecked(v.a[i]));
-      return new Vec(a, a.length, true, v.plist);
+      return new Vec(a, a.length, true, v.kind == SEQ_LIST ? SEQ_LIST : SEQ_CONS);
     }
     if (v.a.length == v.n) {
       v.a.push(x);
@@ -575,7 +583,7 @@ function kconjImpl(c: Value, x: Value): Value {
     a.push(x);
     return new Vec(a, v.n + 1, false);
   }
-  if (c instanceof LazySeq) return new ConsSeq(x, c, isList(c));
+  if (c instanceof LazySeq) return new ConsSeq(x, c, isStack(c) ? SEQ_LIST : SEQ_CONS);
   if (c instanceof SetV) return setAdd(changetype<SetV>(c), x);
   if (c instanceof MapV) {
     if (x instanceof Vec && changetype<Vec>(x).n == 2) {
@@ -645,7 +653,12 @@ export function kget3(c: Value, k: Value, dflt: Value): Value {
     const j = mapFind(m, k);
     return j >= 0 ? unchecked(m.vals[j]) : dflt;
   }
-  if (c instanceof Vec) {
+  if (c instanceof Str && k instanceof Num) {
+    const t = changetype<Str>(c).v;
+    const i = <i32>changetype<Num>(k).v;
+    return i >= 0 && i < t.length ? new Str(t.charAt(i)) : dflt;
+  }
+  if (c instanceof Vec && !changetype<Vec>(c).list) {
     if (k instanceof Num) {
       const f = changetype<Num>(k).v;
       const i = <i32>f;
@@ -679,7 +692,7 @@ function kassocImpl(c: Value, k: Value, v: Value): Value {
     if (i < 0 || i > x.n) abort("Index out of bounds");
     const a = copyN(x.a, x.n);
     a[i] = v;
-    return new Vec(a, x.n, x.list, x.plist);
+    return new Vec(a, x.n, x.list, x.kind);
   }
   abort("assoc not supported on this value");
   return NIL;
@@ -722,7 +735,11 @@ export function kcontains(c: Value, k: Value): bool {
   if (c instanceof Rec) return recIndex(changetype<Rec>(c), k) >= 0;
   if (c instanceof MapV) return mapFind(changetype<MapV>(c), k) >= 0;
   if (c instanceof SetV) return mapFind(changetype<SetV>(c).m, k) >= 0;
-  if (c instanceof Vec && k instanceof Num) {
+  if (c instanceof Str && k instanceof Num) {
+    const f = changetype<Num>(k).v;
+    return f >= 0 && f < <f64>changetype<Str>(c).v.length;
+  }
+  if (c instanceof Vec && !changetype<Vec>(c).list && k instanceof Num) {
     const f = changetype<Num>(k).v;
     return f >= 0 && f < <f64>changetype<Vec>(c).n && f == Math.floor(f);
   }
@@ -730,16 +747,26 @@ export function kcontains(c: Value, k: Value): bool {
 }
 
 export function kkeys(c: Value): Value {
-  if (c === NIL) return NIL;
-  const m = changetype<MapV>(c);
-  if (!(c instanceof MapV)) abort("keys requires a map");
-  return new Vec(copyN(m.keys, m.n), m.n, true);
+  return entryParts(c, 0);
 }
 export function kvals(c: Value): Value {
-  if (c === NIL) return NIL;
-  const m = changetype<MapV>(c);
-  if (!(c instanceof MapV)) abort("vals requires a map");
-  return new Vec(copyN(m.vals, m.n), m.n, true);
+  return entryParts(c, 1);
+}
+// Accepts maps and any seqable of entries, such as a filtered map.
+function entryParts(c: Value, i: i32): Value {
+  const out = new Array<Value>();
+  if (c instanceof MapV) {
+    const m = changetype<MapV>(c);
+    for (let j = 0; j < m.n; j++) out.push(unchecked(i == 0 ? m.keys[j] : m.vals[j]));
+  } else {
+    const a = items(c);
+    for (let j = 0; j < a.length; j++) {
+      const e = unchecked(a[j]);
+      if (!isVector(e) || changetype<Vec>(e).n != 2) abort("keys and vals expect map entries");
+      out.push(unchecked(changetype<Vec>(e).a[i]));
+    }
+  }
+  return out.length == 0 ? NIL : new Vec(out, out.length, true);
 }
 
 export function kfirst(c: Value): Value {
@@ -765,17 +792,21 @@ export function klast(c: Value): Value {
   return a.length > 0 ? a[a.length - 1] : NIL;
 }
 export function kpeek(c: Value): Value {
-  if ((c instanceof Vec && changetype<Vec>(c).list) || isList(c)) return kfirst(c);
-  return klast(c);
+  if (c === NIL) return NIL;
+  if (isVector(c)) return klast(c);
+  if (!isStack(c)) abort("peek not supported on this value");
+  return kfirst(c);
 }
 export function kpop(c: Value): Value {
+  if (c === NIL) return NIL;
   return keepMeta(c, kpopImpl(c));
 }
 function kpopImpl(c: Value): Value {
-  if (c instanceof LazySeq && isList(c)) return krest(c);
+  if (!isVector(c) && !isStack(c)) abort("pop not supported on this value");
+  if (c instanceof LazySeq) return krest(c);
   const v = asVec(c);
   if (v.n == 0) abort("Can't pop empty collection");
-  if (v.list) return new Vec(copyN(v.a, v.n).slice(1), v.n - 1, true, v.plist);
+  if (v.list) return new Vec(copyN(v.a, v.n).slice(1), v.n - 1, true, v.kind);
   return new Vec(v.a, v.n - 1, false);
 }
 
@@ -1018,13 +1049,43 @@ function kdisjImpl(s: Value, k: Value): Value {
 export function isSet(v: Value): bool {
   return v instanceof SetV;
 }
+/** The CLJS seq type of `v`, or -1 when it is not a realized seq. */
+function seqKind(v: Value): i32 {
+  if (v instanceof Vec) return changetype<Vec>(v).list ? <i32>changetype<Vec>(v).kind : -1;
+  if (v instanceof ArrSeq) return changetype<ArrSeq>(v).kind;
+  if (v instanceof ConsSeq) return changetype<ConsSeq>(v).kind;
+  return -1;
+}
+/** CLJS `list?`. */
 export function isList(v: Value): bool {
-  if (v instanceof Vec) return changetype<Vec>(v).plist;
-  if (v instanceof ArrSeq) return changetype<ArrSeq>(v).plist;
-  return v instanceof ConsSeq && changetype<ConsSeq>(v).plist;
+  const k = seqKind(v);
+  return k == SEQ_LIST || k == SEQ_CONS;
+}
+/** A PersistentList: the seqs that support peek and pop. */
+export function isStack(v: Value): bool {
+  return seqKind(v) == SEQ_LIST;
 }
 export function isCounted(v: Value): bool {
-  return v instanceof Vec || isMap(v) || isSet(v) || isList(v);
+  const k = seqKind(v);
+  if (k >= 0) return k != SEQ_CONS && k != SEQ_PLAIN;
+  return v === NIL || v instanceof Vec || v instanceof MapV || v instanceof SetV || v instanceof Rec;
+}
+export function isIndexed(v: Value): bool {
+  const k = seqKind(v);
+  return isVector(v) || k == SEQ_INDEXED || k == SEQ_RANGE;
+}
+export function isReversible(v: Value): bool {
+  return isVector(v) || isSorted(v) || seqKind(v) == SEQ_INDEXED;
+}
+export function isSeqable(v: Value): bool {
+  return v === NIL || v instanceof Str || v instanceof Arr || v instanceof Vec || v instanceof LazySeq ||
+    v instanceof MapV || v instanceof SetV || v instanceof Rec;
+}
+export function isColl(v: Value): bool {
+  return v instanceof Vec || v instanceof LazySeq || v instanceof MapV || v instanceof SetV || v instanceof Rec;
+}
+export function isAssociative(v: Value): bool {
+  return isVector(v) || v instanceof MapV || v instanceof Rec;
 }
 export function isSeq(v: Value): bool {
   return (v instanceof Vec && changetype<Vec>(v).list) || v instanceof LazySeq;
@@ -1060,8 +1121,8 @@ export function items(c: Value): Array<Value> {
 }
 
 function listOf(a: Array<Value>): Value {
-  // As on JS, every empty list is `()`, which is `list?`
-  return new Vec(a, a.length, true, a.length == 0);
+  // every empty seq is `()`, which is `list?`
+  return new Vec(a, a.length, true, a.length == 0 ? SEQ_LIST : SEQ_INDEXED);
 }
 
 export function restOf(args: Array<Value>, from: i32): Value {
@@ -1074,17 +1135,25 @@ export function klist(args: Array<Value>): Value {
   return properList(args);
 }
 function properList(a: Array<Value>): Value {
-  return new Vec(a, a.length, true, true);
+  return new Vec(a, a.length, true, SEQ_LIST);
 }
 export function kseq(c: Value): Value {
   if (c === NIL) return NIL;
   if (c instanceof LazySeq) {
     const s = sq(c);
-    return s === null ? NIL : s;
+    if (s === null) return NIL;
+    // a realized lazy seq is a Cons in CLJS, unlike the lazy seq itself
+    return seqKind(s) >= 0 ? <Value>s : new ConsSeq(s.h, s.t, SEQ_CONS);
   }
   if (c instanceof Vec && changetype<Vec>(c).list) return changetype<Vec>(c).n > 0 ? c : NIL;
   const a = items(c);
-  return a.length == 0 ? NIL : listOf(copyN(a, a.length));
+  return a.length == 0 ? NIL : new Vec(copyN(a, a.length), a.length, true, seqKindOf(c));
+}
+/** The seq type `seq` gives a collection that is not already a seq. */
+function seqKindOf(c: Value): u8 {
+  if (c instanceof MapV) return SEQ_COUNTED;
+  if (c instanceof SetV) return SEQ_PLAIN;
+  return SEQ_INDEXED;
 }
 export function krest(c: Value): Value {
   const s = sq(c);
@@ -1098,7 +1167,9 @@ export function knext(c: Value): Value {
   return s2 === null ? NIL : s2;
 }
 export function kcons(x: Value, c: Value): Value {
-  return new ConsSeq(x, c);
+  if (c === NIL) return new Vec([x], 1, true, SEQ_LIST);
+  if (!isSeqable(c)) abort("Value is not seqable");
+  return new ConsSeq(x, isSeq(c) ? c : kseq(c), SEQ_CONS);
 }
 export function kemptyOf(c: Value): Value {
   return keepMeta(c, kemptyOfImpl(c));
@@ -1115,7 +1186,7 @@ export function kreverse(c: Value): Value {
   const n = a.length;
   const out = new Array<Value>();
   for (let i = n - 1; i >= 0; i--) out.push(unchecked(a[i]));
-  return properList(out);
+  return isReversible(c) && n > 0 ? new Vec(out, n, true, SEQ_COUNTED) : properList(out);
 }
 export function kconcat(args: Array<Value>): Value {
   if (args.length == 0) return listOf([]);
@@ -1189,7 +1260,7 @@ export function krange3(start: Value, end: Value, step: Value): Value {
   const out = new Array<Value>();
   if (st > 0) for (let x = s; x < e; x += st) out.push(mkNum(x));
   else for (let x = s; x > e; x += st) out.push(mkNum(x));
-  return listOf(out);
+  return out.length == 0 ? properList(out) : new Vec(out, out.length, true, SEQ_RANGE);
 }
 export function krange2(start: Value, end: Value): Value {
   return krange3(start, end, mkNum(1));
@@ -1435,7 +1506,8 @@ export function prStr(args: Array<Value>): Value {
 
 export function str(args: Array<Value>): Value {
   const parts = new Array<string>();
-  for (let i = 0; i < args.length; i++) parts.push(toStr(args[i], false));
+  // strings inside a collection keep their quotes
+  for (let i = 0; i < args.length; i++) parts.push(toStr(args[i], isColl(args[i])));
   return new Str(parts.join(""));
 }
 
@@ -1479,11 +1551,11 @@ export function sq(c: Value): LazySeq | null {
   if (c instanceof Vec) {
     const v = changetype<Vec>(c);
     if (v.n == 0) return null;
-    return new ArrSeq(v.a, 0, v.n, v.plist).force();
+    return new ArrSeq(v.a, 0, v.n, v.list ? v.kind : SEQ_INDEXED).force();
   }
   const a = items(c);
   if (a.length == 0) return null;
-  return new ArrSeq(a, 0, a.length).force();
+  return new ArrSeq(a, 0, a.length, seqKindOf(c)).force();
 }
 
 class ArrSeq extends LazySeq {
@@ -1491,17 +1563,17 @@ class ArrSeq extends LazySeq {
     public a: Array<Value>,
     public i: i32,
     public n: i32,
-    public plist: bool = false,
+    public kind: u8,
   ) {
     super();
   }
   compute(): void {
-    this.cell(unchecked(this.a[this.i]), this.i + 1 < this.n ? new ArrSeq(this.a, this.i + 1, this.n, this.plist) : NIL);
+    this.cell(unchecked(this.a[this.i]), this.i + 1 < this.n ? new ArrSeq(this.a, this.i + 1, this.n, this.kind) : NIL);
   }
 }
 
 class ConsSeq extends LazySeq {
-  constructor(x: Value, rest: Value, public plist: bool = false) {
+  constructor(x: Value, rest: Value, public kind: u8) {
     super();
     this.done = true;
     this.cell(x, rest);
@@ -2753,7 +2825,7 @@ export function ktype(v: Value): Value {
   else if (v instanceof Bool) n = "Boolean";
   else if (v instanceof Kw) n = "Keyword";
   else if (v instanceof Sym) n = "Symbol";
-  else if (v instanceof Vec) n = changetype<Vec>(v).list ? "PersistentList" : "PersistentVector";
+  else if (v instanceof Vec) n = !changetype<Vec>(v).list ? "PersistentVector" : isStack(v) ? "PersistentList" : "Seq";
   else if (v instanceof SortedMapV) n = "PersistentTreeMap";
   else if (v instanceof MapV) n = "PersistentHashMap";
   else if (v instanceof SetV) n = "PersistentHashSet";
@@ -2783,7 +2855,7 @@ export function kwithMeta(v: Value, m: Value): Value {
   }
   if (v instanceof Vec) {
     const o = changetype<Vec>(v);
-    const r = new Vec(o.a, o.n, o.list, o.plist);
+    const r = new Vec(o.a, o.n, o.list, o.kind);
     r.meta = m;
     return r;
   }

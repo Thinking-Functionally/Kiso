@@ -3,7 +3,7 @@ import { LazySeq } from './lazy-seq.js';
 
 import { IndexedSeq, seq, toArray, into } from './seq.js';
 import { vector, isVector } from './vector.js';
-import { isPersistentList, isList, list } from './list.js';
+import { KIND, cellKind, isList, list } from './list.js';
 import { hashMap, isHashMap } from './hash-map.js';
 import { hashSet, isHashSet } from './hash-set.js';
 import { isSortedMap } from './sorted-map.js';
@@ -26,7 +26,10 @@ export function filterv(pred: unknown, coll: unknown): unknown {
   return vec(filter(pred as never, coll as never));
 }
 export function vector_p(x: unknown): boolean { return isVector(x); }
-export function list_p(x: unknown): boolean { return isPersistentList(x); }
+export function list_p(x: unknown): boolean {
+  const k = cellKind(x);
+  return k === KIND.LIST || k === KIND.CONS;
+}
 export function seq_p(x: unknown): boolean { return isList(x) || x instanceof LazySeq || x instanceof IndexedSeq; }
 export function true_p(x: unknown): boolean { return x === true; }
 export function false_p(x: unknown): boolean { return x === false; }

@@ -3,7 +3,8 @@
 // These functions are used by compiled output and by the runtime itself.
 // They implement Clojure semantics (truthiness, nil handling, etc.).
 
-import { conjList, isPersistentList, isList, cons as listCons, count as listCount, EMPTY_LIST, list, listOf } from './list.js';
+import { KIND, conjList, isPersistentList, isList, cons as consCell, cell as listCons, cellKind, count as listCount, EMPTY_LIST, list, listOf } from './list.js';
+import { compare } from './compare.js';
 import { isVector, PersistentVector, vector } from './vector.js';
 import { setStructuralHooks } from './hash-map.js';
 import { isHashMap, PersistentHashMap, hashMap as hm } from './hash-map.js';
@@ -14,7 +15,7 @@ import { isSymbol, type Sym } from './symbol.js';
 import { equiv } from './equiv.js';
 import { isRecord, recordGet, recordHas, recordAssoc } from './record.js';
 import { LazySeq } from './lazy-seq.js';
-import { seq, first as seqFirst, next as seqNext, IndexedSeq } from './seq.js';
+import { seq, first as seqFirst, next as seqNext, IndexedSeq, seqKind } from './seq.js';
 import { isSortedMap, PersistentTreeMap, EMPTY_SORTED_MAP } from './sorted-map.js';
 import { isSortedSet, PersistentTreeSet, EMPTY_SORTED_SET } from './sorted-set.js';
 import { findMethod, type Protocol } from './protocols.js';
@@ -160,20 +161,22 @@ function conjImpl(coll: unknown, ...items: unknown[]): unknown {
       result = (result as PersistentHashSet).conj(item);
     } else if (isSortedSet(result)) {
       result = (result as PersistentTreeSet).conj(item);
-    } else if (isHashMap(result) || isSortedMap(result) || isArrayMap(result)) {
+    } else if (isAssocColl(result)) {
       const m = result as any;
       if (isVector(item)) {
-        result = m.assoc(nth(item, 0), nth(item, 1));
+        result = assoc(m, nth(item, 0), nth(item, 1));
       } else if (item === null) {
         // conj nil onto a map is a no-op
       } else {
         for (let e = seq(item); e !== null; e = seqNext(e)) {
           const kv = seqFirst(e);
-          result = (result as any).assoc(nth(kv, 0), nth(kv, 1));
+          result = assoc(result, nth(kv, 0), nth(kv, 1));
         }
       }
-    } else {
+    } else if (result instanceof LazySeq || seqKind(result) !== null) {
       result = cons(item, result);
+    } else {
+      throw new Error(`conj not supported on ${String(result)}`);
     }
   }
   return result;
@@ -188,6 +191,10 @@ export function get(coll: unknown, key: unknown, notFound?: unknown): unknown {
   }
   if (isVector(coll) && typeof key === 'number') {
     const v = (coll as PersistentVector).nth(key);
+    return v !== undefined ? v : defaultVal;
+  }
+  if ((typeof coll === 'string' || Array.isArray(coll)) && typeof key === 'number') {
+    const v = coll[Math.trunc(key)];
     return v !== undefined ? v : defaultVal;
   }
   if (isHashSet(coll)) {
@@ -215,6 +222,9 @@ export function contains_p(coll: unknown, key: unknown): boolean {
   if (isHashSet(coll)) return (coll as PersistentHashSet).has(key);
   if (isVector(coll) && typeof key === 'number') {
     return key >= 0 && key < (coll as PersistentVector).count;
+  }
+  if ((typeof coll === 'string' || Array.isArray(coll)) && typeof key === 'number') {
+    return key >= 0 && key < coll.length;
   }
   if (isSortedMap(coll)) return (coll as PersistentTreeMap).get(key) !== undefined;
   if (isSortedSet(coll)) return (coll as PersistentTreeSet).has(key);
@@ -382,8 +392,9 @@ export function apply(f: unknown, ...args: unknown[]): unknown {
 }
 
 export function cons(x: unknown, coll: unknown): unknown {
-  if (isList(coll)) return listCons(x, coll as any);
-  return listCons(x, (coll instanceof LazySeq ? coll : (seq(coll) ?? EMPTY_LIST)) as any);
+  if (coll === null || coll === undefined) return consCell(x, null);
+  if (isList(coll)) return consCell(x, coll as any);
+  return consCell(x, (coll instanceof LazySeq ? coll : (seq(coll) ?? EMPTY_LIST)) as any);
 }
 
 // -- Function utilities --
@@ -465,34 +476,18 @@ function update_inImpl(m: unknown, ks: unknown, f: (...args: unknown[]) => unkno
   return assoc(m ?? hm(), arr[0], update_in(get(m, arr[0]), vector(...arr.slice(1)), f, ...args));
 }
 
-export function keys(m: unknown): unknown {
-  if (m === null || m === undefined) return null;
-  if (isHashMap(m)) {
-    const ks: unknown[] = [];
-    (m as PersistentHashMap).forEach((k) => ks.push(k));
-    return listOf(ks);
-  }
-  if (isSortedMap(m)) {
-    const ks: unknown[] = [];
-    (m as PersistentTreeMap).forEach((k) => ks.push(k));
-    return listOf(ks);
-  }
-  return null;
-}
+export function keys(m: unknown): unknown { return entryParts(m, 0, 'keys'); }
+export function vals(m: unknown): unknown { return entryParts(m, 1, 'vals'); }
 
-export function vals(m: unknown): unknown {
-  if (m === null || m === undefined) return null;
-  if (isHashMap(m)) {
-    const vs: unknown[] = [];
-    (m as PersistentHashMap).forEach((_, v) => vs.push(v));
-    return listOf(vs);
+// Accepts maps and any seqable of entries, such as a filtered map.
+function entryParts(m: unknown, i: number, op: string): unknown {
+  const out: unknown[] = [];
+  for (let s = seq(m); s !== null; s = seqNext(s)) {
+    const e = seqFirst(s);
+    if (!isVector(e) || (e as PersistentVector).count !== 2) throw new Error(`${op} expects map entries, got ${String(e)}`);
+    out.push((e as PersistentVector).nth(i));
   }
-  if (isSortedMap(m)) {
-    const vs: unknown[] = [];
-    (m as PersistentTreeMap).forEach((_, v) => vs.push(v));
-    return listOf(vs);
-  }
-  return null;
+  return out.length === 0 ? null : listOf(out);
 }
 
 export function merge(...maps: unknown[]): unknown {
@@ -640,7 +635,7 @@ export function sort(...args: unknown[]): unknown {
   let s = seq(coll);
   while (s !== null) { arr.push(seqFirst(s)); s = seqNext(s); }
   arr.sort(cmp);
-  return listOf(arr);
+  return listOf(arr, KIND.INDEXED);
 }
 
 export function sort_by(keyfn_: unknown, ...args: unknown[]): unknown {
@@ -651,7 +646,7 @@ export function sort_by(keyfn_: unknown, ...args: unknown[]): unknown {
   let s = seq(coll);
   while (s !== null) { arr.push(seqFirst(s)); s = seqNext(s); }
   arr.sort((a, b) => cmp(keyfn(a), keyfn(b)));
-  return listOf(arr);
+  return listOf(arr, KIND.INDEXED);
 }
 
 export function reverse(coll: unknown): unknown {
@@ -659,7 +654,7 @@ export function reverse(coll: unknown): unknown {
   let s = seq(coll);
   while (s !== null) { arr.push(seqFirst(s)); s = seqNext(s); }
   arr.reverse();
-  return listOf(arr, true);
+  return listOf(arr, reversible_p(coll) ? KIND.COUNTED : KIND.LIST);
 }
 
 export function range(...args: number[]): unknown {
@@ -676,7 +671,7 @@ export function range(...args: number[]): unknown {
   const result: number[] = [];
   if (step > 0) { for (let i = start; i < end; i += step) result.push(i); }
   else if (step < 0) { for (let i = start; i > end; i += step) result.push(i); }
-  return listOf(result);
+  return listOf(result, KIND.RANGE);
 }
 
 export function repeat(n: unknown, x?: unknown): unknown {
@@ -729,11 +724,19 @@ export function frequencies(coll: unknown): unknown {
 
 // -- Predicates --
 
-export function fn_p(x: unknown): boolean { return typeof x === 'function'; }
+export function fn_p(x: unknown): boolean { return typeof x === 'function' && !isKeyword(x); }
 export function integer_p(x: unknown): boolean { return typeof x === 'number' && Number.isInteger(x); }
-export function coll_p(x: unknown): boolean { return isVector(x) || isList(x) || isHashMap(x) || isHashSet(x) || isSortedMap(x) || isSortedSet(x); }
-export function sequential_p(x: unknown): boolean { return isVector(x) || isList(x); }
-export function associative_p(x: unknown): boolean { return isHashMap(x) || isVector(x) || isSortedMap(x); }
+
+const isAssocColl = (x: unknown): boolean => isHashMap(x) || isArrayMap(x) || isSortedMap(x) || isRecord(x);
+export function coll_p(x: unknown): boolean {
+  return sequential_p(x) || isAssocColl(x) || isHashSet(x) || isSortedSet(x);
+}
+export function sequential_p(x: unknown): boolean { return isVector(x) || x instanceof LazySeq || seqKind(x) !== null; }
+export function seqable_p(x: unknown): boolean {
+  return x === null || x === undefined || typeof x === 'string' || coll_p(x)
+    || (typeof x === 'object' && Symbol.iterator in x);
+}
+export function associative_p(x: unknown): boolean { return isVector(x) || isAssocColl(x); }
 export function identical_p(a: unknown, b: unknown): boolean { return a === b; }
 
 // -- Higher-order --
@@ -842,7 +845,7 @@ export function nth(coll: unknown, index: number, notFound?: unknown): unknown {
     if (notFound !== undefined) return notFound;
     throw new Error('Index out of bounds');
   }
-  // Fall back to seq traversal
+  if (!sequential_p(coll)) throw new Error(`nth not supported on ${String(coll)}`);
   let s = seq(coll);
   for (let i = 0; i < index; i++) {
     if (s === null) {
@@ -879,22 +882,27 @@ export function butlast(coll: unknown): unknown {
   if (s === null) return null;
   let next = seqNext(s);
   while (next !== null) { arr.push(seqFirst(s)!); s = next; next = seqNext(s); }
-  return arr.length === 0 ? null : listOf(arr);
+  return arr.length === 0 ? null : listOf(arr, KIND.INDEXED);
 }
 
 export function peek(coll: unknown): unknown {
   if (isVector(coll)) return (coll as PersistentVector).count > 0 ? (coll as PersistentVector).nth((coll as PersistentVector).count - 1) : null;
-  if (isList(coll)) return seqFirst(coll);
-  return null;
+  if (isPersistentList(coll)) return seqFirst(coll);
+  if (coll === null || coll === undefined) return null;
+  throw new Error(`peek not supported on ${String(coll)}`);
 }
 
 export function pop(coll: unknown): unknown {
+  if (coll === null || coll === undefined) return null;
   return keepMeta(coll, popImpl(coll));
 }
 
 function popImpl(coll: unknown): unknown {
   if (isVector(coll)) return (coll as PersistentVector).pop();
-  if (isList(coll)) return (coll as any)._rest ?? EMPTY_LIST;
+  if (isPersistentList(coll)) {
+    if (coll === EMPTY_LIST || listCount(coll as any) === 0) throw new Error("Can't pop empty list");
+    return (coll as any)._rest;
+  }
   throw new Error('pop not supported on this type');
 }
 
@@ -988,6 +996,8 @@ export function flatten(coll: unknown): unknown {
 
 export function distinct(coll: unknown): unknown {
   const step = (c: unknown, seen: PersistentHashSet): unknown => new LazySeq(() => {
+    // CLJS destructures with `nth`, so unordered collections are an error
+    if (isAssocColl(c) || isHashSet(c) || isSortedSet(c)) throw new Error(`nth not supported on ${String(c)}`);
     for (let sq = seq(c); sq !== null; sq = seqNext(sq)) {
       const v = seqFirst(sq);
       if (!seen.has(v)) return listCons(v, step(seqNext(sq), seen.conj(v)) as any);
@@ -1035,26 +1045,39 @@ export function interpose(sep: unknown, coll: unknown): unknown {
   return listOf(result);
 }
 
-export function partition(n: number, coll: unknown): unknown {
-  const result: unknown[] = [];
-  const arr: unknown[] = [];
-  let s = seq(coll);
-  while (s !== null) { arr.push(seqFirst(s)); s = seqNext(s); }
-  for (let i = 0; i + n <= arr.length; i += n) {
-    result.push(listOf(arr.slice(i, i + n)));
-  }
-  return listOf(result);
+// (partition n coll), (partition n step coll), (partition n step pad coll)
+export function partition(n: number, ...args: unknown[]): unknown {
+  const step = args.length > 1 ? args[0] as number : n;
+  return partitionSeq(n, step, args[args.length - 1], (part) =>
+    args.length > 2 ? listOf([...part, ...takeArray(n - part.length, seq(args[1]))]) : null);
 }
 
-export function partition_all(n: number, coll: unknown): unknown {
-  const result: unknown[] = [];
-  const arr: unknown[] = [];
-  let s = seq(coll);
-  while (s !== null) { arr.push(seqFirst(s)); s = seqNext(s); }
-  for (let i = 0; i < arr.length; i += n) {
-    result.push(listOf(arr.slice(i, i + n)));
-  }
-  return listOf(result);
+export function partition_all(n: number, ...args: unknown[]): unknown {
+  const step = args.length > 1 ? args[0] as number : n;
+  return partitionSeq(n, step, args[args.length - 1], (part) => listOf(part), true);
+}
+
+function takeArray(n: number, s: unknown): unknown[] {
+  const out: unknown[] = [];
+  for (let q = s; q !== null && out.length < n; q = seqNext(q)) out.push(seqFirst(q));
+  return out;
+}
+
+/** Lazy windows of `n`; `short` builds the final incomplete one, after which only partition-all goes on. */
+function partitionSeq(n: number, step: number, coll: unknown, short: (part: unknown[]) => unknown, keepGoing = false): unknown {
+  return new LazySeq(() => {
+    const s = seq(coll);
+    if (s === null) return null;
+    const part = takeArray(n, s);
+    const advance = () => {
+      let rest: unknown = s;
+      for (let i = 0; i < step && rest !== null; i++) rest = seqNext(rest);
+      return partitionSeq(n, step, rest, short, keepGoing);
+    };
+    if (part.length === n) return listCons(listOf(part), advance() as any);
+    const last = short(part);
+    return last === null ? null : listCons(last, (keepGoing ? advance() : EMPTY_LIST) as any);
+  });
 }
 
 export function partition_by(f_: unknown, coll: unknown): unknown {
@@ -1288,7 +1311,7 @@ export function empty(coll: unknown): unknown {
 
 function emptyImpl(coll: unknown): unknown {
   if (isVector(coll)) return vector();
-  if (isList(coll)) return EMPTY_LIST;
+  if (coll instanceof LazySeq || seqKind(coll) !== null) return EMPTY_LIST;
   if (isHashMap(coll)) return hm();
   if (isHashSet(coll)) return new (Object.getPrototypeOf(coll).constructor)(hm());
   if (isSortedMap(coll)) return EMPTY_SORTED_MAP;
@@ -1367,8 +1390,20 @@ export function rsubseq(sc: unknown, test: Function, key: unknown, test2?: Funct
 // -- More predicates --
 
 export function float_p(x: unknown): boolean { return typeof x === 'number' && !Number.isInteger(x); }
-export function ifn_p(x: unknown): boolean { return typeof x === 'function' || isKeyword(x) || isHashMap(x) || isHashSet(x) || isVector(x); }
-export function counted_p(x: unknown): boolean { return isVector(x) || isList(x) || isHashMap(x) || isHashSet(x) || isSortedMap(x) || isSortedSet(x) || typeof x === 'string'; }
+export function ifn_p(x: unknown): boolean {
+  return typeof x === 'function' || isSymbol(x) || isVector(x) || isHashMap(x) || isArrayMap(x) || isSortedMap(x)
+    || isHashSet(x) || isSortedSet(x);
+}
+export function counted_p(x: unknown): boolean {
+  if (x === null || x === undefined) return true;
+  const k = seqKind(x);
+  if (k !== null) return k !== KIND.CONS && k !== KIND.PLAIN;
+  return isVector(x) || isAssocColl(x) || isHashSet(x) || isSortedSet(x);
+}
+export function indexed_p(x: unknown): boolean {
+  const k = seqKind(x);
+  return isVector(x) || k === KIND.INDEXED || k === KIND.RANGE;
+}
 
 /** Invoke an IFn-compatible value. Handles functions, maps, sets, vectors, keywords. */
 export function invoke(f: unknown, ...args: unknown[]): unknown {
@@ -1378,6 +1413,7 @@ export function invoke(f: unknown, ...args: unknown[]): unknown {
   if (isVector(f) && typeof args[0] === 'number') return nth(f, args[0] as number);
   if (isSortedMap(f)) return get(f, args[0], args[1] !== undefined ? args[1] : null);
   if (isSortedSet(f)) return (f as PersistentTreeSet).has(args[0]) ? args[0] : null;
+  if (isSymbol(f)) return get(args[0], f, args[1]);
   throw new Error(`${f} is not IFn`);
 }
 
@@ -1393,35 +1429,7 @@ export function realized_p(x: unknown): boolean { return x instanceof LazySeq ? 
 
 export function quot(a: number, b: number): number { return Math.trunc(a / b); }
 
-export function compare(a: unknown, b: unknown): number {
-  if ((isKeyword(a) && isKeyword(b)) || (isSymbol(a) && isSymbol(b))) {
-    if (equiv(a, b)) return 0;
-  }
-  if (a === b) return 0;
-  if (a === null) return -1;
-  if (b === null) return 1;
-  if (typeof a === 'number' && typeof b === 'number') return a < b ? -1 : a > b ? 1 : 0;
-  if (typeof a === 'string' && typeof b === 'string') return a < b ? -1 : a > b ? 1 : 0;
-  if (isKeyword(a) && isKeyword(b)) {
-    const sa = a.toString(), sb = b.toString();
-    return sa < sb ? -1 : sa > sb ? 1 : 0;
-  }
-  if (isSymbol(a) && isSymbol(b)) {
-    const sa = a.toString(), sb = b.toString();
-    return sa < sb ? -1 : sa > sb ? 1 : 0;
-  }
-  if (typeof a === 'boolean' && typeof b === 'boolean') return a === b ? 0 : a ? 1 : -1;
-  if (isVector(a) && isVector(b)) {
-    const ca = (a as PersistentVector).count, cb = (b as PersistentVector).count;
-    if (ca !== cb) return ca < cb ? -1 : 1;
-    for (let i = 0; i < ca; i++) {
-      const c = compare(nth(a, i), nth(b, i));
-      if (c !== 0) return c;
-    }
-    return 0;
-  }
-  return 0;
-}
+export { compare };
 
 // -- Array interop --
 
@@ -1512,7 +1520,7 @@ export function pr(...args: unknown[]): void {
 // -- Collection predicates --
 
 export function reversible_p(x: unknown): boolean {
-  return isVector(x);
+  return isVector(x) || isSortedMap(x) || isSortedSet(x) || seqKind(x) === KIND.INDEXED;
 }
 
 export function sorted_p(x: unknown): boolean {
@@ -1598,7 +1606,7 @@ export function with_meta(obj: unknown, m: unknown): unknown {
     const items: unknown[] = [];
     let s = seq(obj);
     while (s !== null) { items.push(seqFirst(s)); s = seqNext(s); }
-    copy = listOf(items, isPersistentList(obj));
+    copy = listOf(items, cellKind(obj)!);
   } else {
     // For other objects/functions, attach directly
     copy = obj;

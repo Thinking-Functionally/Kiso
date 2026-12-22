@@ -14,7 +14,7 @@ it('empty list is a real list', async () => {
   expect(await run("(defn -main [] (println (= '() (reduce conj () [])) (list? ())))")).toBe('true true');
 });
 it('prelude fns and user defmacro', async () => {
-  expect(await run('(defmacro twice [x] `(* 2 ~x)) (defn -main [] (println (twice 4) (pr-str (distinct [1 1 2])) (pr-str (min-key count [1 2] [3]))))')).toBe('8 [1 2] [3]');
+  expect(await run('(defmacro twice [x] `(* 2 ~x)) (defn -main [] (println (twice 4) (pr-str (distinct [1 1 2])) (pr-str (min-key count [1 2] [3]))))')).toBe('8 (1 2) [3]');
 });
 it('clojure.string alias', async () => {
   expect(await run('(ns t (:require [clojure.string :as s])) (defn -main [] (println (s/upper-case "ab")))')).toBe('AB');

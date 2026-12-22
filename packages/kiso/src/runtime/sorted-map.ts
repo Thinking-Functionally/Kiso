@@ -4,25 +4,7 @@
 // Based on Sedgewick's LLRB algorithm, adapted for persistent (immutable) use.
 
 import { isKeyword } from './keyword.js';
-import { isSymbol } from './symbol.js';
-
-// Inline compare to avoid circular dependency with core.ts
-function defaultCompare(a: unknown, b: unknown): number {
-  if (a === b) return 0;
-  if (a === null) return -1;
-  if (b === null) return 1;
-  if (typeof a === 'number' && typeof b === 'number') return a < b ? -1 : a > b ? 1 : 0;
-  if (typeof a === 'string' && typeof b === 'string') return a < b ? -1 : a > b ? 1 : 0;
-  if (isKeyword(a) && isKeyword(b)) {
-    const sa = a.toString(), sb = b.toString();
-    return sa < sb ? -1 : sa > sb ? 1 : 0;
-  }
-  if (isSymbol(a) && isSymbol(b)) {
-    const sa = a.toString(), sb = b.toString();
-    return sa < sb ? -1 : sa > sb ? 1 : 0;
-  }
-  return 0;
-}
+import { compare as defaultCompare } from './compare.js';
 
 const TREE_MAP_TAG = Symbol.for('kiso.treemap');
 

@@ -21,15 +21,16 @@
   (is (list? (pop '(1 2))))
   (is (list? (pop (rest '(1 2 3)))))
   (is (list? (empty '(1 2))))
-  (is (list? (reverse [1 2])))
+  (is (list? (reverse '(1 2))))
+  (is (list? (cons 1 nil)))
+  (is (list? (cons 1 '(2))))
+  (is (list? (conj (cons 1 nil) 0)))
   (is (list? (rest (list 1))))
   (is (list? (walk/postwalk identity '(1 2))))
   (is (list? (with-meta '(1) {:a 1}))))
 
 (deftest other-seqs-are-not-lists
-  (is (not (list? (cons 1 nil))))
-  (is (not (list? (cons 1 '(2)))))
-  (is (not (list? (conj (cons 1 nil) 0))))
+  (is (not (list? (reverse [1 2]))))
   (is (not (list? (seq [1 2]))))
   (is (not (list? (rest [1 2]))))
   (is (not (list? (next [1 2]))))
@@ -59,7 +60,7 @@
 
 (deftest extend-type-list-matches-list?
   (is (= [:list :list :list] (mapv kind ['(1) (next '(1 2)) (conj '() 1)])))
-  (is (= [:other :other :other] (mapv kind [(cons 1 nil) (seq [1]) (range 3)]))))
+  (is (= [:list :other :other] (mapv kind [(cons 1 nil) (seq [1]) (range 3)]))))
 
 (deftest lists-from-the-reader
   (is (list? (read-string "(1 2)")))

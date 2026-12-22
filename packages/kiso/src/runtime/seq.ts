@@ -3,7 +3,7 @@
 // Provides first/rest/next/seq that work across lists, vectors, and arrays.
 // This is the foundation for all sequence operations in Clojure.
 
-import { isList, EMPTY_LIST, first as listFirst, rest as listRest, count as listCount } from './list.js';
+import { KIND, type Kind, cellKind, isList, EMPTY_LIST, first as listFirst, rest as listRest, count as listCount } from './list.js';
 import { isVector, PersistentVector, vector } from './vector.js';
 import { isHashMap, PersistentHashMap } from './hash-map.js';
 import { isArrayMap } from './array-map.js';
@@ -12,10 +12,12 @@ import { transduce, conj } from './core.js';
 import { isSortedMap } from './sorted-map.js';
 import { isSortedSet } from './sorted-set.js';
 import { LazySeq } from './lazy-seq.js';
+import { isRecord } from './record.js';
+import { keyword } from './keyword.js';
 
 // IndexedSeq: seq over a vector or array by index
 export class IndexedSeq {
-  constructor(readonly coll: PersistentVector | unknown[], readonly index: number) {}
+  constructor(readonly coll: PersistentVector | unknown[], readonly index: number, readonly kind: Kind = KIND.INDEXED) {}
 
   first(): unknown {
     if (this.coll instanceof PersistentVector) {
@@ -27,7 +29,7 @@ export class IndexedSeq {
   rest(): IndexedSeq | null {
     const len = this.coll instanceof PersistentVector ? this.coll.count : (this.coll as unknown[]).length;
     if (this.index + 1 < len) {
-      return new IndexedSeq(this.coll, this.index + 1);
+      return new IndexedSeq(this.coll, this.index + 1, this.kind);
     }
     return null;
   }
@@ -70,7 +72,7 @@ export function seq(coll: Seqable): unknown {
     if (m.count === 0) return null;
     const entries: unknown[] = [];
     m.forEach((k: unknown, v: unknown) => entries.push(vector(k, v)));
-    return new IndexedSeq(entries, 0);
+    return new IndexedSeq(entries, 0, KIND.COUNTED);
   }
 
   // Sets: convert to array of elements
@@ -79,10 +81,26 @@ export function seq(coll: Seqable): unknown {
     if (s.count === 0) return null;
     const items: unknown[] = [];
     s.forEach((k: unknown) => items.push(k));
-    return new IndexedSeq(items, 0);
+    return new IndexedSeq(items, 0, KIND.PLAIN);
   }
 
-  return null;
+  if (isRecord(coll)) {
+    const entries = coll.constructor.__kiso_fields.map((f) => vector(keyword(f, null), coll[f]));
+    return entries.length === 0 ? null : new IndexedSeq(entries, 0, KIND.COUNTED);
+  }
+
+  // host iterables (js/Map, js/Set, typed arrays)
+  if (typeof coll === 'object' && Symbol.iterator in coll) {
+    const items = Array.from(coll as Iterable<unknown>);
+    return items.length === 0 ? null : new IndexedSeq(items, 0);
+  }
+
+  throw new Error(`${String(coll)} is not ISeqable`);
+}
+
+/** The CLJS seq type of a realized seq, or null when `x` is not one. */
+export function seqKind(x: unknown): Kind | null {
+  return x instanceof IndexedSeq ? x.kind : cellKind(x);
 }
 
 /** Get the first element of a seqable. */
