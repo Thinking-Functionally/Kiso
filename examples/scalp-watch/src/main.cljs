@@ -1,6 +1,7 @@
 (ns scalp-watch.main
   (:require [clojure.string :as string]
             [scalp-watch.chart-ui :as chart-ui]
+            [scalp-watch.history :as history]
             [scalp-watch.strategy :as strategy]))
 
 (js* "import { Terminal } from '@xterm/xterm';
@@ -52,6 +53,9 @@ import './style.css';")
                   :running false
                   :timer nil
                   :input ""
+                  :command-history []
+                  :history-index -1
+                  :history-draft ""
                   :wizard nil
                   :mode "idle"}))
 
@@ -128,6 +132,8 @@ import './style.css';")
     nil))
 
 ; Loads non-secret local preferences from browser localStorage with safe defaults.
+(declare load-ui-history!)
+
 (defn load-config! []
   (try
     (let [saved (js/localStorage.getItem "scalp-watch-config")]
@@ -138,7 +144,9 @@ import './style.css';")
                  (assoc merged :shadowResearch
                         (merge (:shadowResearch default-config)
                                (:shadowResearch stored {})))))))
-    (catch :default _ nil)))
+    (catch :default error
+      (js/console.error "config-load-error" error)))
+  (load-ui-history!))
 
 ; Persists non-secret dashboard preferences to browser localStorage.
 (defn save-config! []
@@ -146,6 +154,33 @@ import './style.css';")
                            (js/JSON.stringify (clj->js (:config @state)))))
 
 ; Parses API JSON and raises a visible error for non-success responses.
+(defn save-ui-history! []
+  (try
+    (js/localStorage.setItem "scalp-watch-events"
+                             (js/JSON.stringify (clj->js (:events @state))))
+    (js/localStorage.setItem "scalp-watch-commands"
+                             (js/JSON.stringify (clj->js (:command-history @state))))
+    (catch :default error
+      (js/console.error "history-save-error" error))))
+
+(defn load-ui-history! []
+  (try
+    (let [stored-events (js/localStorage.getItem "scalp-watch-events")
+          stored-commands (js/localStorage.getItem "scalp-watch-commands")
+          events (if stored-events
+                   (js->clj (js/JSON.parse stored-events) :keywordize-keys true)
+                   [])
+          commands (if stored-commands
+                     (js->clj (js/JSON.parse stored-commands))
+                     [])]
+      (swap! state assoc
+             :events (vec (take-last history/event-limit
+                                     (filter #(and (map? %) (string? (:text %))) events)))
+             :command-history (vec (take-last history/command-limit
+                                              (filter string? commands)))))
+    (catch :default error
+      (js/console.error "history-load-error" error))))
+
 (defn parse-response [response]
   (-> (.text response)
       (.then (fn [body]
@@ -242,8 +277,9 @@ import './style.css';")
                    (.padStart (str (.getMinutes date)) 2 "0") ":"
                    (.padStart (str (.getSeconds date)) 2 "0"))]
     (swap! state update :events
-           #(vec (take-last 500 (conj % {:text (str clock "  " text)
-                                         :kind (or kind :dim)}))))))
+           #(history/append-event % {:text (str clock "  " text)
+                                     :kind (or kind :dim)}))
+    (save-ui-history!)))
 
 ; Detects new OR range, breakout and completed trade result events for one row.
 (defn track-row-events! [dataset cursor config]
@@ -493,7 +529,8 @@ import './style.css';")
     (line! ansi-dim "ASSETS " (if (seq sorted-datasets) (inc asset-start) 0) "-"
            (min (count sorted-datasets) (+ asset-start asset-limit)) "/" (count sorted-datasets)
            " | ready " (:candidate-ready @state) "/" (count (:candidate-symbols @state)) ansi-reset)
-    (line! ansi-dim "Wheel / Up / Down scroll assets. Events have an independent scroll pane below."
+    (line! ansi-dim
+           "Wheel or toolbar scrolls assets. Up / Down recalls shell commands; Events scroll independently."
            ansi-reset)
     (let [output (str "\u001b[2J\u001b[3J\u001b[H"
                       (string/join "\r\n" @render-buffer) "\r\n")]
@@ -607,7 +644,7 @@ import './style.css';")
 ; Loads deterministic synthetic data and starts notification-free demo replay.
 (defn start-demo! []
   (stop-timer!)
-  (swap! state assoc :sent [] :events [] :monitor {}
+  (swap! state assoc :sent [] :monitor {}
          :event-seen {:ranges #{} :signals #{} :results #{}})
   (event! "Generating deterministic synthetic session")
   (-> (request "/api/demo?seed=42" nil)
@@ -625,7 +662,7 @@ import './style.css';")
 ; Loads scenario-based fake data and starts full-session replay with fake labels.
 (defn start-fake! []
   (stop-timer!)
-  (swap! state assoc :sent [] :events [] :monitor {}
+  (swap! state assoc :sent [] :monitor {}
          :event-seen {:ranges #{} :signals #{} :results #{}})
   (event! "Generating fake scenario session")
   (-> (request "/api/fake?seed=7" nil)
@@ -1238,10 +1275,15 @@ import './style.css';")
 
 ; Submits current terminal input to either wizard or command handling.
 (defn submit-input! []
-  (let [raw (:input @state)]
-    (swap! state assoc :input "")
+  (let [raw (:input @state)
+        wizard? (:wizard @state)]
+    (swap! state assoc :input "" :history-index -1 :history-draft "")
     (write! "\r\n")
-    (if (:wizard @state)
+    (when-not wizard?
+      (swap! state update :command-history
+             #(history/record-command % raw history/command-limit))
+      (save-ui-history!))
+    (if wizard?
       (wizard-input! raw)
       (command! raw))))
 
@@ -1257,10 +1299,28 @@ import './style.css';")
   (let [element (js/document.getElementById "events-log")]
     (set! (.-scrollTop element) (+ (.-scrollTop element) (* amount 24)))))
 
+(defn replace-terminal-input! []
+  (write! (str "\r\u001b[2K" ansi-cyan "scalp-watch> " ansi-reset (:input @state))))
+
+(defn recall-command! [direction]
+  (when (and (nil? (:wizard @state))
+             (seq (:command-history @state))
+             (not (and (= direction "newer") (= (:history-index @state) -1))))
+    (when (= (:history-index @state) -1)
+      (swap! state assoc :history-draft (:input @state)))
+    (let [{:keys [command index]}
+          (history/recall-command (:command-history @state)
+                                  (:history-index @state)
+                                  direction)]
+      (swap! state assoc
+             :history-index index
+             :input (if (= index -1) (:history-draft @state) command))
+      (replace-terminal-input!))))
+
 (defn terminal-data! [data]
   (cond
-    (= data "\u001b[A") (scroll-assets! -1)
-    (= data "\u001b[B") (scroll-assets! 1)
+    (= data "\u001b[A") (recall-command! "older")
+    (= data "\u001b[B") (recall-command! "newer")
     (= data "\u001b[5~") (scroll-events! -10)
     (= data "\u001b[6~") (scroll-events! 10)
     (= data "\r") (submit-input!)

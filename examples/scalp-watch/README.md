@@ -40,6 +40,12 @@ notify-test
 clear
 ```
 
+The terminal remembers the 100 most recent typed commands in browser
+`localStorage`; use Up/Down to recall them and continue typing. The Events pane
+likewise retains its latest 500 entries across page reloads and demo/fake/live
+session switches. Mouse wheel and the Assets buttons continue to scroll the
+trading-symbol list.
+
 `demo` always uses synthetic data and does not require internet access beyond the
 local Worker. The default replay is 271 one-minute bars for `NVDA.US`, `TSLA.US`,
 and `AAPL.US` and does not send notifications. `fake` replays full-session scenarios including successful
@@ -75,7 +81,8 @@ opening range and sends plain `AAPL` to Yahoo. Futu receives `US.AAPL`.
 - fake replay, Yahoo/fake/CSV-dataset backtesting, and delayed Yahoo polling;
 - Hyperliquid `xyz:AAPL` 1-minute candle backtesting with trade count, notional
   volume, current spread/depth, funding and open-interest snapshots;
-- xterm settings wizard with non-secret preferences in browser `localStorage`;
+- xterm settings wizard, event log, and command history stored locally with
+  non-secret preferences in browser `localStorage`;
 - Kiso monitor state for completed bars, maximum signal age, per-day deduplication,
   failed-channel-only retry, and three-attempt abandonment;
 - ntfy, Telegram, Discord, Slack, LINE, Pushover, email upstream, and allowlisted
