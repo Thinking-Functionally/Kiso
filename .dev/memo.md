@@ -10,11 +10,10 @@ Session handover document. Read at session start.
 
 ## Current Task
 
-DONE (D117): CPU and JAX covariance matrices are R-equivalent; benchmark evidence
-shows a shape-dependent crossover (JAX wins at 1000x32 in Node/WASM, not at
-100x8 or 10000x64), so selection remains explicit.
-Next: only add JAX kernels after benchmarked crossover evidence; next domain
-feature should be covariance-based factor model/portfolio risk using the core API.
+DONE (D118): shared `stats.timeseries` owns lag/lead/difference, ACF and rolling
+moments; finance delegates to it so future econometrics/time-series modules reuse
+one NA and ordering contract.
+Next: add panel primitives, or begin AR/ARMA on this shared layer.
 
 Previous (D87): Conditional-let destructuring and `for`/`doseq` macro hygiene are fixed on JS and AS. Macro
 core references cannot be captured by same-named user locals, and AS lowering respects analyzed local/global

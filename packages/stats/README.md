@@ -27,6 +27,8 @@ This covers CSV, `summary`, `lm`, a scatter plot and distributions.
 | `dataset`, `read-csv` | Build a dataset from `[name values]` pairs or CSV text |
 | `column`, `nrow`, `ncol` | Access a dataset |
 | `summary` | Quartiles and mean for numeric columns, counts for others |
+| `lag`, `lead`, `difference` | NA-preserving ordered series transforms |
+| `autocovariance`, `acf`, `rolling-mean`, `rolling-sd` | Shared dense/pairwise time-series primitives |
 | `parse-formula`, `model-matrix` | R-like additive formulas and the reusable design matrix |
 | `least-squares`, `weighted-least-squares` | Householder QR numerical core for model modules |
 | `lm`, `confint` | Ordinary or weighted least squares and confidence intervals |
@@ -49,6 +51,20 @@ or residual degrees of freedom.
 ;; Reusable by models in separate modules:
 (s/model-matrix data "y ~ x + group" {:weights :w})
 ```
+
+Time-series operations are domain-neutral: finance and econometrics layers can
+reuse the same ordering and NA semantics.
+
+```clojure
+(s/lag observations 2)
+(s/difference observations)
+(s/acf observations 12)
+(s/rolling-mean observations 20)
+```
+
+`acf` uses R's biased dense normalization (`1/n`). For missing pairs, the
+numerator is pairwise-complete and the denominator remains the number of
+non-missing observations.
 
 Fitted models retain their design plan, so `predict` can encode new numeric
 and factor data exactly as in the original fit:

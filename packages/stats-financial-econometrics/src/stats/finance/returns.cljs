@@ -1,4 +1,5 @@
-(ns stats.finance.returns)
+(ns stats.finance.returns
+  (:require [stats.timeseries :as ts]))
 
 (defn- fail [message]
   (throw (ex-info message {})))
@@ -108,31 +109,6 @@
                       (- n 1)))]
     {:mean mean :variance variance :n n}))
 
-(defn- rolling [values window f]
-  (when-not (and (js/Number.isInteger window) (pos? window))
-    (fail "window must be a positive integer"))
-  (when (> window (count values))
-    (fail "window cannot exceed the series length"))
-  (mapv (fn [end]
-          (f (subvec (vec values) (- end window) end)))
-        (range window (+ (count values) 1))))
-
-(defn rolling-mean
-  "Trailing arithmetic mean, omitting nil within each full-width window."
-  [values window]
-  (rolling values window (fn [window-values] (:mean (sample-moments window-values)))))
-
-(defn rolling-sd
-  "Trailing sample standard deviation. Windows must contain at least two
-  non-missing observations."
-  [values window]
-  (rolling values window
-           (fn [window-values]
-             (let [{:keys [variance]} (sample-moments window-values)]
-               (when (nil? variance)
-                 (fail "rolling standard deviation requires two observations"))
-               (js/Math.sqrt variance)))))
-
 (defn- pairs [x y]
   (when (not= (count x) (count y))
     (fail "series must have the same length"))
@@ -200,3 +176,6 @@
                          (- n 1)))
                     (range p)))
             (range p)))))
+
+(def rolling-mean ts/rolling-mean)
+(def rolling-sd ts/rolling-sd)

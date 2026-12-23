@@ -32,8 +32,8 @@ are errors.
 ## Rolling and covariance
 
 ```clojure
-(r/rolling-mean values 20)
-(r/rolling-sd returns 20)
+(r/rolling-mean values 20) ; delegated to stats.timeseries
+(r/rolling-sd returns 20)  ; delegated to stats.timeseries
 (r/covariance x y)
 (r/correlation x y)
 (r/covariance-matrix observation-rows)

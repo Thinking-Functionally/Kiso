@@ -5,7 +5,8 @@
             [stats.formula :as formula]
             [stats.linalg :as linalg]
             [stats.model :as model]
-            [stats.plot :as plot]))
+            [stats.plot :as plot]
+            [stats.timeseries :as timeseries]))
 
 (def dataset data/dataset)
 (def read-csv data/read-csv)
@@ -27,6 +28,14 @@
 (def residuals model/residuals)
 (def vcov model/vcov)
 (def predict model/predict)
+
+(def lag timeseries/lag)
+(def lead timeseries/lead)
+(def difference timeseries/difference)
+(def autocovariance timeseries/autocovariance)
+(def acf timeseries/acf)
+(def rolling-mean timeseries/rolling-mean)
+(def rolling-sd timeseries/rolling-sd)
 
 (def scatter plot/scatter)
 (def add-fit plot/add-fit)
