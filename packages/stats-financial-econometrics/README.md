@@ -44,6 +44,24 @@ Covariance/correlation use pairwise-complete observations and sample variance.
 `covariance-matrix` is dense, finite, n-observations-by-p-variables data with
 sample covariance.
 
+## Volatility
+
+```clojure
+(ns report
+  (:require [stats.finance.volatility :as vol]))
+
+(vol/realized-volatility returns)
+(vol/realized-volatility returns 252)
+(vol/ewma-variance returns 0.94)
+(vol/ewma-volatility returns 0.94)
+```
+
+Realized volatility is `sqrt(sum(r^2))`, with optional annualization by
+`sqrt(periods)`. EWMA follows RiskMetrics:
+`v[t] = lambda*v[t-1] + (1-lambda)*r[t]^2`, seeded by the first non-NA
+return's squared value. Nil positions stay nil; the next non-NA return
+continues the previous variance state.
+
 ## JAX acceleration contract
 
 The first optional `stats-jax` implementation should cover these operations in

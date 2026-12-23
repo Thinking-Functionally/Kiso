@@ -10,9 +10,9 @@ Session handover document. Read at session start.
 
 ## Current Task
 
-DONE (D120): `stats-econometrics` provides OLS AR(p), with NA-aligned original
-indices and recursive point forecasts; R ML `arima` remains a separate future task.
-Next: select a volatility slice (realized/EWMA first) or generic VAR/ARMA estimation.
+DONE (D121): finance provides realized and RiskMetrics EWMA volatility on shared
+NA-aware return semantics, with R-checked scalar results.
+Next: generic ARMA estimation or GARCH on the same time-series/model layer.
 
 Previous (D87): Conditional-let destructuring and `for`/`doseq` macro hygiene are fixed on JS and AS. Macro
 core references cannot be captured by same-named user locals, and AS lowering respects analyzed local/global

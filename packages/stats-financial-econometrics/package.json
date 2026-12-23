@@ -8,6 +8,7 @@
   "exports": {
     ".": "./dist/returns.js",
     "./returns": "./dist/returns.js",
+    "./volatility": "./dist/volatility.js",
     "./src/*": "./src/stats/finance/*"
   },
   "dependencies": {
