@@ -10,9 +10,9 @@ Session handover document. Read at session start.
 
 ## Current Task
 
-DONE (D119): shared `stats.panel` provides sorted entity/time groups, balance and
-duplicate checks, within demeaning, and first differences in original row order.
-Next: implement generic AR(p) regression on the shared time-series/formula layer.
+DONE (D120): `stats-econometrics` provides OLS AR(p), with NA-aligned original
+indices and recursive point forecasts; R ML `arima` remains a separate future task.
+Next: select a volatility slice (realized/EWMA first) or generic VAR/ARMA estimation.
 
 Previous (D87): Conditional-let destructuring and `for`/`doseq` macro hygiene are fixed on JS and AS. Macro
 core references cannot be captured by same-named user locals, and AS lowering respects analyzed local/global

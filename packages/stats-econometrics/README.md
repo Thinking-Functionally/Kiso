@@ -40,3 +40,21 @@ length mismatches, weighted models, and exhausted residual degrees of freedom
 are errors.
 
 Expected covariance values are checked against R 4.6.2.
+
+## Autoregression
+
+`ar-ols` is deliberately OLS, not maximum-likelihood `arima`:
+
+```clojure
+(ns report
+  (:require [stats.econometrics.timeseries :as ets]))
+
+(def model (ets/ar-ols observations 2))
+(ets/forecast-ar model 12)
+```
+
+Lagged rows with NA are omitted, original observation indices are retained in
+`:rows`, and coefficients/inference use the shared `stats` `lm` result. Use
+`{:intercept false}` for a zero-mean/no-intercept regression. Forecasts are
+recursive point forecasts; no innovation distribution or forecast interval is
+assumed.
