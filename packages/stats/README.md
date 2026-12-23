@@ -27,13 +27,27 @@ This covers CSV, `summary`, `lm`, a scatter plot and distributions.
 | `dataset`, `read-csv` | Build a dataset from `[name values]` pairs or CSV text |
 | `column`, `nrow`, `ncol` | Access a dataset |
 | `summary` | Quartiles and mean for numeric columns, counts for others |
-| `lm`, `confint` | Ordinary least squares and confidence intervals |
+| `parse-formula`, `model-matrix` | R-like additive formulas and the reusable design matrix |
+| `least-squares`, `weighted-least-squares` | Householder QR numerical core for model modules |
+| `lm`, `confint` | Ordinary or weighted least squares and confidence intervals |
 | `scatter`, `add-fit`, `render-svg` | Plot described as data, rendered to SVG |
 
 Formulas are strings (`"y ~ x1 + x2"`, `"y ~ 0 + x"`) or maps
 (`{:response :y :terms [:x1 :x2] :intercept true}`). Interactions and
 transformations are not supported. `~` cannot be used in a quoted form
 because the Clojure reader reads it as unquote.
+
+Weighted least squares uses a numeric column named by `:weights`. Rows with
+NA in the weight column are omitted as they are for formula variables; zero
+weights remain in the fitted/residual arrays but do not contribute to fitting
+or residual degrees of freedom.
+
+```clojure
+(s/lm data "y ~ x + group" {:weights :w})
+
+;; Reusable by models in separate modules:
+(s/model-matrix data "y ~ x + group" {:weights :w})
+```
 
 ## Distributions
 

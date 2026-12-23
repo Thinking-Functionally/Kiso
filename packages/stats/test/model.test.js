@@ -57,6 +57,40 @@ describe('lm', () => {
     close(ci.map((c) => c.upper), [10.0308431758039, 2.7842917910358, 9.12296633226535, 11.00956726934]);
   });
 
+  it('fits weighted least squares like R lm with zero weights', () => {
+    const ds = read_csv(`y,x,g,w
+1,1,a,1
+2,2,b,2
+6,3,a,3
+4,4,b,4
+9,5,b,0
+`);
+    const m = clj_to_js(lm(
+      ds,
+      'y ~ x + g',
+      hash_map(keyword('weights'), keyword('w')),
+    ));
+    close(field(m, 'estimate'), [0.9, 1.54, -2.7], 12);
+    close(field(m, 'std-error'), [2.0784609690826521, 0.72, 1.4696938456699062], 12);
+    close(m.residuals, [-1.44, 0.72, 0.48, -0.36, 3.1], 12);
+    expect([m['df-residual'], m.n, m['n-positive-weights']]).toEqual([1, 5, 4]);
+    close([m.sigma, m['r-squared'], m['adj-r-squared']],
+      [2.0784609690826521, 0.8505190311418687, 0.5515570934256060], 12);
+  });
+
+  it('rejects invalid and missing weights before fitting', () => {
+    expect(() => lm(
+      read_csv('y,x,w\n1,1,1\n2,2,-1\n'),
+      'y ~ x',
+      hash_map(keyword('weights'), keyword('w')),
+    )).toThrow(/non-negative/);
+    expect(() => lm(
+      read_csv('y,x,w\n1,1,1\n2,2,NA\n'),
+      'y ~ x',
+      hash_map(keyword('weights'), keyword('missing')),
+    )).toThrow(/no column/);
+  });
+
   it('stays accurate on the ill-conditioned longley data', () => {
     const longley = read_csv(`GNP.deflator,GNP,Unemployed,Armed.Forces,Population,Year,Employed
 83,234.289,235.6,159,107.608,1947,60.323

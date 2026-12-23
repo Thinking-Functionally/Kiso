@@ -2,6 +2,8 @@
   "Public API: data, models, plots and distributions."
   (:require [stats.data :as data]
             [stats.dist :as dist]
+            [stats.formula :as formula]
+            [stats.linalg :as linalg]
             [stats.model :as model]
             [stats.plot :as plot]))
 
@@ -11,6 +13,11 @@
 (def nrow data/nrow)
 (def ncol data/ncol)
 (def summary data/summary)
+
+(def parse-formula formula/parse-formula)
+(def model-matrix formula/model-matrix)
+(def least-squares linalg/least-squares)
+(def weighted-least-squares linalg/weighted-least-squares)
 
 (def lm model/lm)
 (def confint model/confint)

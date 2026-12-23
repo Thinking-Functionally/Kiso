@@ -1,7 +1,10 @@
 // Expected values come from R 4.6.2 (lm.fit).
 import { describe, expect, it } from 'vitest';
 import { clj_to_js } from '@thinking-functionally/kiso/runtime';
-import { least_squares as solve } from '../src/stats/linalg.cljs';
+import {
+  least_squares as solve,
+  weighted_least_squares as weightedSolve,
+} from '../src/stats/linalg.cljs';
 
 const least_squares = (columns, y) => clj_to_js(solve(columns, y));
 
@@ -42,5 +45,28 @@ describe('least-squares (Householder QR)', () => {
       col(...[1, 2, 3, 4, 5].map((v) => 5 + 2 * (v + 1e4))),
     );
     close(coefficients, [5, 2], 6);
+  });
+
+  it('matches R lm.wfit, including a zero-weight residual', () => {
+    const [coefficients, , residuals, rank] = clj_to_js(weightedSolve(
+      [
+        col(1, 1, 1, 1, 1),
+        col(1, 2, 3, 4, 5),
+        col(0, 1, 0, 1, 1),
+      ],
+      col(1, 2, 6, 4, 9),
+      col(1, 2, 3, 4, 0),
+    ));
+    close(coefficients, [0.9, 1.54, -2.7], 12);
+    close(residuals, [-1.44, 0.72, 0.48, -0.36, 3.1], 12);
+    expect(rank).toBe(3);
+  });
+
+  it('rejects invalid weights at the linalg boundary', () => {
+    const columns = [col(1, 1), col(1, 2)];
+    const y = col(1, 2);
+    expect(() => weightedSolve(columns, y, col(1, -1))).toThrow(/non-negative/);
+    expect(() => weightedSolve(columns, y, col(1, Infinity))).toThrow(/finite/);
+    expect(() => weightedSolve(columns, y, col(1))).toThrow(/length/);
   });
 });

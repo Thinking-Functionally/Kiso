@@ -95,3 +95,39 @@
         (dotimes [row (.-length y)]
           (aset residuals row (- (aget residuals row) (* b (aget x row)))))))
     [coefficients unscaled residuals rank]))
+
+(defn weighted-least-squares
+  "Fit QR after multiplying X and y by sqrt(weights). Residuals are on the
+  original y scale, and weights must be finite and non-negative."
+  [columns y weights]
+  (let [n (.-length y)]
+    (when (not= (.-length weights) n)
+      (throw (ex-info "weights and y must have the same length" {})))
+    (dotimes [i n]
+      (let [w (aget weights i)]
+        (when-not (js/Number.isFinite w)
+          (throw (ex-info "weights must be finite" {})))
+        (when (neg? w)
+          (throw (ex-info "weights must be non-negative" {})))))
+    (let [scaled-y (js/Float64Array. n)
+          scaled-columns (mapv (fn [column]
+                                 (let [scaled (js/Float64Array. n)]
+                                   (when (not= (.-length column) n)
+                                     (throw (ex-info "columns and y must have the same length" {})))
+                                   (dotimes [i n]
+                                     (aset scaled i (* (js/Math.sqrt (aget weights i))
+                                                       (aget column i))))
+                                   scaled))
+                               columns)]
+      (dotimes [i n]
+        (aset scaled-y i (* (js/Math.sqrt (aget weights i)) (aget y i))))
+      (let [[coefficients unscaled _ rank]
+            (least-squares scaled-columns scaled-y)
+            residuals (js/Float64Array. y)]
+        (dotimes [i n]
+          (doseq [[j column] (map-indexed vector columns)]
+            (when (js/Number.isFinite (aget coefficients j))
+              (aset residuals i
+                    (- (aget residuals i)
+                       (* (aget coefficients j) (aget column i)))))))
+        [coefficients unscaled residuals rank]))))
