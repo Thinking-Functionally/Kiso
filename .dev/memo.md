@@ -10,10 +10,10 @@ Session handover document. Read at session start.
 
 ## Current Task
 
-DONE (D114): `stats-econometrics` provides R-checked HC0/HC1, Newey-West, and
-one-way CR1 clustered covariance.
-Next: design the first financial-econometrics module around returns/factors and
-the covariance primitives, after agreeing its package scope.
+DONE (D115): `stats-financial-econometrics` provides R-checked returns, drawdown,
+annualization, rolling moments, and pairwise covariance/correlation. It is CPU
+Float64 by design; `stats-jax` is the optional acceleration layer.
+Next: benchmark the CPU/JAX crossover, then add `stats-jax` equivalents.
 
 Previous (D87): Conditional-let destructuring and `for`/`doseq` macro hygiene are fixed on JS and AS. Macro
 core references cannot be captured by same-named user locals, and AS lowering respects analyzed local/global
