@@ -33,3 +33,14 @@ Use CPU for scalar/streaming operations. Add JAX implementations where device
 compute dominates transfer and dispatch: matrix kernels, batched simulation,
 autodiff/optimization, Monte Carlo, and neural models. Each operation needs a
 CPU/JAX equivalence test and measured crossover threshold.
+
+An initial covariance matrix benchmark showed the crossover depends on shape:
+
+```text
+100 × 8:    CPU ~0.6 ms, JAX ~6.4 ms
+1000 × 32:  CPU ~13.4 ms, JAX ~6.7 ms
+10000 × 64: CPU ~45.8 ms, JAX ~98.6 ms
+```
+
+These are Node/WASM measurements, not a universal backend rule. Rebenchmark on
+WebGPU and for production shapes before selecting JAX automatically.

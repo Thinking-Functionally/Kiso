@@ -170,3 +170,33 @@
     (when (or (nil? x-var) (nil? y-var) (zero? x-var) (zero? y-var))
       (fail "correlation requires positive sample variances"))
     (/ (covariance xs ys) (js/Math.sqrt (* x-var y-var)))))
+
+(defn covariance-matrix
+  "Sample covariance matrix for dense observations laid out as n rows by p
+  columns. Returns a p-by-p matrix."
+  [observations]
+  (let [n (count observations)
+        p (if (zero? n) 0 (count (first observations)))]
+    (when (< n 2)
+      (fail "covariance matrix requires at least two observations"))
+    (when (zero? p)
+      (fail "covariance matrix requires at least one column"))
+    (doseq [row observations]
+      (when (not= (count row) p)
+        (fail "all covariance rows must have the same length"))
+      (when (some (fn [value]
+                    (not (and (number? value) (js/Number.isFinite value)))) row)
+        (fail "covariance matrix requires finite dense values")))
+    (let [means (mapv (fn [j]
+                        (/ (reduce + 0 (map (fn [row] (nth row j)) observations)) n))
+                      (range p))]
+      (mapv (fn [j]
+              (mapv (fn [k]
+                      (/ (reduce + 0
+                                 (map (fn [row]
+                                        (* (- (nth row j) (nth means j))
+                                           (- (nth row k) (nth means k))))
+                                      observations))
+                         (- n 1)))
+                    (range p)))
+            (range p)))))

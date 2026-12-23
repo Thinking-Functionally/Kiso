@@ -36,10 +36,13 @@ are errors.
 (r/rolling-sd returns 20)
 (r/covariance x y)
 (r/correlation x y)
+(r/covariance-matrix observation-rows)
 ```
 
 Rolling moments use full trailing windows and omit NA inside each window.
 Covariance/correlation use pairwise-complete observations and sample variance.
+`covariance-matrix` is dense, finite, n-observations-by-p-variables data with
+sample covariance.
 
 ## JAX acceleration contract
 

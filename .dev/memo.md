@@ -10,11 +10,11 @@ Session handover document. Read at session start.
 
 ## Current Task
 
-DONE (D116): the reusable JAX wrapper is now `@thinking-functionally/jax-cljs`,
-and `@thinking-functionally/stats-jax` provides the first CPU-equivalent dense
-Float64 log-return backend. Existing JAX examples keep all 203 tests green.
-Next: only add JAX kernels after benchmarked crossover evidence (matrix,
-autodiff/optimization, batched simulation, ML/DL).
+DONE (D117): CPU and JAX covariance matrices are R-equivalent; benchmark evidence
+shows a shape-dependent crossover (JAX wins at 1000x32 in Node/WASM, not at
+100x8 or 10000x64), so selection remains explicit.
+Next: only add JAX kernels after benchmarked crossover evidence; next domain
+feature should be covariance-based factor model/portfolio risk using the core API.
 
 Previous (D87): Conditional-let destructuring and `for`/`doseq` macro hygiene are fixed on JS and AS. Macro
 core references cannot be captured by same-named user locals, and AS lowering respects analyzed local/global

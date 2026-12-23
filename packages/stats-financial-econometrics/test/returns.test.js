@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { clj_to_js } from '@thinking-functionally/kiso/runtime';
 import {
-  annualized, covariance, cumulative_returns, drawdown, log_returns, rolling_mean,
+  annualized, covariance, covariance_matrix, cumulative_returns, drawdown, log_returns, rolling_mean,
   rolling_sd, simple_returns, correlation,
 } from '../src/stats/finance/returns.cljs';
 
@@ -42,6 +42,19 @@ describe('financial returns', () => {
     const pairwiseX = [1, 2, 3, 5, 6, null];
     expect(covariance(pairwiseX, y)).toBeCloseTo(1.3999999999999997, 14);
     expect(correlation(pairwiseX, y)).toBeCloseTo(0.35098854739473007, 14);
+  });
+
+  it('computes an R sample covariance matrix for observations', () => {
+    const matrix = clj_to_js(covariance_matrix([
+      [1, 2, 5],
+      [2, 1, 7],
+      [3, 6, 4],
+      [5, 4, 2],
+      [6, 3, 8],
+    ]));
+    close(matrix[0], [4.3, 1.4, 0.15]);
+    close(matrix[1], [1.4, 3.7, -2.55]);
+    close(matrix[2], [0.15, -2.55, 5.7]);
   });
 
   it('keeps NA positions and rejects invalid finance inputs', () => {
