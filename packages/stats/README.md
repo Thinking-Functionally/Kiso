@@ -29,6 +29,8 @@ This covers CSV, `summary`, `lm`, a scatter plot and distributions.
 | `summary` | Quartiles and mean for numeric columns, counts for others |
 | `lag`, `lead`, `difference` | NA-preserving ordered series transforms |
 | `autocovariance`, `acf`, `rolling-mean`, `rolling-sd` | Shared dense/pairwise time-series primitives |
+| `panel-order`, `panel-groups`, `balanced-panel?` | Entity/time panel indexing checks |
+| `within`, `first-difference` | Fixed-effect and dynamic panel transformations |
 | `parse-formula`, `model-matrix` | R-like additive formulas and the reusable design matrix |
 | `least-squares`, `weighted-least-squares` | Householder QR numerical core for model modules |
 | `lm`, `confint` | Ordinary or weighted least squares and confidence intervals |
@@ -60,6 +62,15 @@ reuse the same ordering and NA semantics.
 (s/difference observations)
 (s/acf observations 12)
 (s/rolling-mean observations 20)
+```
+
+Panel operations return vectors in original row order unless the function is
+explicitly asking for sorted groups:
+
+```clojure
+(s/panel-order data :entity :time)
+(s/within data :value :entity)
+(s/first-difference data :value :entity :time)
 ```
 
 `acf` uses R's biased dense normalization (`1/n`). For missing pairs, the

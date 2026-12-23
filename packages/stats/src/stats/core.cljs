@@ -5,6 +5,7 @@
             [stats.formula :as formula]
             [stats.linalg :as linalg]
             [stats.model :as model]
+            [stats.panel :as panel]
             [stats.plot :as plot]
             [stats.timeseries :as timeseries]))
 
@@ -28,6 +29,12 @@
 (def residuals model/residuals)
 (def vcov model/vcov)
 (def predict model/predict)
+
+(def panel-order panel/panel-order)
+(def panel-groups panel/panel-groups)
+(def balanced-panel? panel/balanced-panel?)
+(def within panel/within)
+(def first-difference panel/first-difference)
 
 (def lag timeseries/lag)
 (def lead timeseries/lead)

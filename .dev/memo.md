@@ -10,10 +10,9 @@ Session handover document. Read at session start.
 
 ## Current Task
 
-DONE (D118): shared `stats.timeseries` owns lag/lead/difference, ACF and rolling
-moments; finance delegates to it so future econometrics/time-series modules reuse
-one NA and ordering contract.
-Next: add panel primitives, or begin AR/ARMA on this shared layer.
+DONE (D119): shared `stats.panel` provides sorted entity/time groups, balance and
+duplicate checks, within demeaning, and first differences in original row order.
+Next: implement generic AR(p) regression on the shared time-series/formula layer.
 
 Previous (D87): Conditional-let destructuring and `for`/`doseq` macro hygiene are fixed on JS and AS. Macro
 core references cannot be captured by same-named user locals, and AS lowering respects analyzed local/global
