@@ -58,3 +58,18 @@ Lagged rows with NA are omitted, original observation indices are retained in
 `{:intercept false}` for a zero-mean/no-intercept regression. Forecasts are
 recursive point forecasts; no innovation distribution or forecast interval is
 assumed.
+
+## ARMA approximation
+
+```clojure
+(def arma (ets/arma-ols observations 1 1))
+```
+
+`arma-ols` is a two-stage Hannan–Rissanen-style OLS approximation:
+
+1. fit AR(p+q) to obtain preliminary innovations
+2. regress the response on p response lags and q lagged innovations
+
+It preserves original indices and reuses `stats` `lm`. It is intentionally not
+maximum-likelihood `arima` and should not be presented as such. GARCH/ARIMA
+likelihood estimation remains a separate optimization task.

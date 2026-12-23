@@ -78,3 +78,72 @@
           (recur (dec remaining)
                  (conj (subvec history 1) next-value)
                  (conj forecasts next-value)))))))
+
+(defn- residual-vector [series fit]
+  (let [initial (vec (repeat (count series) nil))]
+    (loop [rows (:rows fit)
+           residuals (:residuals fit)
+           output initial]
+      (if (empty? rows)
+        output
+        (recur (rest rows) (rest residuals)
+               (assoc output (first rows) (first residuals)))))))
+
+(defn- arma-dataset [series p q preliminary]
+  (let [original (vec series)
+        y-lags (mapv (fn [lag] (ts/lag original lag)) (range 1 (+ p 1)))
+        preliminary-errors (residual-vector original preliminary)
+        error-lags (mapv (fn [lag] (ts/lag preliminary-errors lag))
+                         (range 1 (+ q 1)))
+        all-predictors (into y-lags error-lags)
+        indices (filterv (fn [i]
+                           (and (finite-number? (nth original i))
+                                (every? (fn [column]
+                                          (finite-number? (nth column i)))
+                                        all-predictors)))
+                         (range (count original)))
+        take-at (fn [values] (mapv (fn [i] (nth values i)) indices))
+        ar-terms (mapv (fn [lag] (keyword nil (str "ar-" lag)))
+                       (range 1 (+ p 1)))
+        ma-terms (mapv (fn [lag] (keyword nil (str "ma-" lag)))
+                       (range 1 (+ q 1)))
+        terms (into ar-terms ma-terms)
+        pairs (into [[(keyword nil "value") (take-at original)]]
+                    (mapv (fn [term column] [term (take-at column)])
+                          terms all-predictors))]
+    {:dataset (data/dataset pairs)
+     :terms terms
+     :indices indices
+     :preliminary-errors preliminary-errors}))
+
+(defn arma-ols
+  "Two-stage Hannan-Rissanen OLS approximation to ARMA(p,q). A preliminary
+  AR(p+q) fit estimates innovations; the final lm regresses the response on AR
+  lags and those innovation lags. This is not maximum-likelihood arima."
+  ([series p q] (arma-ols series p q {}))
+  ([series p q options]
+   (when-not (and (js/Number.isInteger p) (>= p 0))
+     (fail "AR order must be a non-negative integer"))
+   (when-not (and (js/Number.isInteger q) (>= q 0))
+     (fail "MA order must be a non-negative integer"))
+   (when (zero? (+ p q))
+     (fail "ARMA requires a positive AR or MA order"))
+   (when (>= (+ p q) (count series))
+     (fail "ARMA order sum must be smaller than the series length"))
+   (let [preliminary-order (+ p q)
+         preliminary (ar-ols series preliminary-order options)
+         {:keys [dataset terms indices preliminary-errors]}
+         (arma-dataset series p q preliminary)
+         fit (model/lm dataset
+                       {:response (keyword nil "value")
+                        :terms terms
+                        :intercept (not (false? (:intercept options)))})]
+     (assoc fit
+            :method :arma-ols
+            :ar-order p
+            :ma-order q
+            :preliminary-order preliminary-order
+            :preliminary-errors preliminary-errors
+            :series (vec series)
+            :rows indices
+            :n-omitted (- (count series) (count indices))))))

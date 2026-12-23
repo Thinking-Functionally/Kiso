@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { clj_to_js, hash_map, keyword } from '@thinking-functionally/kiso/runtime';
 import {
-  ar_ols, forecast_ar,
+  ar_ols, arma_ols, forecast_ar,
 } from '../src/stats/econometrics/timeseries.cljs';
 
 const close = (actual, expected, tolerance = 1e-10) => {
@@ -43,5 +43,24 @@ describe('OLS autoregression', () => {
     expect(js.rows).toEqual([5, 6]);
     close(js.coefficients.map((c) => c.estimate),
       [5.5609756097561, -5.756097560975612]);
+  });
+
+  it('matches R two-stage OLS for ARMA(1,1)', () => {
+    const model = arma_ols(series(), 1, 1);
+    const js = clj_to_js(model);
+    expect(js.rows).toEqual([3, 4, 5, 6, 7, 8, 9]);
+    close(js.coefficients.map((c) => c.estimate),
+      [0.640733833709021, 0.9880367089918836, -0.3646777984875101]);
+    close(js.coefficients.map((c) => c['std-error']),
+      [0.3420161450561348, 0.08687009281708866, 0.5681105760736146]);
+    close(js.residuals, [-0.34053143736523417, 0.07555986573976105,
+      0.34060790026152249, -0.06089146114898536, 0.17550627643227751,
+      -0.01432088270492964, -0.1759302612144118]);
+    expect(js.method).toBe('arma-ols');
+  });
+
+  it('rejects invalid ARMA orders', () => {
+    expect(() => arma_ols(series(), 0, 0)).toThrow(/positive AR or MA/);
+    expect(() => arma_ols(series(), 6, 5)).toThrow(/smaller than/);
   });
 });

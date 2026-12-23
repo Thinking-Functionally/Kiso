@@ -10,9 +10,9 @@ Session handover document. Read at session start.
 
 ## Current Task
 
-DONE (D121): finance provides realized and RiskMetrics EWMA volatility on shared
-NA-aware return semantics, with R-checked scalar results.
-Next: generic ARMA estimation or GARCH on the same time-series/model layer.
+DONE (D122): econometrics provides Hannan-Rissanen-style ARMA-OLS on the shared
+time-series/model layer; ML ARIMA/GARCH remain explicit future optimization tasks.
+Next: design GARCH(1,1) likelihood and constrained optimization, or start factor models.
 
 Previous (D87): Conditional-let destructuring and `for`/`doseq` macro hygiene are fixed on JS and AS. Macro
 core references cannot be captured by same-named user locals, and AS lowering respects analyzed local/global
