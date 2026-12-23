@@ -90,7 +90,11 @@ function resolvePackageSource(pkg: PackageInfo, base: string): string | null {
     return base === prefix || base.startsWith(`${prefix}/`);
   });
   if (!matches) return null;
-  return resolveCljs(resolve(pkg.root, meta.sourceRoot), base);
+  const sourceRoot = resolve(pkg.root, meta.sourceRoot);
+  const cljs = resolveCljs(sourceRoot, base);
+  if (cljs) return cljs;
+  const javascript = resolve(sourceRoot, `${base}.js`);
+  return existsSync(javascript) ? javascript : null;
 }
 
 function dependencyNames(pkg: PackageInfo): string[] {

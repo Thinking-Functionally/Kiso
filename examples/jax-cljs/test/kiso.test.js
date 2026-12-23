@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { init } from '../src/jax/core.cljs';
+import { init } from '@thinking-functionally/jax-cljs/src/core.cljs';
 import {
   run_suite_check,
   suite_names,

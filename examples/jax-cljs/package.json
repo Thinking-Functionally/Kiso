@@ -10,7 +10,12 @@
   },
   "dependencies": {
     "@jax-js/jax": "0.1.30",
-    "@thinking-functionally/kiso": "file:../../packages/kiso"
+    "@thinking-functionally/kiso": "file:../../packages/kiso",
+    "@thinking-functionally/jax-cljs": "file:../../packages/jax-cljs"
+  },
+  "kiso": {
+    "namespaces": ["jax"],
+    "sourceRoot": "src"
   },
   "devDependencies": {
     "vite": "^6.0.0",

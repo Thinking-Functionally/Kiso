@@ -10,10 +10,11 @@ Session handover document. Read at session start.
 
 ## Current Task
 
-DONE (D115): `stats-financial-econometrics` provides R-checked returns, drawdown,
-annualization, rolling moments, and pairwise covariance/correlation. It is CPU
-Float64 by design; `stats-jax` is the optional acceleration layer.
-Next: benchmark the CPU/JAX crossover, then add `stats-jax` equivalents.
+DONE (D116): the reusable JAX wrapper is now `@thinking-functionally/jax-cljs`,
+and `@thinking-functionally/stats-jax` provides the first CPU-equivalent dense
+Float64 log-return backend. Existing JAX examples keep all 203 tests green.
+Next: only add JAX kernels after benchmarked crossover evidence (matrix,
+autodiff/optimization, batched simulation, ML/DL).
 
 Previous (D87): Conditional-let destructuring and `for`/`doseq` macro hygiene are fixed on JS and AS. Macro
 core references cannot be captured by same-named user locals, and AS lowering respects analyzed local/global

@@ -124,6 +124,32 @@ describe('vite-plugin-cljs', () => {
     }
   });
 
+  it('resolves package-owned JavaScript bridge modules', () => {
+    const root = mkdtempSync(join(tmpdir(), 'kiso-vite-js-dep-'));
+    try {
+      const importer = join(root, 'src', 'stats', 'model.cljs');
+      const dependency = join(root, 'node_modules', 'native-stats');
+      const target = join(dependency, 'src', 'stats', 'bridge.js');
+      mkdirSync(join(root, 'src', 'stats'), { recursive: true });
+      mkdirSync(join(dependency, 'src', 'stats'), { recursive: true });
+      writeFileSync(join(root, 'package.json'), JSON.stringify({
+        name: 'stats-app',
+        dependencies: { 'native-stats': '1.0.0' },
+        kiso: { namespaces: ['stats'], sourceRoot: 'src' },
+      }));
+      writeFileSync(join(dependency, 'package.json'), JSON.stringify({
+        name: 'native-stats',
+        kiso: { namespaces: ['stats'], sourceRoot: 'src' },
+      }));
+      writeFileSync(importer, '(ns stats.model)');
+      writeFileSync(target, 'export const value = 1;');
+
+      expect(cljs().resolveId('./bridge.js', importer)).toBe(target);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it('transforms .cljc files', () => {
     const plugin = cljs();
     const transform = plugin.transform as (code: string, id: string) => { code: string } | null;
