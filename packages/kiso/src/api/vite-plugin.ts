@@ -4,7 +4,7 @@ import { compile } from './compiler.js';
 import { CompileError } from './errors.js';
 import type { CodegenHook } from '../codegen/emitter.js';
 import { existsSync, readFileSync } from 'node:fs';
-import { resolve, dirname, parse } from 'node:path';
+import { resolve, dirname, parse, relative, isAbsolute, sep } from 'node:path';
 
 export type CljsPluginOptions = {
   codegenHooks?: Record<string, CodegenHook>;
@@ -125,6 +125,15 @@ function resolveDependencySource(pkg: PackageInfo, base: string): string | null 
   return matches[0] ?? null;
 }
 
+function packageNamespaceBase(pkg: PackageInfo, importer: string, source: string, base: string): string {
+  if (!source.startsWith('.') || !pkg.manifest.kiso?.sourceRoot) return base;
+  const sourceRoot = resolve(pkg.root, pkg.manifest.kiso.sourceRoot);
+  const target = resolve(dirname(importer), base);
+  const namespaced = relative(sourceRoot, target);
+  if (namespaced === '' || namespaced.startsWith('..') || isAbsolute(namespaced)) return base;
+  return namespaced.split(sep).join('/');
+}
+
 /** Create a Vite plugin for compiling ClojureScript. */
 export function cljs(options?: CljsPluginOptions): VitePlugin {
   return {
@@ -151,7 +160,8 @@ export function cljs(options?: CljsPluginOptions): VitePlugin {
         ?? (() => {
           const pkg = nearestPackage(importer);
           if (!pkg) return null;
-          return resolvePackageSource(pkg, base) ?? resolveDependencySource(pkg, base);
+          const packageBase = packageNamespaceBase(pkg, importer, source, base);
+          return resolvePackageSource(pkg, packageBase) ?? resolveDependencySource(pkg, packageBase);
         })();
     },
     transform(code: string, id: string) {

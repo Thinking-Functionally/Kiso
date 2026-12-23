@@ -98,6 +98,32 @@ describe('vite-plugin-cljs', () => {
     }
   });
 
+  it('resolves a relative cross-package import in a shared namespace root', () => {
+    const root = mkdtempSync(join(tmpdir(), 'kiso-vite-relative-dep-'));
+    try {
+      const importer = join(root, 'src', 'stats', 'econometrics', 'covariance.cljs');
+      const dependency = join(root, 'node_modules', '@scope', 'stats');
+      const target = join(dependency, 'src', 'stats', 'model.cljs');
+      mkdirSync(join(root, 'src', 'stats', 'econometrics'), { recursive: true });
+      mkdirSync(join(dependency, 'src', 'stats'), { recursive: true });
+      writeFileSync(join(root, 'package.json'), JSON.stringify({
+        name: '@scope/stats-econometrics',
+        dependencies: { '@scope/stats': '1.0.0' },
+        kiso: { namespaces: ['stats.econometrics'], sourceRoot: 'src' },
+      }));
+      writeFileSync(join(dependency, 'package.json'), JSON.stringify({
+        name: '@scope/stats',
+        kiso: { namespaces: ['stats'], sourceRoot: 'src' },
+      }));
+      writeFileSync(importer, '(ns stats.econometrics.covariance)');
+      writeFileSync(target, '(ns stats.model)');
+
+      expect(cljs().resolveId('../model.js', importer)).toBe(target);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it('transforms .cljc files', () => {
     const plugin = cljs();
     const transform = plugin.transform as (code: string, id: string) => { code: string } | null;

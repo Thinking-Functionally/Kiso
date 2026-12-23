@@ -10,9 +10,9 @@ Session handover document. Read at session start.
 
 ## Current Task
 
-DONE (D111): fitted models expose `coef`/`vcov`/`predict`/`fitted`/`residuals`,
-retain reusable design metadata, and match R covariance and prediction values.
-Next: package/module naming and the first domain package (econometrics covariance helpers).
+DONE (D112): `packages/stats-econometrics` is the first independent domain workspace.
+It provides R-checked HC0/HC1 covariance and validates package-level Vite resolution.
+Next: HAC/Newey-West covariance, then clustered covariance, in this module.
 
 Previous (D87): Conditional-let destructuring and `for`/`doseq` macro hygiene are fixed on JS and AS. Macro
 core references cannot be captured by same-named user locals, and AS lowering respects analyzed local/global

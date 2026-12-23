@@ -381,4 +381,6 @@ and that package's declared dependencies:
 
 An import such as `stats.econometrics/core.js` then resolves under
 `src/stats/econometrics/core.cljs` without a per-namespace Vite alias. Namespace
-providers must be unique; ambiguous providers are an error.
+providers must be unique; ambiguous providers are an error. Relative imports
+created by Kiso, such as `../model.js` between packages sharing `stats` as a
+namespace root, are reconstructed from `sourceRoot` and resolved the same way.

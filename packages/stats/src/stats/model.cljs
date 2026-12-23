@@ -48,6 +48,9 @@
       :terms terms
       :intercept intercept
       :design design
+      :x x
+      :rank rank
+      :bread unscaled-covariance
       :weights (when weighted? (vec weights))
       :coefficients (mapv (fn [j]
                             (let [estimate (aget beta j)
