@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { clj_to_js, hash_map, keyword } from '@thinking-functionally/kiso/runtime';
 import { read_csv } from '@thinking-functionally/stats/src/data.cljs';
 import { lm } from '@thinking-functionally/stats/src/model.cljs';
-import { hc0, hc1 } from '../src/stats/econometrics/covariance.cljs';
+import { hc0, hc1, newey_west } from '../src/stats/econometrics/covariance.cljs';
 
 const close = (actual, expected, tolerance = 1e-10) => {
   expect(actual.length).toBe(expected.length);
@@ -46,5 +46,35 @@ describe('heteroskedasticity-robust covariance', () => {
       hash_map(keyword('weights'), keyword('w')),
     );
     expect(() => hc0(model)).toThrow(/unweighted/);
+  });
+
+  it('matches R Newey-West at lag one and reduces to HC0 at lag zero', () => {
+    const model = lm(
+      read_csv(`y,x,g
+3.1,1,a
+3.9,2,b
+7.2,3,c
+7.8,4,a
+12.1,5,b
+11.7,6,c
+9.4,7,a
+`),
+      'y ~ x + g',
+    );
+    const hac = clj_to_js(newey_west(model, 1));
+    expect(hac.terms).toEqual(['(Intercept)', 'x', 'gb', 'gc']);
+    close(hac.matrix[0], [0.396049382716051, -0.10143518518518557,
+      -0.08251929012345847, 0.05444058641975291]);
+    close(hac.matrix[3], [0.05444058641975291, -0.14279899691358011,
+      0.42046006944444375, 0.63219618055555482]);
+    expect(clj_to_js(newey_west(model, 0)).matrix)
+      .toEqual(clj_to_js(hc0(model)).matrix);
+    const hac2 = clj_to_js(newey_west(model, 2));
+    close(hac2.matrix[0], [0.12549154092364123, -0.03791095107453164,
+      -0.1145161751257437, 0.04563243026977584]);
+    close(hac2.matrix[3], [0.04563243026977584, -0.14273462505715576,
+      0.7146534565043428, 0.64883098279606655]);
+    expect(clj_to_js(newey_west(model)).matrix).toEqual(hac2.matrix);
+    expect(() => newey_west(model, -1)).toThrow(/non-negative/);
   });
 });

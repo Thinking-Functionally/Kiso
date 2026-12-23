@@ -61,3 +61,63 @@
      :matrix (mapv (fn [row]
                      (mapv (fn [value] (* correction value)) row))
                    (:matrix result))}))
+
+(defn- lag-meat [x residuals lag]
+  (let [p (count x)
+        n (count residuals)]
+    (mapv (fn [j]
+            (mapv (fn [k]
+                    (loop [i lag
+                           total 0.0]
+                      (if (< i n)
+                        (let [u-now (nth residuals i)
+                              u-lag (nth residuals (- i lag))]
+                          (recur (inc i)
+                                 (+ total (* u-now u-lag
+                                             (aget (nth x j) i)
+                                             (aget (nth x k) (- i lag))))))
+                        total)))
+                  (range p)))
+          (range p))))
+
+(defn- add-bartlett-lag [middle lag-matrix lag truncation]
+  (let [weight (- 1 (/ lag (+ truncation 1)))]
+    (mapv (fn [j]
+            (mapv (fn [k]
+                    (+ (nth (nth middle j) k)
+                       (* weight (+ (nth (nth lag-matrix j) k)
+                                    (nth (nth lag-matrix k) j)))))
+                  (range (count middle))))
+          (range (count middle)))))
+
+(defn- covariance-bread [fit]
+  (mapv (fn [row]
+          (mapv (fn [j] (aget row j))
+                (range (.-length row))))
+        (:bread fit)))
+
+(defn newey-west
+  "Newey-West HAC covariance with Bartlett weights. The default bandwidth is
+  floor(4 * (n/100)^(2/9)), following the usual R/NeweyWest rule of thumb."
+  ([fit]
+   (newey-west fit
+               (js/Math.floor (* 4 (js/Math.pow (/ (:n fit) 100) (/ 2 9))))))
+  ([fit lag]
+   (when (some? (:weights fit))
+     (fail "Newey-West covariance requires an unweighted lm fit"))
+   (when-not (and (js/Number.isInteger lag) (>= lag 0))
+     (fail "Newey-West lag must be a non-negative integer"))
+   (when (>= lag (:n fit))
+     (fail "Newey-West lag must be smaller than the sample size"))
+   (let [middle (loop [l 1
+                       total (meat (:x fit) (:residuals fit))]
+                  (if (<= l lag)
+                    (recur (inc l)
+                           (add-bartlett-lag total
+                                             (lag-meat (:x fit) (:residuals fit) l)
+                                             l
+                                             lag))
+                    total))
+         bread (covariance-bread fit)]
+     {:terms (mapv :term (:coefficients fit))
+      :matrix (multiply (multiply bread middle) (transpose bread))})))

@@ -14,6 +14,8 @@ consume the fitted model data contract and do not modify the core package.
 
 (econ/hc0 fit)
 (econ/hc1 fit)   ; R sandwich finite-sample correction
+(econ/newey-west fit 2)
+(econ/newey-west fit) ; automatic floor(4 * (n/100)^(2/9))
 ```
 
 Both functions return:
@@ -24,6 +26,10 @@ Both functions return:
 ```
 
 HC0 and HC1 are currently implemented for unweighted `lm` fits. Weighted,
-clustered, and HAC covariance are separate extensions.
+clustered, and prewhitened HAC covariance are separate extensions.
+
+Newey-West uses Bartlett weights, supports an explicit non-negative lag, and
+accepts no weight option. Its default lag is the common R bandwidth rule
+`floor(4 * (n/100)^(2/9))`.
 
 Expected covariance values are checked against R 4.6.2.
