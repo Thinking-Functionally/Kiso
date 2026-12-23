@@ -10,9 +10,10 @@ Session handover document. Read at session start.
 
 ## Current Task
 
-DONE (D113): `stats-econometrics` provides R-checked HC0/HC1 and Bartlett
-Newey-West covariance, including the automatic lag rule.
-Next: clustered covariance by group column/IDs, in this module.
+DONE (D114): `stats-econometrics` provides R-checked HC0/HC1, Newey-West, and
+one-way CR1 clustered covariance.
+Next: design the first financial-econometrics module around returns/factors and
+the covariance primitives, after agreeing its package scope.
 
 Previous (D87): Conditional-let destructuring and `for`/`doseq` macro hygiene are fixed on JS and AS. Macro
 core references cannot be captured by same-named user locals, and AS lowering respects analyzed local/global

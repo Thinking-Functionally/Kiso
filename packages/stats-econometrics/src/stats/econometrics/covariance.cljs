@@ -121,3 +121,57 @@
          bread (covariance-bread fit)]
      {:terms (mapv :term (:coefficients fit))
       :matrix (multiply (multiply bread middle) (transpose bread))})))
+
+(defn- fitted-clusters [fit cluster-ids]
+  (let [n (:n fit)
+        original-n (+ n (:n-omitted fit))]
+    (cond
+      (= (count cluster-ids) n) (vec cluster-ids)
+      (= (count cluster-ids) original-n)
+      (mapv (fn [i] (nth cluster-ids i)) (:rows fit))
+      :else (fail (str "cluster IDs must align to fitted rows (" n
+                       ") or original rows (" original-n ")")))))
+
+(defn- cluster-meat [x residuals groups]
+  (let [p (count x)]
+    (mapv (fn [j]
+            (mapv (fn [k]
+                    (reduce
+                      (fn [total group]
+                        (let [score-j (reduce (fn [s i]
+                                                (+ s (* (nth residuals i)
+                                                        (aget (nth x j) i))))
+                                              0 group)
+                              score-k (reduce (fn [s i]
+                                                (+ s (* (nth residuals i)
+                                                        (aget (nth x k) i))))
+                                              0 group)]
+                          (+ total (* score-j score-k))))
+                      0 groups))
+                  (range p)))
+          (range p))))
+
+(defn clustered-covariance
+  "One-way CR1 covariance for an unweighted lm fit. cluster-ids may contain
+  fitted-row IDs or original dataset-row IDs; the latter are selected by the
+  model's `:rows`."
+  [fit cluster-ids]
+  (when (some? (:weights fit))
+    (fail "clustered covariance requires an unweighted lm fit"))
+  (let [clusters (fitted-clusters fit cluster-ids)
+        _ (when (some nil? clusters)
+            (fail "cluster IDs must not contain NA"))
+        groups (vals (group-by (fn [i] (nth clusters i)) (range (:n fit))))
+        g (count groups)
+        k (:rank fit)]
+    (when (< g 2)
+      (fail "clustered covariance requires at least two clusters"))
+    (when (not (pos? (- (:n fit) k)))
+      (fail "clustered covariance requires positive residual degrees of freedom"))
+    (let [bread (covariance-bread fit)
+          middle (cluster-meat (:x fit) (:residuals fit) groups)
+          correction (* (/ g (- g 1)) (/ (- (:n fit) 1) (- (:n fit) k)))]
+      {:terms (mapv :term (:coefficients fit))
+       :matrix (mapv (fn [row]
+                       (mapv (fn [value] (* correction value)) row))
+                     (multiply (multiply bread middle) (transpose bread)))})))
