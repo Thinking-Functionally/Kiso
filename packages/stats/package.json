@@ -12,6 +12,10 @@
   "dependencies": {
     "@thinking-functionally/kiso": "^0.1.3"
   },
+  "kiso": {
+    "namespaces": ["stats"],
+    "sourceRoot": "src"
+  },
   "scripts": {
     "build": "node ../kiso/dist/cli/index.js compile src/stats --out-dir dist",
     "test": "vitest run",

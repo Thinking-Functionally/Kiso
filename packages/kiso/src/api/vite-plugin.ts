@@ -3,8 +3,8 @@
 import { compile } from './compiler.js';
 import { CompileError } from './errors.js';
 import type { CodegenHook } from '../codegen/emitter.js';
-import { existsSync } from 'node:fs';
-import { resolve, dirname } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve, dirname, parse } from 'node:path';
 
 export type CljsPluginOptions = {
   codegenHooks?: Record<string, CodegenHook>;
@@ -27,8 +27,102 @@ type VitePlugin = {
   handleHotUpdate: (ctx: HotUpdateCtx) => unknown[] | undefined;
 };
 
+type PackageManifest = {
+  dependencies?: Record<string, string>;
+  devDependencies?: Record<string, string>;
+  optionalDependencies?: Record<string, string>;
+  peerDependencies?: Record<string, string>;
+  kiso?: {
+    namespaces?: string[];
+    sourceRoot?: string;
+  };
+};
+
+type PackageInfo = {
+  root: string;
+  manifest: PackageManifest;
+};
+
 function isCljsFile(id: string): boolean {
   return id.endsWith('.cljs') || id.endsWith('.cljc');
+}
+
+function readPackage(root: string): PackageInfo | null {
+  const path = resolve(root, 'package.json');
+  if (!existsSync(path)) return null;
+  return {
+    root,
+    manifest: JSON.parse(readFileSync(path, 'utf8')) as PackageManifest,
+  };
+}
+
+function nearestPackage(file: string): PackageInfo | null {
+  let dir = dirname(file);
+  while (true) {
+    const found = readPackage(dir);
+    if (found) return found;
+    const parent = dirname(dir);
+    if (parent === dir || parse(dir).root === dir) return null;
+    dir = parent;
+  }
+}
+
+function resolveCljs(root: string, base: string): string | null {
+  for (const ext of ['.cljs', '.cljc']) {
+    const p = resolve(root, base + ext);
+    if (existsSync(p)) return p;
+  }
+  const hyphenated = base.replace(/_/g, '-');
+  if (hyphenated !== base) {
+    for (const ext of ['.cljs', '.cljc']) {
+      const p = resolve(root, hyphenated + ext);
+      if (existsSync(p)) return p;
+    }
+  }
+  return null;
+}
+
+function resolvePackageSource(pkg: PackageInfo, base: string): string | null {
+  const meta = pkg.manifest.kiso;
+  if (!meta?.sourceRoot || !Array.isArray(meta.namespaces)) return null;
+  const matches = meta.namespaces.some((namespace) => {
+    const prefix = namespace.replace(/\./g, '/');
+    return base === prefix || base.startsWith(`${prefix}/`);
+  });
+  if (!matches) return null;
+  return resolveCljs(resolve(pkg.root, meta.sourceRoot), base);
+}
+
+function dependencyNames(pkg: PackageInfo): string[] {
+  return [...new Set([
+    ...Object.keys(pkg.manifest.dependencies ?? {}),
+    ...Object.keys(pkg.manifest.devDependencies ?? {}),
+    ...Object.keys(pkg.manifest.optionalDependencies ?? {}),
+    ...Object.keys(pkg.manifest.peerDependencies ?? {}),
+  ])];
+}
+
+function installedPackage(root: string, name: string): PackageInfo | null {
+  let dir = root;
+  while (true) {
+    const found = readPackage(resolve(dir, 'node_modules', ...name.split('/')));
+    if (found) return found;
+    const parent = dirname(dir);
+    if (parent === dir) return null;
+    dir = parent;
+  }
+}
+
+function resolveDependencySource(pkg: PackageInfo, base: string): string | null {
+  const matches = dependencyNames(pkg)
+    .map((name) => installedPackage(pkg.root, name))
+    .filter((candidate): candidate is PackageInfo => candidate !== null)
+    .map((candidate) => resolvePackageSource(candidate, base))
+    .filter((target): target is string => target !== null);
+  if (matches.length > 1 && matches.some((target) => target !== matches[0])) {
+    throw new Error(`Ambiguous Kiso namespace "${base}" in dependencies of ${pkg.root}`);
+  }
+  return matches[0] ?? null;
 }
 
 /** Create a Vite plugin for compiling ClojureScript. */
@@ -53,20 +147,12 @@ export function cljs(options?: CljsPluginOptions): VitePlugin {
       if (!source.endsWith('.js') || !importer || !isCljsFile(importer)) return null;
       const dir = dirname(importer);
       const base = source.replace(/\.js$/, '');
-      // Try underscore path (CLJS convention: ns hyphens → fs underscores)
-      for (const ext of ['.cljs', '.cljc']) {
-        const p = resolve(dir, base + ext);
-        if (existsSync(p)) return p;
-      }
-      // Fallback: try hyphenated path (user may use hyphens in filenames)
-      const hyphenated = base.replace(/_/g, '-');
-      if (hyphenated !== base) {
-        for (const ext of ['.cljs', '.cljc']) {
-          const p = resolve(dir, hyphenated + ext);
-          if (existsSync(p)) return p;
-        }
-      }
-      return null;
+      return resolveCljs(dir, base)
+        ?? (() => {
+          const pkg = nearestPackage(importer);
+          if (!pkg) return null;
+          return resolvePackageSource(pkg, base) ?? resolveDependencySource(pkg, base);
+        })();
     },
     transform(code: string, id: string) {
       if (!isCljsFile(id)) return null;

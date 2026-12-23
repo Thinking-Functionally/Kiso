@@ -365,3 +365,20 @@ The plugin:
 - Generates source maps for debugging
 - Supports HMR for su components
 - Shows errors in Vite's error overlay with phase and location
+
+For a published package of ClojureScript sources, declare its namespace roots
+in `package.json`. The plugin reads only the package containing the importer
+and that package's declared dependencies:
+
+```json
+{
+  "kiso": {
+    "namespaces": ["stats.econometrics"],
+    "sourceRoot": "src"
+  }
+}
+```
+
+An import such as `stats.econometrics/core.js` then resolves under
+`src/stats/econometrics/core.cljs` without a per-namespace Vite alias. Namespace
+providers must be unique; ambiguous providers are an error.

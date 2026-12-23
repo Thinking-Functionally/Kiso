@@ -1,4 +1,7 @@
 import { describe, it, expect } from 'vitest';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 import { cljs } from '../../src/api/vite-plugin.js';
 
 describe('vite-plugin-cljs', () => {
@@ -21,6 +24,78 @@ describe('vite-plugin-cljs', () => {
     const transform = plugin.transform as (code: string, id: string) => unknown | null;
     const result = transform('const x = 42;', '/app/src/core.ts');
     expect(result).toBeNull();
+  });
+
+  it('resolves a bare Clojure namespace from the package kiso metadata', () => {
+    const root = mkdtempSync(join(tmpdir(), 'kiso-vite-'));
+    try {
+      const importer = join(root, 'src', 'demo', 'main.cljs');
+      const target = join(root, 'src', 'demo', 'core.cljs');
+      mkdirSync(join(root, 'src', 'demo'), { recursive: true });
+      writeFileSync(join(root, 'package.json'), JSON.stringify({
+        name: 'demo-package',
+        kiso: { namespaces: ['demo'], sourceRoot: 'src' },
+      }));
+      writeFileSync(importer, '(ns demo.main)');
+      writeFileSync(target, '(ns demo.core)');
+
+      expect(cljs().resolveId('demo/core.js', importer)).toBe(target);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('resolves a namespace from a declared package dependency', () => {
+    const root = mkdtempSync(join(tmpdir(), 'kiso-vite-dep-'));
+    try {
+      const importer = join(root, 'src', 'app.cljs');
+      const dependency = join(root, 'node_modules', '@scope', 'stats');
+      const target = join(dependency, 'src', 'acme', 'math', 'core.cljs');
+      mkdirSync(join(root, 'src'), { recursive: true });
+      mkdirSync(join(dependency, 'src', 'acme', 'math'), { recursive: true });
+      writeFileSync(join(root, 'package.json'), JSON.stringify({
+        name: 'app',
+        dependencies: { '@scope/stats': '1.0.0' },
+      }));
+      writeFileSync(join(dependency, 'package.json'), JSON.stringify({
+        name: '@scope/stats',
+        kiso: { namespaces: ['acme.math'], sourceRoot: 'src' },
+      }));
+      writeFileSync(importer, '(ns app)');
+      writeFileSync(target, '(ns acme.math.core)');
+
+      expect(cljs().resolveId('acme/math/core.js', importer)).toBe(target);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('rejects ambiguous namespace providers', () => {
+    const root = mkdtempSync(join(tmpdir(), 'kiso-vite-ambiguous-'));
+    try {
+      const importer = join(root, 'src', 'app.cljs');
+      mkdirSync(join(root, 'src'), { recursive: true });
+      writeFileSync(join(root, 'package.json'), JSON.stringify({
+        name: 'app',
+        dependencies: { 'pkg-a': '1.0.0', 'pkg-b': '1.0.0' },
+      }));
+      writeFileSync(importer, '(ns app)');
+      for (const name of ['pkg-a', 'pkg-b']) {
+        const dependency = join(root, 'node_modules', name);
+        const target = join(dependency, 'src', 'demo', 'core.cljs');
+        mkdirSync(join(dependency, 'src', 'demo'), { recursive: true });
+        writeFileSync(join(dependency, 'package.json'), JSON.stringify({
+          name,
+          kiso: { namespaces: ['demo'], sourceRoot: 'src' },
+        }));
+        writeFileSync(target, `(ns demo.core)`);
+      }
+
+      expect(() => cljs().resolveId('demo/core.js', importer))
+        .toThrow(/Ambiguous Kiso namespace/);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it('transforms .cljc files', () => {

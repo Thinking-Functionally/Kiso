@@ -10,9 +10,10 @@ Session handover document. Read at session start.
 
 ## Current Task
 
-DONE (D109): `stats.formula` now owns R-like additive formulas and design matrices; `lm`
-accepts WLS through `{:weights :column}`, checked against R. QR/WLS are exported for domain modules.
-Next: package-aware Vite namespace resolution, then a shared model/predict/vcov contract.
+DONE (D110): Kiso Vite resolves Clojure namespace imports from package metadata
+(`kiso.namespaces`, `kiso.sourceRoot`) in the importer and declared dependencies;
+`packages/stats` now builds without a manual alias.
+Next: shared model/predict/vcov contract in `stats`.
 
 Previous (D87): Conditional-let destructuring and `for`/`doseq` macro hygiene are fixed on JS and AS. Macro
 core references cannot be captured by same-named user locals, and AS lowering respects analyzed local/global

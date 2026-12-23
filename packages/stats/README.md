@@ -101,5 +101,18 @@ npm run demo     # Vite demo with HMR
 npm run build    # compile the library to dist/
 ```
 
-To use the library from another Vite project, add an alias from
-`stats/core.js` to `src/stats/core.cljs`, as in `demo/vite.config.js`.
+To use the library from another Vite project, install it and use the
+`@thinking-functionally/kiso/vite` plugin. The package declares its Clojure
+namespace roots through this `package.json` metadata:
+
+```json
+{
+  "kiso": {
+    "namespaces": ["stats"],
+    "sourceRoot": "src"
+  }
+}
+```
+
+Kiso resolves emitted `stats/...js` imports from declared dependencies. No
+per-namespace Vite alias is required.
