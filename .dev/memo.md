@@ -10,10 +10,9 @@ Session handover document. Read at session start.
 
 ## Current Task
 
-DONE (D110): Kiso Vite resolves Clojure namespace imports from package metadata
-(`kiso.namespaces`, `kiso.sourceRoot`) in the importer and declared dependencies;
-`packages/stats` now builds without a manual alias.
-Next: shared model/predict/vcov contract in `stats`.
+DONE (D111): fitted models expose `coef`/`vcov`/`predict`/`fitted`/`residuals`,
+retain reusable design metadata, and match R covariance and prediction values.
+Next: package/module naming and the first domain package (econometrics covariance helpers).
 
 Previous (D87): Conditional-let destructuring and `for`/`doseq` macro hygiene are fixed on JS and AS. Macro
 core references cannot be captured by same-named user locals, and AS lowering respects analyzed local/global

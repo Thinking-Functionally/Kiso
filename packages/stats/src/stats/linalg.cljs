@@ -65,8 +65,9 @@
   "Solve min |y - Xb| by Householder QR. columns is a sequence of Float64Array
   columns of X and y a Float64Array; neither is modified.
 
-  Returns [coefficients unscaled-variances residuals rank]. The unscaled
-  variances are the diagonal of (X'X)^-1. Aliased columns get NaN."
+  Returns [coefficients unscaled-diagonal residuals rank unscaled-matrix].
+  The matrix form preserves off-diagonal covariance terms. Aliased rows and
+  columns contain NaN."
   [columns y]
   (let [work (js/Array.)
         originals (js/Array.)
@@ -81,20 +82,34 @@
         p (.-length work)
         coefficients (.fill (js/Float64Array. p) js/Number.NaN)
         unscaled (.fill (js/Float64Array. p) js/Number.NaN)
-        residuals (js/Float64Array. y)]
+        residuals (js/Float64Array. y)
+        covariance (mapv (fn [_]
+                           (.fill (js/Float64Array. p) js/Number.NaN))
+                         (range p))]
     (dotimes [i rank]
       (let [row (aget inverse i)
             j (aget kept i)]
         (aset coefficients j (dot-from row qty 0))
-        ;; row has length rank, so only the first rank entries of qty take part
         (aset unscaled j (dot-from row row i))))
+    (dotimes [i rank]
+      (let [row-i (aget inverse i)
+            source-i (aget kept i)]
+        (dotimes [j rank]
+          (let [row-j (aget inverse j)
+                source-j (aget kept j)]
+            (aset (nth covariance source-i) source-j
+                  (loop [k 0
+                         total 0.0]
+                    (if (< k rank)
+                      (recur (inc k) (+ total (* (aget row-i k) (aget row-j k))))
+                      total)))))))
     (dotimes [i rank]
       (let [j (aget kept i)
             x (aget originals j)
             b (aget coefficients j)]
         (dotimes [row (.-length y)]
           (aset residuals row (- (aget residuals row) (* b (aget x row)))))))
-    [coefficients unscaled residuals rank]))
+    [coefficients unscaled residuals rank covariance]))
 
 (defn weighted-least-squares
   "Fit QR after multiplying X and y by sqrt(weights). Residuals are on the
@@ -121,7 +136,7 @@
                                columns)]
       (dotimes [i n]
         (aset scaled-y i (* (js/Math.sqrt (aget weights i)) (aget y i))))
-      (let [[coefficients unscaled _ rank]
+      (let [[coefficients unscaled _ rank covariance]
             (least-squares scaled-columns scaled-y)
             residuals (js/Float64Array. y)]
         (dotimes [i n]
@@ -130,4 +145,4 @@
               (aset residuals i
                     (- (aget residuals i)
                        (* (aget coefficients j) (aget column i)))))))
-        [coefficients unscaled residuals rank]))))
+        [coefficients unscaled residuals rank covariance]))))

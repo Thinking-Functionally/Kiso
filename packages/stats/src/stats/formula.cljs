@@ -50,12 +50,20 @@
 
 (defn- term-columns [values column-name full?]
   (if (every? number? values)
-    [[(data/label column-name) (finite-array values column-name)]]
+    [{:label (data/label column-name)
+      :column column-name
+      :kind :numeric
+      :values (finite-array values column-name)}]
     (let [levels (vec (sort (distinct values)))]
       (when (< (count levels) 2)
         (fail (str (data/label column-name) " needs at least 2 levels")))
       (mapv (fn [level]
-              [(str (data/label column-name) level) (indicator values level)])
+              {:label (str (data/label column-name) level)
+               :column column-name
+               :kind :factor
+               :level level
+               :levels levels
+               :values (indicator values level)})
             (if full? levels (rest levels))))))
 
 (defn- complete-rows [pairs]
@@ -70,7 +78,9 @@
   (loop [remaining terms
          full? (not intercept)
          columns (if intercept
-                   [["(Intercept)" (.fill (js/Float64Array. n) 1)]]
+                   [{:label "(Intercept)"
+                     :kind :intercept
+                     :values (.fill (js/Float64Array. n) 1)}]
                    [])]
     (if (empty? remaining)
       columns
@@ -79,6 +89,35 @@
         (recur (rest remaining)
                (and full? (every? number? values))
                (into columns (term-columns values term full?)))))))
+
+(defn prediction-rows
+  "Evaluate a fitted design plan against new data. Missing predictors produce
+  nil in that row; unknown factor levels are errors."
+  [ds design]
+  (let [values (reduce (fn [out plan]
+                         (if-let [column (:column plan)]
+                           (assoc out column (data/column ds column))
+                           out))
+                       {} design)]
+    (mapv (fn [i]
+            (mapv (fn [plan]
+                    (case (:kind plan)
+                      :intercept 1
+                      :numeric (let [v (nth (get values (:column plan)) i)]
+                                 (cond
+                                   (nil? v) nil
+                                   (js/Number.isFinite v) v
+                                   :else (fail (str (data/label (:column plan))
+                                                    " has a value that is not finite"))))
+                      :factor (let [v (nth (get values (:column plan)) i)]
+                                (cond
+                                  (nil? v) nil
+                                  (not (some (fn [level] (= level v)) (:levels plan)))
+                                  (fail (str "unknown factor level " v " for "
+                                             (data/label (:column plan))))
+                                  :else (if (= v (:level plan)) 1 0)))))
+                  design))
+          (range (data/nrow ds)))))
 
 (defn model-matrix
   "Build a complete-case matrix from a dataset and additive formula. Options
@@ -111,8 +150,9 @@
      {:response response
       :terms terms
       :intercept intercept
-      :columns (mapv first columns)
-      :x (mapv second columns)
+      :columns (mapv :label columns)
+      :x (mapv :values columns)
+      :design (mapv (fn [column] (dissoc column :values)) columns)
       :y (finite-array response-values response)
       :weights weights
       :weighted? (some? weight-column)

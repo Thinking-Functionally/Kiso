@@ -30,6 +30,7 @@ This covers CSV, `summary`, `lm`, a scatter plot and distributions.
 | `parse-formula`, `model-matrix` | R-like additive formulas and the reusable design matrix |
 | `least-squares`, `weighted-least-squares` | Householder QR numerical core for model modules |
 | `lm`, `confint` | Ordinary or weighted least squares and confidence intervals |
+| `coef`, `vcov`, `predict`, `fitted`, `residuals` | R-like fitted-model interface |
 | `scatter`, `add-fit`, `render-svg` | Plot described as data, rendered to SVG |
 
 Formulas are strings (`"y ~ x1 + x2"`, `"y ~ 0 + x"`) or maps
@@ -48,6 +49,20 @@ or residual degrees of freedom.
 ;; Reusable by models in separate modules:
 (s/model-matrix data "y ~ x + group" {:weights :w})
 ```
+
+Fitted models retain their design plan, so `predict` can encode new numeric
+and factor data exactly as in the original fit:
+
+```clojure
+(s/coef model)
+(s/vcov model)                  ; {:terms [...] :matrix [...]}
+(s/predict model new-data)
+(s/fitted model)
+(s/residuals model)
+```
+
+Rows with a missing predictor return `nil` from `predict`; unseen factor
+levels are errors rather than silently acquiring a new dummy column.
 
 ## Distributions
 

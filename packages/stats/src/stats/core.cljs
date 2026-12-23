@@ -21,6 +21,12 @@
 
 (def lm model/lm)
 (def confint model/confint)
+(def coef model/coef)
+(def fitted model/fitted)
+(def fitted-values model/fitted-values)
+(def residuals model/residuals)
+(def vcov model/vcov)
+(def predict model/predict)
 
 (def scatter plot/scatter)
 (def add-fit plot/add-fit)

@@ -14,11 +14,11 @@
   "Fit ordinary or weighted least squares from a formula or formula map."
   ([ds formula-spec] (lm ds formula-spec {}))
   ([ds formula-spec options]
-   (let [{:keys [response terms intercept columns x y weights weighted? rows n-omitted]}
+   (let [{:keys [response terms intercept columns x y weights weighted? rows n-omitted design]}
          (formula/model-matrix ds formula-spec options)
          n (count rows)
          positive-weights (count (filter pos? weights))
-         [beta unscaled residuals rank]
+         [beta unscaled residuals rank unscaled-covariance]
          (if weighted?
            (linalg/weighted-least-squares x y weights)
            (linalg/least-squares x y))
@@ -39,10 +39,15 @@
                          (let [d (- (nth fitted i) centre)]
                            (* (aget weights i) d d))))
          variance (if (pos? df-residual) (/ rss df-residual) js/Number.NaN)
+         covariance (mapv (fn [row]
+                            (mapv (fn [i] (* variance (aget row i)))
+                                  (range (.-length row))))
+                          unscaled-covariance)
          r-squared (/ mss (+ mss rss))]
      {:response response
       :terms terms
       :intercept intercept
+      :design design
       :weights (when weighted? (vec weights))
       :coefficients (mapv (fn [j]
                             (let [estimate (aget beta j)
@@ -56,6 +61,7 @@
                                     (special/t-p-value t df-residual)
                                     js/Number.NaN)}))
                           (range (count columns)))
+      :covariance covariance
       :fitted fitted
       :residuals (vec residuals)
       :rows rows
@@ -88,3 +94,34 @@
                     :lower (- (:estimate c) half)
                     :upper (+ (:estimate c) half)}))
                (:coefficients model))))))
+
+(defn coef
+  "Coefficient estimates in design-matrix order."
+  [model]
+  (mapv :estimate (:coefficients model)))
+
+(defn fitted-values [model]
+  (:fitted model))
+
+(def fitted fitted-values)
+
+(defn residuals [model]
+  (:residuals model))
+
+(defn vcov
+  "Coefficient covariance matrix with coefficient labels."
+  [model]
+  {:terms (mapv :term (:coefficients model))
+   :matrix (:covariance model)})
+
+(defn predict
+  "Predict fitted response values. With new data, missing predictor rows return
+  nil, matching the stats NA distinction."
+  ([model] (:fitted model))
+  ([model new-data]
+   (let [coefficients (coef model)]
+     (mapv (fn [row]
+             (if (some nil? row)
+               nil
+               (reduce + 0 (map * coefficients row))))
+           (formula/prediction-rows new-data (:design model))))))

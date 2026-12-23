@@ -2,7 +2,9 @@
 import { describe, expect, it } from 'vitest';
 import { clj_to_js, hash_map, keyword, vector } from '@thinking-functionally/kiso/runtime';
 import { read_csv } from '../src/stats/data.cljs';
-import { confint, lm } from '../src/stats/model.cljs';
+import {
+  coef, confint, fitted, fitted_values, lm, predict, residuals, vcov,
+} from '../src/stats/model.cljs';
 
 const close = (actual, expected, tolerance = 1e-9) => {
   expect(actual.length).toBe(expected.length);
@@ -38,6 +40,51 @@ describe('lm', () => {
       [2.71375099160635, 0.700910239550295, 0.401820479100591, 2.34347788602466, 0.251254051012066]);
     expect([m.f.df1, m.f.df2, m['df-residual'], m.n, m['n-omitted']]).toEqual([3, 3, 3, 7, 2]);
     expect(m.rows).toEqual([0, 1, 2, 3, 4, 5, 7]);
+  });
+
+  it('exposes R-like fitted-model accessors and covariance terms', () => {
+    const model = lm(
+      read_csv(`y,x,g
+3.1,1,a
+3.9,2,b
+7.2,3,c
+7.8,4,a
+12.1,5,b
+11.7,6,c
+`),
+      'y ~ x + g',
+    );
+    close(clj_to_js(coef(model)), [0.6166666666666649, 1.9333333333333333,
+      0.6166666666666665, 0.1333333333333334], 10);
+    expect(clj_to_js(fitted_values(model)).length).toBe(6);
+    expect(clj_to_js(fitted(model))).toEqual(clj_to_js(fitted_values(model)));
+    expect(clj_to_js(residuals(model))).toHaveLength(6);
+    const covariance = clj_to_js(vcov(model));
+    expect(covariance.terms).toEqual(['(Intercept)', 'x', 'gb', 'gc']);
+    close(covariance.matrix[0], [2.0848148148148158, -0.4009259259259261,
+      -0.6815740740740738, -0.280648148148148], 10);
+    close(covariance.matrix[3], [-0.280648148148148, -0.3207407407407408,
+      1.4032407407407406, 2.8064814814814816], 10);
+  });
+
+  it('predicts R-like response values from a new dataset', () => {
+    const model = lm(
+      read_csv(`y,x,g
+3.1,1,a
+3.9,2,b
+7.2,3,c
+7.8,4,a
+12.1,5,b
+11.7,6,c
+`),
+      'y ~ x + g',
+    );
+    close(clj_to_js(predict(model, read_csv('x,g\n2.5,a\n7,c\n'))),
+      [5.449999999999998, 14.283333333333331], 10);
+    expect(clj_to_js(predict(model, read_csv('x,g\nNA,a\n')))).toEqual([null]);
+    expect(clj_to_js(predict(model))).toEqual(clj_to_js(fitted_values(model)));
+    expect(() => predict(model, read_csv('x,g\n2,new\n')))
+      .toThrow(/factor level/);
   });
 
   it('fits without an intercept from a data formula', () => {
